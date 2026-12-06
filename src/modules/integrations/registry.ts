@@ -2,29 +2,48 @@ import { AssistedAdapter } from "./adapters/assisted";
 import { BlueskyAdapter } from "./adapters/bluesky";
 import { DiscordAdapter } from "./adapters/discord";
 import { FacebookAdapter } from "./adapters/facebook";
+import { GoogleBusinessAdapter } from "./adapters/googlebusiness";
 import { InstagramAdapter } from "./adapters/instagram";
+import { LineAdapter } from "./adapters/line";
 import { LinkedInAdapter } from "./adapters/linkedin";
 import { MastodonAdapter } from "./adapters/mastodon";
+import { MediumAdapter } from "./adapters/medium";
 import { PinterestAdapter } from "./adapters/pinterest";
+import { RedditAdapter } from "./adapters/reddit";
 import { TelegramAdapter } from "./adapters/telegram";
 import { ThreadsAdapter } from "./adapters/threads";
+import { TikTokAdapter } from "./adapters/tiktok";
+import { TumblrAdapter } from "./adapters/tumblr";
 import { TwitterAdapter } from "./adapters/twitter";
+import { VkAdapter } from "./adapters/vk";
+import { WordPressAdapter } from "./adapters/wordpress";
+import { YouTubeAdapter } from "./adapters/youtube";
 import { PlatformAdapter } from "./adapters/types";
 
-// Map of platform key -> adapter. Networks without a shipped adapter fall back to
-// the user-assisted flow, so we never silently drop or fake a publish.
+// Map of platform key -> adapter. All 20 networks have a native adapter except
+// Snapchat (approval-gated Marketing API), which uses the assisted fallback —
+// so we never silently drop or fake a publish.
 const adapters: Record<string, PlatformAdapter> = {
-  ms: MastodonAdapter,
-  tg: TelegramAdapter,
-  bs: BlueskyAdapter,
-  dc: DiscordAdapter,
-  fb: FacebookAdapter,
   ig: InstagramAdapter,
+  fb: FacebookAdapter,
   li: LinkedInAdapter,
   tw: TwitterAdapter,
+  tk: TikTokAdapter,
+  yt: YouTubeAdapter,
   pi: PinterestAdapter,
   th: ThreadsAdapter,
-  // Remaining (tk, yt) need video-upload flows; they use the assisted fallback for now.
+  rd: RedditAdapter,
+  tg: TelegramAdapter,
+  bs: BlueskyAdapter,
+  ms: MastodonAdapter,
+  gb: GoogleBusinessAdapter,
+  tu: TumblrAdapter,
+  dc: DiscordAdapter,
+  vk: VkAdapter,
+  ln: LineAdapter,
+  md: MediumAdapter,
+  wp: WordPressAdapter,
+  // sn (Snapchat) -> assisted fallback (approval-gated API).
 };
 
 export function adapterFor(platformKey: string): PlatformAdapter {

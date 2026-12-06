@@ -125,10 +125,12 @@ because its API is paid.
 - **OAuth2 flows**: generic start/callback with CSRF state + encrypted token storage,
   per-network config (LinkedIn, Facebook, Instagram, Pinterest, X/PKCE, TikTok,
   Reddit, Mastodon) — fill the developer-app envs you're approved for.
-- **Integration adapters** (official APIs): Instagram (container flow), Facebook Pages,
-  LinkedIn, X, Pinterest, Threads, Mastodon, Telegram, Bluesky, Discord — plus the
-  assisted fallback for anything else. Media keys are presigned to public URLs at
-  publish time; networks that need media return `actionRequired` when it's missing.
+- **Integration adapters for all 20 networks** (official APIs): Instagram, Facebook,
+  LinkedIn, X, TikTok, YouTube, Pinterest, Threads, Reddit, Telegram, Bluesky,
+  Mastodon, Google Business, Tumblr, Discord, VK, LINE, Medium, WordPress — Snapchat
+  uses the assisted fallback (approval-gated API). Media keys are presigned to public
+  URLs at publish time; networks that need media (IG, Pinterest, TikTok, YouTube)
+  return `actionRequired` when it's missing rather than failing or faking success.
 - Multi-destination posts with per-account variants; **scheduler + publisher** workers
   with retry/backoff and per-destination status.
 - **Media storage** (S3/R2 presigned uploads, asset registry, transient cleanup worker).
@@ -143,15 +145,20 @@ because its API is paid.
 
 ## Still to wire for production (clearly scoped, not hidden)
 
-- **TikTok & YouTube** publish adapters (video resumable-upload flows) — they use the
-  assisted fallback until then.
+- **YouTube byte streaming**: the adapter opens a resumable upload session; a video
+  pipeline must stream the file to complete it (TikTok pulls from URL and works fully).
 - **X image/video**: text posting works; media needs the v1.1 upload → `media_ids` step.
 - **More live analytics fetchers**: a reference Facebook fetcher ships in
-  `workers/analytics.ts`; register IG/LI/X/Pinterest insights the same way.
+  `workers/analytics.ts`; register the other networks' insights the same way.
 - **OAuth token refresh** for providers that expire access tokens (refresh tokens are
   already stored encrypted).
 - Integration tests against a disposable test database (the shipped tests are the
   pure-logic ones that run without infra).
+
+Per-network specifics each adapter expects (set via the OAuth flow / account
+`externalId`): FB/IG = Page or IG-user id; LinkedIn = author URN; Reddit = subreddit;
+Tumblr = blog id; Medium = author id; Google Business = `accounts/…/locations/…`;
+Telegram/Discord = chat id / webhook URL; WordPress = site URL; Bluesky = DID.
 
 ## Notes
 
