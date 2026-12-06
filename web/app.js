@@ -240,7 +240,8 @@ async function renderLibrary(v) {
   }
   v.innerHTML = `<div class="card">
     <div class="between" style="margin-bottom:10px"><h2 style="font-size:16px">Media library</h2>
-      <span class="badge ${q.remaining ? "b-accent" : "b-warn"}">${q.used} / ${q.limit} saved</span></div>
+      <div class="row"><span class="badge ${q.remaining ? "b-accent" : "b-warn"}">${q.used} / ${q.limit} saved</span>${
+        q.mbLimit ? `<span class="badge b-gray">${q.mbUsed ?? 0} / ${q.mbLimit} MB</span>` : ""}</div></div>
     <p class="muted tsm" style="margin-bottom:12px">Reusable images and videos. Attach them to any post — they aren't deleted after publishing. Delete one to free a slot.</p>
     ${items.length ? `<div class="lib-grid">${items.map((a) => `<div class="lib-card">
       ${a.kind === "image" && a.url ? `<img src="${esc(a.url)}" alt="">` : `<div class="mvid">▶ ${esc(a.kind)}</div>`}
