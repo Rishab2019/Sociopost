@@ -26,7 +26,7 @@ export function decrypt(payload: string): string {
   return Buffer.concat([decipher.update(Buffer.from(dataHex, "hex")), decipher.final()]).toString("utf8");
 }
 
-export function randomCode(prefix = "AS-POSTLY"): string {
+export function randomCode(prefix = "AS-SOCIOPOST"): string {
   // Unpredictable, URL-safe-ish uppercase code.
   const raw = crypto.randomBytes(5).toString("hex").toUpperCase();
   return `${prefix}-${raw}`;

@@ -1,8 +1,8 @@
-// Tiny API client for the Postly backend. Same-origin (served by Express),
+// Tiny API client for the SocioPost backend. Same-origin (served by Express),
 // so no CORS config is needed. Stores JWT + active workspace in localStorage.
 const API = (() => {
-  const TOKEN_KEY = "postly_token";
-  const WS_KEY = "postly_ws";
+  const TOKEN_KEY = "sociopost_token";
+  const WS_KEY = "sociopost_ws";
 
   const getToken = () => localStorage.getItem(TOKEN_KEY) || "";
   const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));

@@ -85,9 +85,9 @@ async function main() {
   // ---- Admin user + demo workspace on the Creator plan ----
   const adminPass = await bcrypt.hash("admin1234", 10);
   const admin = await db.user.upsert({
-    where: { email: "admin@postly.app" },
+    where: { email: "admin@sociopost.app" },
     update: {},
-    create: { email: "admin@postly.app", passwordHash: adminPass, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
+    create: { email: "admin@sociopost.app", passwordHash: adminPass, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
   });
 
   const creator = await db.plan.findUniqueOrThrow({ where: { key: "creator" } });
@@ -122,14 +122,14 @@ async function main() {
   const starterTier = await db.ltdTier.findUniqueOrThrow({ where: { key: "ltd_starter" } });
   const proTier = await db.ltdTier.findUniqueOrThrow({ where: { key: "ltd_pro" } });
   const codes = [
-    { code: "AS-POSTLY-DEMO01", ltdTierId: starterTier.id },
-    { code: "AS-POSTLY-DEMO02", ltdTierId: proTier.id },
+    { code: "AS-SOCIOPOST-DEMO01", ltdTierId: starterTier.id },
+    { code: "AS-SOCIOPOST-DEMO02", ltdTierId: proTier.id },
   ];
   for (const c of codes) {
     await db.appSumoCode.upsert({ where: { code: c.code }, update: {}, create: c });
   }
 
-  console.log("Seed complete. Admin login: admin@postly.app / admin1234");
+  console.log("Seed complete. Admin login: admin@sociopost.app / admin1234");
 }
 
 main()

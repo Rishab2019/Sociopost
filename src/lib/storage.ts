@@ -5,7 +5,7 @@ import { logger } from "./logger";
 // S3-compatible object storage (works with Cloudflare R2 — zero egress).
 // If credentials are absent, methods no-op so the app still runs in dev.
 const endpoint = process.env.S3_ENDPOINT || "";
-const bucket = process.env.S3_BUCKET || "postly-media";
+const bucket = process.env.S3_BUCKET || "sociopost-media";
 const hasCreds = Boolean(endpoint && process.env.S3_ACCESS_KEY && process.env.S3_SECRET_KEY);
 
 const client = hasCreds

@@ -7,7 +7,7 @@ import { runAutomations } from "./automations";
 import { syncAnalytics } from "./analytics";
 
 // Entry point for the background worker process (run separately from the API).
-logger.info("Postly worker starting…");
+logger.info("SocioPost worker starting…");
 
 startScheduler(); // enqueues due post destinations
 

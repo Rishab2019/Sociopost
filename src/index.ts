@@ -47,7 +47,7 @@ app.post("/api/billing/webhook/razorpay", ...razorpayWebhook);
 
 app.use(express.json({ limit: "1mb" }));
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, service: "postly", env: env.nodeEnv }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, service: "sociopost", env: env.nodeEnv }));
 
 app.use("/api", apiLimiter);
 app.use("/api/auth", authRouter);
@@ -69,4 +69,4 @@ app.use(express.static(path.join(__dirname, "..", "web")));
 app.use("/api", notFound);
 app.use(errorHandler);
 
-app.listen(env.port, () => logger.info(`Postly API listening on :${env.port}`));
+app.listen(env.port, () => logger.info(`SocioPost API listening on :${env.port}`));

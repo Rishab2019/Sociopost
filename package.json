@@ -1,8 +1,8 @@
 {
-  "name": "postly",
+  "name": "sociopost",
   "version": "0.1.0",
   "private": true,
-  "description": "Postly — AI-powered social media management SaaS (API + workers)",
+  "description": "SocioPost — AI-powered social media management SaaS (API + workers)",
   "type": "commonjs",
   "scripts": {
     "dev": "tsx watch src/index.ts",

@@ -1,4 +1,4 @@
-// Postly web app — vanilla SPA wired to the API. Served by Express at the same origin.
+// SocioPost web app — vanilla SPA wired to the API. Served by Express at the same origin.
 const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "compose", specs: {}, media: [], library: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -52,7 +52,7 @@ async function doCheckout(kind, key) {
       // Open Razorpay Checkout. We do NOT grant access here — the signed webhook does.
       const rz = new window.Razorpay({
         key: r.keyId, order_id: r.orderId, amount: r.amount, currency: r.currency,
-        name: "Postly", description: r.name,
+        name: "SocioPost", description: r.name,
         prefill: { email: S.user?.email || "" },
         handler: async () => {
           toast("Payment received — your access updates in a moment.");
@@ -70,12 +70,12 @@ async function doCheckout(kind, key) {
 // ---------- Auth ----------
 function renderAuth() {
   document.body.innerHTML = `<div class="auth"><div class="card">
-    <h1 style="font-size:22px;margin-bottom:4px">✦ Postly</h1>
+    <h1 style="font-size:22px;margin-bottom:4px">✦ SocioPost</h1>
     <p class="muted tsm" style="margin-bottom:16px">Sign in or create an account.</p>
-    <div class="fg"><label class="fl">Email</label><input id="email" type="email" value="admin@postly.app"></div>
+    <div class="fg"><label class="fl">Email</label><input id="email" type="email" value="admin@sociopost.app"></div>
     <div class="fg"><label class="fl">Password</label><input id="pw" type="password" value="admin1234"></div>
     <div class="row"><button class="btn-primary" onclick="doLogin()">Log in</button><button class="btn-sec" onclick="doRegister()">Register new</button></div>
-    <p class="txs muted3" style="margin-top:12px">Seeded admin: admin@postly.app / admin1234</p>
+    <p class="txs muted3" style="margin-top:12px">Seeded admin: admin@sociopost.app / admin1234</p>
   </div></div>`;
 }
 async function doLogin() {
@@ -119,7 +119,7 @@ function creditsPill() {
 function renderShell() {
   document.body.innerHTML = `
     <div class="topbar">
-      <span class="brand">✦ Postly</span>
+      <span class="brand">✦ SocioPost</span>
       <div class="row" style="margin-left:auto">${creditsPill()}
         <span class="muted tsm">${esc(S.user.email)}</span>
         <button class="btn-ghost btn-sm" onclick="logout()">Log out</button>
@@ -409,7 +409,7 @@ async function renderBilling(v) {
     <div class="list">${S.plans.plans.map((p) => `<div class="between"><div><span class="fb tsm">${esc(p.name)}</span> <span class="txs muted3">${p.adaptivePosts} adaptive · ${p.maxAccounts} accounts</span></div><div class="row"><span class="mono fb">${p.monthlyPrice ? "$" + (p.monthlyPrice / 100).toFixed(0) + "/mo" : "Free"}</span>${p.monthlyPrice ? `<button class="btn-sec btn-sm" onclick="doCheckout('subscription','${p.key}')">Choose</button>` : ""}</div></div>`).join("")}</div>
   </div>
   <div class="card"><h2 style="font-size:16px;margin-bottom:10px">Redeem AppSumo code</h2>
-    <div class="row"><input id="code" placeholder="AS-POSTLY-DEMO01" style="max-width:240px"><button class="btn-primary" onclick="doRedeem()">Redeem</button></div>
+    <div class="row"><input id="code" placeholder="AS-SOCIOPOST-DEMO01" style="max-width:240px"><button class="btn-primary" onclick="doRedeem()">Redeem</button></div>
   </div>`;
 }
 async function doRedeem() {

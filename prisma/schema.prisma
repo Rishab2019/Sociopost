@@ -1,4 +1,4 @@
-// Postly — data model
+// SocioPost — data model
 // Multi-tenant: User -> Workspace(s) -> Brands/SocialAccounts/Posts
 // Entitlements, credits (token + image), posts/variants/destinations,
 // AppSumo codes, AI providers/models, integration registry, audit.

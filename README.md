@@ -1,6 +1,6 @@
-# Postly — API & Workers
+# SocioPost — API & Workers
 
-The backend for Postly, an AI-powered social media management SaaS: multi-tenant
+The backend for SocioPost, an AI-powered social media management SaaS: multi-tenant
 workspaces, a provider-independent AI engine with real credit accounting, a
 free-first integration registry, a queue-backed publishing pipeline with
 per-destination retries, and an AppSumo lifetime-deal system.
@@ -44,7 +44,7 @@ npm run dev              # API on http://localhost:4000
 npm run worker           # scheduler + publisher
 ```
 
-Seeded admin: **admin@postly.app / admin1234** (change immediately).
+Seeded admin: **admin@sociopost.app / admin1234** (change immediately).
 Open **http://localhost:4000** for the web app; `GET /api/health` for a health check.
 
 ## How the core pieces work

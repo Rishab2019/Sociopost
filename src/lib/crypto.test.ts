@@ -15,7 +15,7 @@ describe("crypto", () => {
 
   it("generates unpredictable, prefixed codes", () => {
     const c = randomCode();
-    expect(c).toMatch(/^AS-POSTLY-[0-9A-F]+$/);
+    expect(c).toMatch(/^AS-SOCIOPOST-[0-9A-F]+$/);
     expect(randomCode()).not.toBe(randomCode());
   });
 });

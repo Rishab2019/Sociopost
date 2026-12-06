@@ -3,15 +3,15 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postly
-      POSTGRES_PASSWORD: postly
-      POSTGRES_DB: postly
+      POSTGRES_USER: sociopost
+      POSTGRES_PASSWORD: sociopost
+      POSTGRES_DB: sociopost
     ports:
       - "5432:5432"
     volumes:
-      - postly_pg:/var/lib/postgresql/data
+      - sociopost_pg:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postly"]
+      test: ["CMD-SHELL", "pg_isready -U sociopost"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,8 +22,8 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - postly_redis:/data
+      - sociopost_redis:/data
 
 volumes:
-  postly_pg:
-  postly_redis:
+  sociopost_pg:
+  sociopost_redis:

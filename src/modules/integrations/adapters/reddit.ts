@@ -15,7 +15,7 @@ export const RedditAdapter: PlatformAdapter = {
     try {
       const res = await fetch("https://oauth.reddit.com/api/submit", {
         method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Postly/1.0" },
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "SocioPost/1.0" },
         body,
       });
       const data: any = await res.json();

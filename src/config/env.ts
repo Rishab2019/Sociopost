@@ -11,7 +11,7 @@ export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
   port: parseInt(process.env.PORT ?? "4000", 10),
   corsOrigins: (process.env.CORS_ORIGIN ?? "http://localhost:5173").split(",").map((s) => s.trim()),
-  databaseUrl: req("DATABASE_URL", "postgresql://postly:postly@localhost:5432/postly?schema=public"),
+  databaseUrl: req("DATABASE_URL", "postgresql://sociopost:sociopost@localhost:5432/sociopost?schema=public"),
   redisUrl: process.env.REDIS_URL ?? "redis://localhost:6379",
   jwtSecret: req("JWT_SECRET", "dev-insecure-secret-change-me"),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
