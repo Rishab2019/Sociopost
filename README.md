@@ -131,6 +131,12 @@ because its API is paid.
   uses the assisted fallback (approval-gated API). Media keys are presigned to public
   URLs at publish time; networks that need media (IG, Pinterest, TikTok, YouTube)
   return `actionRequired` when it's missing rather than failing or faking success.
+- **Per-platform adaptation & validation** (`integrations/specs.ts` + `validate.ts`):
+  each network's limits (text length, hashtag count, media requirement, accepted
+  media types, carousel/video caps). Before publishing, text is auto-truncated to
+  fit and hashtag/media issues are flagged; a hard requirement (e.g. Instagram needs
+  media) sets the destination to `ACTION_REQUIRED` instead of failing at the network.
+  Exposed to the composer via `POST /api/posts/validate` and on `/api/accounts/platforms`.
 - Multi-destination posts with per-account variants; **scheduler + publisher** workers
   with retry/backoff and per-destination status.
 - **Media storage** (S3/R2 presigned uploads, asset registry, transient cleanup worker).

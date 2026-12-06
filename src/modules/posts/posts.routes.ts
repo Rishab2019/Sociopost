@@ -6,9 +6,29 @@ import { validate } from "../../middleware/validate";
 import { AppError } from "../../middleware/error";
 import { enqueueDestination } from "../../workers/queue";
 import { publishDestination } from "./publish.service";
+import { validateForPlatform } from "../integrations/validate";
 
 export const postsRouter = Router();
 postsRouter.use(authGuard, workspaceGuard);
+
+// Preflight: adapt/validate per destination so the composer can show truncation
+// and "needs media" warnings before anything is scheduled.
+const validateSchema = z.object({ sharedText: z.string().default(""), destinations: z.array(z.object({ accountId: z.string(), text: z.string().optional(), mediaCount: z.number().default(0) })).min(1) });
+postsRouter.post("/validate", validate(validateSchema), async (req, res) => {
+  const b = req.body as z.infer<typeof validateSchema>;
+  const accounts = await prisma.socialAccount.findMany({
+    where: { id: { in: b.destinations.map((d) => d.accountId) }, workspaceId: req.workspaceId },
+    include: { platform: { select: { key: true, name: true } } },
+  });
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const results = b.destinations.map((d) => {
+    const acct = byId.get(d.accountId);
+    if (!acct) return { accountId: d.accountId, ok: false, errors: ["Unknown account"], warnings: [], adaptedText: "" };
+    const r = validateForPlatform(acct.platform.key, { text: d.text?.trim() ? d.text : b.sharedText, mediaCount: d.mediaCount });
+    return { accountId: d.accountId, platform: acct.platform.key, handle: acct.handle, ...r };
+  });
+  res.json({ results });
+});
 
 const destSchema = z.object({
   accountId: z.string(),

@@ -8,10 +8,11 @@ import { AppError } from "../../middleware/error";
 
 export const accountsRouter = Router();
 
-// Public-ish: the integration registry (no secrets).
+// Public-ish: the integration registry (no secrets) + each network's content spec.
 accountsRouter.get("/platforms", async (_req, res) => {
+  const { SPECS } = await import("../integrations/specs");
   const platforms = await prisma.socialPlatform.findMany({ where: { enabled: true }, orderBy: { name: "asc" } });
-  res.json(platforms);
+  res.json(platforms.map((p) => ({ ...p, spec: SPECS[p.key] ?? null })));
 });
 
 accountsRouter.use(authGuard, workspaceGuard);

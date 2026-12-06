@@ -3,6 +3,7 @@ import { decrypt } from "../../lib/crypto";
 import { logger } from "../../lib/logger";
 import { presignDownload } from "../../lib/storage";
 import { adapterFor } from "../integrations/registry";
+import { validateForPlatform } from "../integrations/validate";
 import * as credits from "../credits/credits.service";
 
 // Networks that fetch media by URL need a publicly reachable link at publish time.
@@ -46,12 +47,21 @@ export async function publishDestination(destId: string): Promise<void> {
     logger.error({ destId }, "token decrypt failed");
   }
 
-  const text = dest.text?.trim() ? dest.text : dest.post.sharedText;
+  const rawText = dest.text?.trim() ? dest.text : dest.post.sharedText;
   const mediaUrls = await resolveMediaUrls(dest.mediaKeys);
+
+  // Adapt & validate to the platform's demands before sending.
+  const check = validateForPlatform(acct.platform.key, { text: rawText, mediaCount: mediaUrls.length });
+  if (!check.ok) {
+    // A hard requirement is unmet (e.g. media missing) — surface it, don't call the API.
+    await prisma.postDestination.update({ where: { id: destId }, data: { status: "ACTION_REQUIRED", lastError: check.errors.join(" ") } });
+    await maybeFinalizePost(dest.postId);
+    return;
+  }
 
   const result = await adapter.publish({
     accessToken,
-    text,
+    text: check.adaptedText, // truncated/adapted to fit the network
     externalAccountId: acct.externalId ?? undefined,
     mediaUrls,
   });
