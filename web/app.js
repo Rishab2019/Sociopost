@@ -1,0 +1,284 @@
+// Postly web app — vanilla SPA wired to the API. Served by Express at the same origin.
+const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "compose" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function toast(msg, kind = "info") {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = `<b class="${kind === "err" ? "" : ""}">${esc(msg)}</b>`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+// Any 402 from the API means an allowance is spent -> show the upgrade options.
+async function guard(fn) {
+  try {
+    await fn();
+  } catch (e) {
+    if (e.status === 402) upgradeModal(e.message);
+    else toast(e.message || "Something went wrong", "err");
+  }
+}
+
+async function upgradeModal(reason) {
+  if (!S.plans) S.plans = await API.plans();
+  const plans = S.plans.plans.filter((p) => p.monthlyPrice > 0);
+  const addons = S.plans.addons.slice(0, 3);
+  const o = document.createElement("div");
+  o.className = "overlay";
+  o.onclick = (e) => { if (e.target === o) o.remove(); };
+  o.innerHTML = `<div class="modal">
+    <div class="between" style="margin-bottom:6px"><h3 style="font-size:17px">${esc(reason || "Upgrade to continue")}</h3><button class="btn-ghost" onclick="this.closest('.overlay').remove()">✕</button></div>
+    <p class="muted tsm" style="margin-bottom:14px">Upgrade your plan or add a bundle to keep going. Manual posting and imports stay free.</p>
+    <div class="fl">Move up a plan</div>
+    <div class="list" style="margin-bottom:14px">
+      ${plans.map((p) => `<div class="between"><div><div class="fb tsm">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts} adaptive posts · ${(Number(p.textInTokens) / 1e6).toFixed(1)}M text tokens</div></div><div class="row"><span class="mono fb">$${(p.monthlyPrice / 100).toFixed(0)}/mo</span><button class="btn-primary btn-sm" onclick="doCheckout('subscription','${p.key}')">Upgrade</button></div></div>`).join("")}
+    </div>
+    <div class="fl">Or top up with an add-on</div>
+    <div class="list">
+      ${addons.map((a) => `<div class="between"><div><div class="fb tsm">${esc(a.name)}</div><div class="txs muted3">+${a.adaptivePosts} adaptive · +${(Number(a.textInTokens) / 1e6).toFixed(2)}M tokens</div></div><div class="row"><span class="mono fb">$${(a.price / 100).toFixed(2)}</span><button class="btn-sec btn-sm" onclick="doCheckout('addon','${a.key}')">Buy</button></div></div>`).join("")}
+    </div>
+  </div>`;
+  document.body.appendChild(o);
+}
+
+async function doCheckout(kind, key) {
+  await guard(async () => {
+    const r = await API.checkout(kind === "subscription" ? { kind, planKey: key } : { kind, bundleKey: key });
+    document.querySelector(".overlay")?.remove();
+    if (r.simulated) toast("Checkout is simulated (no Stripe key). In production the webhook grants access.");
+    else if (r.checkoutUrl) window.open(r.checkoutUrl, "_blank");
+  });
+}
+
+// ---------- Auth ----------
+function renderAuth() {
+  document.body.innerHTML = `<div class="auth"><div class="card">
+    <h1 style="font-size:22px;margin-bottom:4px">✦ Postly</h1>
+    <p class="muted tsm" style="margin-bottom:16px">Sign in or create an account.</p>
+    <div class="fg"><label class="fl">Email</label><input id="email" type="email" value="admin@postly.app"></div>
+    <div class="fg"><label class="fl">Password</label><input id="pw" type="password" value="admin1234"></div>
+    <div class="row"><button class="btn-primary" onclick="doLogin()">Log in</button><button class="btn-sec" onclick="doRegister()">Register new</button></div>
+    <p class="txs muted3" style="margin-top:12px">Seeded admin: admin@postly.app / admin1234</p>
+  </div></div>`;
+}
+async function doLogin() {
+  await guard(async () => {
+    const r = await API.login({ email: $("email").value, password: $("pw").value });
+    API.setToken(r.token); API.setWs(r.workspaces[0]?.id);
+    await loadApp();
+  });
+}
+async function doRegister() {
+  await guard(async () => {
+    const r = await API.register({ email: $("email").value, password: $("pw").value, workspaceName: "My workspace" });
+    API.setToken(r.token); API.setWs(r.workspaces[0]?.id);
+    await loadApp();
+  });
+}
+function logout() { API.setToken(""); API.setWs(""); renderAuth(); }
+
+// ---------- App shell ----------
+async function loadApp() {
+  const me = await API.me();
+  S.user = me.user;
+  if (!API.getWs() && me.workspaces[0]) API.setWs(me.workspaces[0].id);
+  await refreshData();
+  renderShell();
+}
+async function refreshData() {
+  const [accounts, credits, platforms] = await Promise.all([API.accounts(), API.aiCredits(), API.platforms()]);
+  S.accounts = accounts; S.credits = credits; S.platforms = platforms;
+}
+function creditsPill() {
+  const c = S.credits || {};
+  return `<span class="pill">adaptive <b>${c.adaptiveRemaining ?? "–"}</b></span>
+    <span class="pill">text <b>${Math.round(Number(c.textOutRemaining || 0) / 1000)}k</b></span>
+    <span class="pill">images <b>${c.economyImages ?? 0}+${c.advancedImages ?? 0}</b></span>`;
+}
+function renderShell() {
+  document.body.innerHTML = `
+    <div class="topbar">
+      <span class="brand">✦ Postly</span>
+      <div class="row" style="margin-left:auto">${creditsPill()}
+        <span class="muted tsm">${esc(S.user.email)}</span>
+        <button class="btn-ghost btn-sm" onclick="logout()">Log out</button>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="nav" id="nav"></div>
+      <div id="view"></div>
+    </div>`;
+  renderNav();
+  renderTab();
+}
+function renderNav() {
+  const tabs = [["compose", "Compose"], ["accounts", "Accounts"], ["ai", "AI Studio"], ["posts", "Posts"], ["analytics", "Analytics"], ["billing", "Plans"]];
+  $("nav").innerHTML = tabs.map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" onclick="go('${k}')">${l}</button>`).join("");
+}
+function go(tab) { S.tab = tab; renderNav(); renderTab(); }
+
+function renderTab() {
+  const v = $("view");
+  if (S.tab === "compose") return renderCompose(v);
+  if (S.tab === "accounts") return renderAccounts(v);
+  if (S.tab === "ai") return renderAI(v);
+  if (S.tab === "posts") return renderPosts(v);
+  if (S.tab === "analytics") return renderAnalytics(v);
+  if (S.tab === "billing") return renderBilling(v);
+}
+
+// ---------- Compose ----------
+function renderCompose(v) {
+  const connected = S.accounts.filter((a) => a.status === "connected");
+  v.innerHTML = `<div class="card">
+    <div class="between" style="margin-bottom:10px"><h2 style="font-size:16px">Compose</h2><span class="badge b-accent">1 adaptive post per publish</span></div>
+    <div class="fg"><label class="fl">Destinations</label>
+      ${connected.length ? connected.map((a) => `<label class="chk"><input type="checkbox" class="dest" value="${a.id}" checked><span class="fb tsm">${esc(a.handle)}</span><span class="txs muted3">${esc(a.platform.name)}</span></label>`).join("") : `<p class="muted tsm">No connected accounts yet — add one under Accounts.</p>`}
+    </div>
+    <div class="fg"><label class="fl">Content (shared caption)</label><textarea id="ctext" placeholder="What do you want to say?"></textarea></div>
+    <div id="vres"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn-sec" onclick="doValidate()">Preflight check</button>
+      <button class="btn-sec" onclick="doPublish('draft')">Save draft</button>
+      <button class="btn-sec" onclick="doPublish('schedule')">Schedule</button>
+      <button class="btn-primary" onclick="doPublish('publish')">Publish now</button>
+    </div>
+  </div>`;
+}
+function selectedDests() { return [...document.querySelectorAll(".dest:checked")].map((c) => c.value); }
+async function doValidate() {
+  await guard(async () => {
+    const ids = selectedDests();
+    if (!ids.length) return toast("Select at least one account");
+    const r = await API.validatePost({ sharedText: $("ctext").value, destinations: ids.map((id) => ({ accountId: id, mediaCount: 0 })) });
+    $("vres").innerHTML = `<div class="list" style="margin-top:8px">${r.results.map((x) => `<div><div class="between"><span class="fb tsm">${esc(x.platform || "")} ${esc(x.handle || "")}</span><span class="badge ${x.ok ? "b-pos" : "b-neg"}">${x.ok ? "OK" : "Blocked"}</span></div>
+      ${(x.errors || []).map((e) => `<div class="err-line">✕ ${esc(e)}</div>`).join("")}
+      ${(x.warnings || []).map((w) => `<div class="warn-line">⚠ ${esc(w)}</div>`).join("")}
+      ${x.adaptedText && x.adaptedText !== $("ctext").value ? `<div class="txs muted3" style="margin-top:3px">Adapted: ${esc(x.adaptedText.slice(0, 120))}${x.adaptedText.length > 120 ? "…" : ""}</div>` : ""}</div>`).join("")}</div>`;
+  });
+}
+async function doPublish(action) {
+  await guard(async () => {
+    const ids = selectedDests();
+    if (!ids.length) return toast("Select at least one account");
+    await API.createPost({ sharedText: $("ctext").value, action, destinations: ids.map((id) => ({ accountId: id })) });
+    toast(action === "publish" ? "Publishing…" : action === "schedule" ? "Scheduled" : "Draft saved");
+    S.credits = await API.aiCredits();
+    renderShell();
+  });
+}
+
+// ---------- Accounts ----------
+function renderAccounts(v) {
+  v.innerHTML = `<div class="card">
+    <h2 style="font-size:16px;margin-bottom:10px">Connected accounts</h2>
+    <div class="list">${S.accounts.length ? S.accounts.map((a) => `<div class="between"><div><span class="fb tsm">${esc(a.handle)}</span> <span class="txs muted3">${esc(a.platform.name)}</span></div><span class="badge ${a.status === "connected" ? "b-pos" : "b-warn"}">${esc(a.status)}</span></div>`).join("") : `<p class="muted tsm">None yet.</p>`}</div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:16px;margin-bottom:10px">Connect a network</h2>
+    <p class="muted tsm" style="margin-bottom:10px">OAuth needs a configured developer app. For local testing, use manual connect with a token.</p>
+    <div class="grid2">
+      <div class="fg"><label class="fl">Network</label><select id="plat">${S.platforms.map((p) => `<option value="${p.key}">${esc(p.name)}</option>`).join("")}</select></div>
+      <div class="fg"><label class="fl">Handle</label><input id="handle" value="@mybrand"></div>
+    </div>
+    <div class="fg"><label class="fl">Access token (demo)</label><input id="tok" value="demo-token"></div>
+    <div class="row"><button class="btn-primary" onclick="connectManual()">Connect (manual)</button><button class="btn-sec" onclick="connectOAuth()">Start OAuth</button></div>
+  </div>`;
+}
+async function connectManual() {
+  await guard(async () => {
+    await API.connectManual({ platformKey: $("plat").value, handle: $("handle").value, accessToken: $("tok").value });
+    S.accounts = await API.accounts();
+    toast("Account connected"); renderTab();
+  });
+}
+async function connectOAuth() {
+  await guard(async () => {
+    const r = await API.oauthStart($("plat").value);
+    window.open(r.authorizeUrl, "_blank");
+  });
+}
+
+// ---------- AI ----------
+function renderAI(v) {
+  v.innerHTML = `<div class="grid2">
+    <div class="card"><h2 style="font-size:16px;margin-bottom:10px">AI text</h2>
+      <div class="fg"><textarea id="aiprompt" placeholder="Brief…">New scheduling feature that saves 10 hours a week</textarea></div>
+      <button class="btn-primary" onclick="genText()">Generate (1 credit)</button>
+      <div id="aiout" class="txs" style="white-space:pre-wrap;margin-top:12px"></div>
+    </div>
+    <div class="card"><h2 style="font-size:16px;margin-bottom:10px">AI image</h2>
+      <div class="fg"><textarea id="imgprompt" placeholder="Describe the image…">Minimal flat-lay of a desk in morning light</textarea></div>
+      <button class="btn-primary" onclick="genImage()">Generate (3 credits)</button>
+      <div id="imgout" style="margin-top:12px"></div>
+    </div>
+  </div>`;
+}
+async function genText() {
+  await guard(async () => {
+    const r = await API.aiText({ prompt: $("aiprompt").value });
+    $("aiout").textContent = r.text;
+    S.credits = await API.aiCredits(); renderShell(); S.tab = "ai"; renderTab();
+    $("aiout").textContent = r.text;
+  });
+}
+async function genImage() {
+  await guard(async () => {
+    const r = await API.aiImage({ prompt: $("imgprompt").value });
+    $("imgout").innerHTML = `<img src="${r.url}" style="width:100%;border-radius:8px;border:1px solid var(--line)">`;
+    S.credits = await API.aiCredits();
+  });
+}
+
+// ---------- Posts ----------
+async function renderPosts(v) {
+  v.innerHTML = `<div class="card"><p class="muted tsm">Loading…</p></div>`;
+  const posts = await API.posts();
+  v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:10px">Posts</h2>
+    <div class="list">${posts.length ? posts.map((p) => `<div><div class="between"><span class="tsm">${esc((p.sharedText || "").slice(0, 80))}</span><span class="badge b-gray">${esc(p.status)}</span></div>
+      <div class="row" style="margin-top:4px">${p.destinations.map((d) => `<span class="badge ${d.status === "PUBLISHED" ? "b-pos" : d.status === "FAILED" ? "b-neg" : d.status === "ACTION_REQUIRED" ? "b-warn" : "b-gray"}">${esc(d.socialAccount?.platform?.key || "")}: ${esc(d.status)}</span>`).join("")}</div>
+      ${p.destinations.some((d) => d.lastError) ? `<div class="warn-line">${esc(p.destinations.find((d) => d.lastError)?.lastError || "")}</div>` : ""}</div>`).join("") : `<p class="muted tsm">No posts yet.</p>`}</div>
+  </div>`;
+}
+
+// ---------- Analytics ----------
+async function renderAnalytics(v) {
+  v.innerHTML = `<div class="card"><p class="muted tsm">Loading…</p></div>`;
+  const a = await API.analytics();
+  const r = a.rollup || {};
+  v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:12px">Analytics</h2>
+    <div class="row">${[["Followers", r.followers], ["Reach", r.reach], ["Engagements", r.engagements], ["Clicks", r.clicks]].map(([l, n]) => `<div class="pill">${l} <b>${n ?? 0}</b></div>`).join("")}</div>
+    <p class="muted txs" style="margin-top:12px">Metrics are API-sourced only — zeros until a network insights fetcher is connected and a sync has run.</p>
+  </div>`;
+}
+
+// ---------- Billing ----------
+async function renderBilling(v) {
+  if (!S.plans) S.plans = await API.plans();
+  v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:12px">Plans</h2>
+    <div class="list">${S.plans.plans.map((p) => `<div class="between"><div><span class="fb tsm">${esc(p.name)}</span> <span class="txs muted3">${p.adaptivePosts} adaptive · ${p.maxAccounts} accounts</span></div><div class="row"><span class="mono fb">${p.monthlyPrice ? "$" + (p.monthlyPrice / 100).toFixed(0) + "/mo" : "Free"}</span>${p.monthlyPrice ? `<button class="btn-sec btn-sm" onclick="doCheckout('subscription','${p.key}')">Choose</button>` : ""}</div></div>`).join("")}</div>
+  </div>
+  <div class="card"><h2 style="font-size:16px;margin-bottom:10px">Redeem AppSumo code</h2>
+    <div class="row"><input id="code" placeholder="AS-POSTLY-DEMO01" style="max-width:240px"><button class="btn-primary" onclick="doRedeem()">Redeem</button></div>
+  </div>`;
+}
+async function doRedeem() {
+  await guard(async () => {
+    const r = await API.redeem($("code").value);
+    toast(r.alreadyRedeemed ? "Already redeemed" : `Redeemed: ${r.tier}`);
+    await refreshData(); renderShell();
+  });
+}
+
+// ---------- boot ----------
+window.go = go; window.logout = logout; window.doLogin = doLogin; window.doRegister = doRegister;
+window.doValidate = doValidate; window.doPublish = doPublish; window.connectManual = connectManual;
+window.connectOAuth = connectOAuth; window.genText = genText; window.genImage = genImage;
+window.doRedeem = doRedeem; window.doCheckout = doCheckout;
+(async () => {
+  if (API.isAuthed()) {
+    try { await loadApp(); } catch { renderAuth(); }
+  } else renderAuth();
+})();

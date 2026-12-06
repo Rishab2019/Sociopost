@@ -5,8 +5,11 @@ workspaces, a provider-independent AI engine with real credit accounting, a
 free-first integration registry, a queue-backed publishing pipeline with
 per-destination retries, and an AppSumo lifetime-deal system.
 
-> This repo is the **server half** (REST API + background workers). The UI is a
-> separate single-page app; a static smoke page is served at `/`.
+> This repo includes a **working web app** (vanilla SPA in `web/`) served by the API
+> at `/` — same origin, so no CORS setup. It covers the real end-to-end flows: log in,
+> connect accounts, compose with per-platform preflight, publish (consuming an adaptive
+> post), AI text/image with the 402 → upgrade modal, plans, and AppSumo redeem.
+> The polished design prototype lives separately as a Claude artifact.
 
 ## Stack
 
@@ -42,7 +45,7 @@ npm run worker           # scheduler + publisher
 ```
 
 Seeded admin: **admin@postly.app / admin1234** (change immediately).
-Health check: `GET http://localhost:4000/api/health`.
+Open **http://localhost:4000** for the web app; `GET /api/health` for a health check.
 
 ## How the core pieces work
 

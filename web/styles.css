@@ -1,0 +1,52 @@
+:root{
+  --paper:#f7f7f4;--surface:#fff;--surface-2:#f2f2ee;--surface-3:#ebebe6;
+  --line:#e5e5df;--line-2:#d4d4cc;--ink:#14151a;--ink-2:#565962;--ink-3:#8a8d96;
+  --accent:#1f45ff;--accent-ink:#1736d6;--accent-wash:#edefff;
+  --pos:#157a60;--pos-wash:#e3f1eb;--warn:#9a5c00;--warn-wash:#f6ecd9;--neg:#bd352a;--neg-wash:#fbe8e5;
+  --r:9px;--r-sm:6px;--sans:'Inter',system-ui,sans-serif;--disp:'Space Grotesk','Inter',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.5;letter-spacing:-.006em}
+h1,h2,h3{font-family:var(--disp);letter-spacing:-.02em}
+a{color:var(--accent-ink);text-decoration:none;cursor:pointer}
+button{font-family:inherit;cursor:pointer;border:1px solid transparent;border-radius:var(--r-sm);padding:8px 14px;font-size:13px;font-weight:550;background:var(--surface);color:var(--ink);transition:.12s}
+input,textarea,select{font-family:inherit;width:100%;padding:9px 11px;border:1px solid var(--line-2);border-radius:var(--r-sm);font-size:13.5px;background:var(--surface);color:var(--ink);outline:none}
+input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}
+textarea{resize:vertical;min-height:90px}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{background:var(--accent-ink)}
+.btn-sec{background:var(--surface);border-color:var(--line-2)}
+.btn-sec:hover{background:var(--surface-2)}
+.btn-ghost{background:transparent;color:var(--ink-2);border:none}
+.btn-sm{padding:5px 10px;font-size:12.5px}
+.muted{color:var(--ink-2)}.muted3{color:var(--ink-3)}.mono{font-family:var(--disp)}
+.tsm{font-size:12.5px}.txs{font-size:11.5px}.fb{font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:5px;font-size:11.5px;font-weight:550}
+.b-pos{background:var(--pos-wash);color:var(--pos)}.b-warn{background:var(--warn-wash);color:var(--warn)}
+.b-neg{background:var(--neg-wash);color:var(--neg)}.b-accent{background:var(--accent-wash);color:var(--accent-ink)}
+.b-gray{background:var(--surface-2);color:var(--ink-2)}
+.topbar{height:58px;border-bottom:1px solid var(--line);background:var(--surface);display:flex;align-items:center;padding:0 22px;gap:16px;position:sticky;top:0;z-index:10}
+.brand{font-family:var(--disp);font-weight:700;font-size:17px}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 22px 60px}
+.nav{display:flex;gap:4px;margin-bottom:20px}
+.nav button{background:transparent;color:var(--ink-2);border:none}
+.nav button.on{background:var(--surface-2);color:var(--ink);font-weight:600}
+.pill{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:12px}
+.pill b{color:var(--accent-ink);font-family:var(--disp)}
+.fg{margin-bottom:12px}.fl{display:block;font-size:12.5px;font-weight:550;margin-bottom:5px;color:var(--ink-2)}
+.chk{display:flex;align-items:center;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
+.chk input{width:auto}
+.auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.auth .card{width:100%;max-width:380px;margin:0}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:0 12px 32px -8px rgba(20,21,26,.2);font-size:13px;max-width:320px;z-index:100}
+.overlay{position:fixed;inset:0;background:rgba(20,21,26,.42);display:flex;align-items:center;justify-content:center;padding:20px;z-index:200}
+.modal{background:var(--surface);border-radius:14px;max-width:460px;width:100%;padding:22px}
+.list>div{padding:10px 0;border-top:1px solid var(--line)}
+.list>div:first-child{border-top:none}
+.warn-line{font-size:12px;color:var(--warn);margin-top:4px}
+.err-line{font-size:12px;color:var(--neg);margin-top:4px}
+.hidden{display:none}

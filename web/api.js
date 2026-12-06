@@ -1,0 +1,51 @@
+// Tiny API client for the Postly backend. Same-origin (served by Express),
+// so no CORS config is needed. Stores JWT + active workspace in localStorage.
+const API = (() => {
+  const TOKEN_KEY = "postly_token";
+  const WS_KEY = "postly_ws";
+
+  const getToken = () => localStorage.getItem(TOKEN_KEY) || "";
+  const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+  const getWs = () => localStorage.getItem(WS_KEY) || "";
+  const setWs = (w) => (w ? localStorage.setItem(WS_KEY, w) : localStorage.removeItem(WS_KEY));
+
+  async function req(method, path, body, useWs = true) {
+    const headers = { "Content-Type": "application/json" };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (useWs && getWs()) headers["x-workspace-id"] = getWs();
+    const res = await fetch(`/api${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : {};
+    if (!res.ok) {
+      const err = new Error(data.error || `HTTP ${res.status}`);
+      err.status = res.status; // 402 => upgrade needed
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  return {
+    getToken, setToken, getWs, setWs,
+    isAuthed: () => !!getToken(),
+    health: () => req("GET", "/health", null, false),
+    register: (b) => req("POST", "/auth/register", b, false),
+    login: (b) => req("POST", "/auth/login", b, false),
+    me: () => req("GET", "/auth/me", null, false),
+    platforms: () => req("GET", "/accounts/platforms", null, false),
+    accounts: () => req("GET", "/accounts"),
+    connectManual: (b) => req("POST", "/accounts/connect", b),
+    oauthStart: (platform) => req("GET", `/oauth/${platform}/start`),
+    aiCredits: () => req("GET", "/ai/credits"),
+    aiText: (b) => req("POST", "/ai/text", b),
+    aiImage: (b) => req("POST", "/ai/image", b),
+    validatePost: (b) => req("POST", "/posts/validate", b),
+    createPost: (b) => req("POST", "/posts", b),
+    posts: (status) => req("GET", `/posts${status ? "?status=" + status : ""}`),
+    plans: () => req("GET", "/plans", null, false),
+    redeem: (code) => req("POST", "/appsumo/redeem", { code }),
+    analytics: () => req("GET", "/analytics"),
+    checkout: (b) => req("POST", "/billing/checkout", b),
+  };
+})();
