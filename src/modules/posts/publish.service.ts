@@ -1,7 +1,7 @@
 import { prisma } from "../../lib/prisma";
 import { decrypt } from "../../lib/crypto";
 import { logger } from "../../lib/logger";
-import { presignDownload } from "../../lib/storage";
+import { presignDownload, deleteObject } from "../../lib/storage";
 import { adapterFor } from "../integrations/registry";
 import { validateForPlatform } from "../integrations/validate";
 import * as credits from "../credits/credits.service";
@@ -105,4 +105,26 @@ async function maybeFinalizePost(postId: string) {
   if (anyPending) return;
   const anyFailed = dests.some((d) => d.status === "FAILED");
   await prisma.post.update({ where: { id: postId }, data: { status: anyFailed ? "failed" : "done" } });
+  // We don't keep a media library: the file is only held long enough to publish.
+  // Now that every destination is terminal, purge the transient objects immediately.
+  await purgePostMedia(dests);
+}
+
+// Delete the storage objects and asset rows a finished post referenced.
+// Only transient assets are removed; a key that's an external URL isn't ours to delete.
+async function purgePostMedia(dests: { mediaKeys: unknown }[]) {
+  const keys = [...new Set(dests.flatMap((d) => (Array.isArray(d.mediaKeys) ? (d.mediaKeys as string[]) : [])))].filter(
+    (k) => typeof k === "string" && !/^https?:\/\//.test(k),
+  );
+  if (!keys.length) return;
+  const assets = await prisma.mediaAsset.findMany({ where: { storageKey: { in: keys } } });
+  for (const a of assets) {
+    if (!a.transient) continue; // a non-transient asset (if any) is left alone
+    try {
+      await deleteObject(a.storageKey);
+    } catch (e) {
+      logger.warn({ key: a.storageKey }, "media purge: object delete failed (will be swept later)");
+    }
+  }
+  await prisma.mediaAsset.deleteMany({ where: { storageKey: { in: assets.filter((a) => a.transient).map((a) => a.storageKey) } } });
 }

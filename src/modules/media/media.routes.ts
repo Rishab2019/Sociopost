@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { randomToken } from "../../lib/crypto";
 import { prisma } from "../../lib/prisma";
-import { presignDownload, presignUpload, storageEnabled } from "../../lib/storage";
+import { presignUpload, storageEnabled } from "../../lib/storage";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { AppError } from "../../middleware/error";
@@ -32,12 +32,9 @@ mediaRouter.post("/register", validate(registerSchema), async (req, res) => {
   res.status(201).json(asset);
 });
 
-mediaRouter.get("/", async (req, res) => {
-  const assets = await prisma.mediaAsset.findMany({ where: { workspaceId: req.workspaceId }, orderBy: { createdAt: "desc" }, take: 200 });
-  const withUrls = await Promise.all(assets.map(async (a) => ({ ...a, url: await presignDownload(a.storageKey) })));
-  res.json(withUrls);
-});
-
+// No media library: files live only until the post publishes, then they're
+// purged (see publish.service#purgePostMedia) with a 24h safety sweep. So there's
+// no "list all saved media" endpoint. A client can still drop a pending upload:
 mediaRouter.delete("/:id", async (req, res) => {
   const asset = await prisma.mediaAsset.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId } });
   if (!asset) throw new AppError(404, "Asset not found");

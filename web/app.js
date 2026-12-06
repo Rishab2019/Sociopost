@@ -163,7 +163,7 @@ function selectedPlatformKeys() {
 }
 function renderMediaStrip() {
   const el = $("mstrip"); if (!el) return;
-  if (!S.media.length) { el.innerHTML = `<span class="txs muted3">No media attached — text-only post.</span>`; return; }
+  if (!S.media.length) { el.innerHTML = `<span class="txs muted3">No media attached — text-only post. Files aren't stored; they're kept only until the post publishes.</span>`; return; }
   el.innerHTML = S.media.map((m, i) => `<div class="mthumb">${m.kind === "image"
     ? `<img src="${m.url}" alt="">`
     : `<div class="mvid">▶ video</div>`}<button class="mx" title="Remove" onclick="removeMedia(${i})">✕</button></div>`).join("");
