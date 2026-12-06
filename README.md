@@ -98,6 +98,8 @@ Open **http://localhost:4000** for the web app; `GET /api/health` for a health c
 | POST | `/api/ai/text` `/image` | 402 when the allowance is spent |
 | GET | `/api/oauth/:platform/start` · `/callback` | OAuth2 connect flow |
 | POST | `/api/media/sign` · `/register` | presigned upload + asset registry |
+| GET | `/api/media/library` | saved (plan-gated) reusable media + quota |
+| POST | `/api/media/:id/save` · `/unsave` | keep an upload in the library / release it |
 | GET/POST | `/api/automations` | RSS / evergreen / recurring rules |
 | GET | `/api/analytics` · `/posts` | API-sourced metrics only |
 | POST | `/api/appsumo/redeem` | redeem a lifetime code |

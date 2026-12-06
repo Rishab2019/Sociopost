@@ -40,7 +40,7 @@ authRouter.post("/register", authLimiter, validate(registerSchema), async (req, 
             create: {
               name: workspaceName,
               planId: free.id,
-              entitlement: { create: { maxAccounts: free.maxAccounts, monthlyUnits: free.monthlyUnits, textInTokens: free.textInTokens, textOutTokens: free.textOutTokens, economyImages: free.economyImages, advancedImages: free.advancedImages, storageMb: free.storageMb } },
+              entitlement: { create: { maxAccounts: free.maxAccounts, monthlyUnits: free.monthlyUnits, textInTokens: free.textInTokens, textOutTokens: free.textOutTokens, economyImages: free.economyImages, advancedImages: free.advancedImages, storedMedia: free.storedMedia, storageMb: free.storageMb } },
               wallet: { create: { unitsRemaining: free.monthlyUnits } },
             },
           },

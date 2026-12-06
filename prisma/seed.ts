@@ -34,11 +34,11 @@ async function main() {
 
   // ---- Subscription plans ----
   const plans = [
-    { key: "free", name: "Free", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1, maxWorkspaces: 1, maxUsers: 1, monthlyUnits: 10, textInTokens: 0n, textOutTokens: 0n, economyImages: 0, advancedImages: 0, adaptivePosts: 1, premiumModels: false, storageMb: 100, displayOrder: 0 },
-    { key: "starter", name: "Starter", monthlyPrice: 900, annualPrice: 9000, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 500, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), economyImages: 20, advancedImages: 0, adaptivePosts: 2, premiumModels: false, storageMb: 1000, displayOrder: 1 },
-    { key: "creator", name: "Creator", monthlyPrice: 1900, annualPrice: 19000, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 2000, textInTokens: BigInt(1.5 * M), textOutTokens: BigInt(0.6 * M), economyImages: 60, advancedImages: 0, adaptivePosts: 4, premiumModels: true, storageMb: 5000, displayOrder: 2 },
-    { key: "growth", name: "Growth", monthlyPrice: 3900, annualPrice: 39000, maxAccounts: 40, maxWorkspaces: 10, maxUsers: 5, monthlyUnits: 6000, textInTokens: BigInt(3 * M), textOutTokens: BigInt(1 * M), economyImages: 120, advancedImages: 30, adaptivePosts: 8, premiumModels: true, storageMb: 20000, displayOrder: 3 },
-    { key: "agency", name: "Agency", monthlyPrice: 7900, annualPrice: 79000, maxAccounts: 100, maxWorkspaces: 30, maxUsers: 10, monthlyUnits: 15000, textInTokens: BigInt(6 * M), textOutTokens: BigInt(2 * M), economyImages: 200, advancedImages: 75, adaptivePosts: 30, premiumModels: true, storageMb: 100000, displayOrder: 4 },
+    { key: "free", name: "Free", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1, maxWorkspaces: 1, maxUsers: 1, monthlyUnits: 10, textInTokens: 0n, textOutTokens: 0n, economyImages: 0, advancedImages: 0, adaptivePosts: 1, storedMedia: 0, premiumModels: false, storageMb: 100, displayOrder: 0 },
+    { key: "starter", name: "Starter", monthlyPrice: 900, annualPrice: 9000, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 500, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), economyImages: 20, advancedImages: 0, adaptivePosts: 2, storedMedia: 10, premiumModels: false, storageMb: 1000, displayOrder: 1 },
+    { key: "creator", name: "Creator", monthlyPrice: 1900, annualPrice: 19000, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 2000, textInTokens: BigInt(1.5 * M), textOutTokens: BigInt(0.6 * M), economyImages: 60, advancedImages: 0, adaptivePosts: 4, storedMedia: 50, premiumModels: true, storageMb: 5000, displayOrder: 2 },
+    { key: "growth", name: "Growth", monthlyPrice: 3900, annualPrice: 39000, maxAccounts: 40, maxWorkspaces: 10, maxUsers: 5, monthlyUnits: 6000, textInTokens: BigInt(3 * M), textOutTokens: BigInt(1 * M), economyImages: 120, advancedImages: 30, adaptivePosts: 8, storedMedia: 200, premiumModels: true, storageMb: 20000, displayOrder: 3 },
+    { key: "agency", name: "Agency", monthlyPrice: 7900, annualPrice: 79000, maxAccounts: 100, maxWorkspaces: 30, maxUsers: 10, monthlyUnits: 15000, textInTokens: BigInt(6 * M), textOutTokens: BigInt(2 * M), economyImages: 200, advancedImages: 75, adaptivePosts: 30, storedMedia: 1000, premiumModels: true, storageMb: 100000, displayOrder: 4 },
   ];
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
@@ -46,9 +46,9 @@ async function main() {
 
   // ---- AppSumo lifetime tiers (economy text, no included images) ----
   const ltds = [
-    { key: "ltd_starter", name: "LTD Starter", oneTimePrice: 4900, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 300, textInTokens: BigInt(0.25 * M), textOutTokens: BigInt(0.1 * M), adaptivePosts: 3, displayOrder: 0 },
-    { key: "ltd_pro", name: "LTD Professional", oneTimePrice: 8900, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 1000, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), adaptivePosts: 8, displayOrder: 1 },
-    { key: "ltd_agency", name: "LTD Agency", oneTimePrice: 14900, maxAccounts: 40, maxWorkspaces: 15, maxUsers: 5, monthlyUnits: 2000, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), adaptivePosts: 20, displayOrder: 2 },
+    { key: "ltd_starter", name: "LTD Starter", oneTimePrice: 4900, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 300, textInTokens: BigInt(0.25 * M), textOutTokens: BigInt(0.1 * M), adaptivePosts: 3, storedMedia: 25, displayOrder: 0 },
+    { key: "ltd_pro", name: "LTD Professional", oneTimePrice: 8900, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 1000, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), adaptivePosts: 8, storedMedia: 100, displayOrder: 1 },
+    { key: "ltd_agency", name: "LTD Agency", oneTimePrice: 14900, maxAccounts: 40, maxWorkspaces: 15, maxUsers: 5, monthlyUnits: 2000, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), adaptivePosts: 20, storedMedia: 500, displayOrder: 2 },
   ];
   for (const l of ltds) {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
@@ -102,7 +102,7 @@ async function main() {
           create: {
             maxAccounts: creator.maxAccounts, maxWorkspaces: creator.maxWorkspaces, maxUsers: creator.maxUsers,
             monthlyUnits: creator.monthlyUnits, textInTokens: creator.textInTokens, textOutTokens: creator.textOutTokens,
-            economyImages: creator.economyImages, advancedImages: creator.advancedImages, adaptivePosts: creator.adaptivePosts, premiumModels: creator.premiumModels,
+            economyImages: creator.economyImages, advancedImages: creator.advancedImages, adaptivePosts: creator.adaptivePosts, storedMedia: creator.storedMedia, premiumModels: creator.premiumModels,
             storageMb: creator.storageMb,
           },
         },

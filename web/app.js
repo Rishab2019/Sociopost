@@ -1,5 +1,5 @@
 // Postly web app — vanilla SPA wired to the API. Served by Express at the same origin.
-const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "compose", specs: {}, media: [] };
+const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "compose", specs: {}, media: [], library: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -91,6 +91,7 @@ async function refreshData() {
   const [accounts, credits, platforms] = await Promise.all([API.accounts(), API.aiCredits(), API.platforms()]);
   S.accounts = accounts; S.credits = credits; S.platforms = platforms;
   if (!Object.keys(S.specs).length) { try { S.specs = (await API.specs()).specs || {}; } catch { S.specs = {}; } }
+  try { S.library = await API.library(); } catch { S.library = { items: [], quota: { limit: 0, used: 0, remaining: 0 } }; }
 }
 function creditsPill() {
   const c = S.credits || {};
@@ -115,7 +116,7 @@ function renderShell() {
   renderTab();
 }
 function renderNav() {
-  const tabs = [["compose", "Compose"], ["accounts", "Accounts"], ["ai", "AI Studio"], ["posts", "Posts"], ["analytics", "Analytics"], ["billing", "Plans"]];
+  const tabs = [["compose", "Compose"], ["accounts", "Accounts"], ["library", "Library"], ["ai", "AI Studio"], ["posts", "Posts"], ["analytics", "Analytics"], ["billing", "Plans"]];
   $("nav").innerHTML = tabs.map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" onclick="go('${k}')">${l}</button>`).join("");
 }
 function go(tab) { S.tab = tab; renderNav(); renderTab(); }
@@ -124,6 +125,7 @@ function renderTab() {
   const v = $("view");
   if (S.tab === "compose") return renderCompose(v);
   if (S.tab === "accounts") return renderAccounts(v);
+  if (S.tab === "library") return renderLibrary(v);
   if (S.tab === "ai") return renderAI(v);
   if (S.tab === "posts") return renderPosts(v);
   if (S.tab === "analytics") return renderAnalytics(v);
@@ -164,9 +166,23 @@ function selectedPlatformKeys() {
 function renderMediaStrip() {
   const el = $("mstrip"); if (!el) return;
   if (!S.media.length) { el.innerHTML = `<span class="txs muted3">No media attached — text-only post. Files aren't stored; they're kept only until the post publishes.</span>`; return; }
+  const canSave = (S.library?.quota?.limit ?? 0) > 0;
   el.innerHTML = S.media.map((m, i) => `<div class="mthumb">${m.kind === "image"
     ? `<img src="${m.url}" alt="">`
-    : `<div class="mvid">▶ video</div>`}<button class="mx" title="Remove" onclick="removeMedia(${i})">✕</button></div>`).join("");
+    : `<div class="mvid">▶ video</div>`}<button class="mx" title="Remove" onclick="removeMedia(${i})">✕</button>${
+    canSave && m.id ? `<button class="msave ${m.saved ? "on" : ""}" title="${m.saved ? "Saved to library" : "Save to library"}" onclick="saveToLibrary(${i})">${m.saved ? "★" : "☆"}</button>` : ""
+  }</div>`).join("");
+}
+async function saveToLibrary(i) {
+  const m = S.media[i];
+  if (!m || !m.id || m.saved) return;
+  await guard(async () => {
+    await API.mediaSave(m.id); // 402 here -> upgrade modal via guard()
+    m.saved = true;
+    try { S.library = await API.library(); } catch {}
+    toast("Saved to library");
+    renderMediaStrip();
+  });
 }
 // Advisory, per selected platform: media requirement + image cap, from the backend specs.
 function refreshMediaHint() {
@@ -199,8 +215,8 @@ async function onPickFiles(fileList) {
       if (!put.ok) throw new Error(`upload failed (${put.status})`);
       let dims = {};
       if (kind === "image") dims = await imageDims(f).catch(() => ({}));
-      await API.mediaRegister({ key, kind, bytes: f.size, ...dims, transient: true });
-      S.media.push({ key, kind, url: URL.createObjectURL(f), bytes: f.size });
+      const asset = await API.mediaRegister({ key, kind, bytes: f.size, ...dims, transient: true });
+      S.media.push({ key, id: asset.id, kind, url: URL.createObjectURL(f), bytes: f.size, saved: false });
     } catch (e) {
       if (e.status === 503) toast("Object storage isn't configured on this server — set S3/R2 env vars to upload.", "err");
       else toast(`Couldn't upload ${f.name}: ${e.message}`, "err");
@@ -211,6 +227,44 @@ async function onPickFiles(fileList) {
   refreshMediaHint();
 }
 function removeMedia(i) { S.media.splice(i, 1); renderMediaStrip(); refreshMediaHint(); }
+
+// ---------- Library (saved, reusable media — plan-gated) ----------
+async function renderLibrary(v) {
+  const q = S.library?.quota || { limit: 0, used: 0, remaining: 0 };
+  const items = S.library?.items || [];
+  if (q.limit === 0) {
+    v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:6px">Media library</h2>
+      <p class="muted tsm">Your plan doesn't include saved media. Images attached to a post are used once and then deleted. Upgrade to keep a reusable library.</p>
+      <div class="row" style="margin-top:12px"><button class="btn-primary" onclick="go('billing')">See plans</button></div></div>`;
+    return;
+  }
+  v.innerHTML = `<div class="card">
+    <div class="between" style="margin-bottom:10px"><h2 style="font-size:16px">Media library</h2>
+      <span class="badge ${q.remaining ? "b-accent" : "b-warn"}">${q.used} / ${q.limit} saved</span></div>
+    <p class="muted tsm" style="margin-bottom:12px">Reusable images and videos. Attach them to any post — they aren't deleted after publishing. Delete one to free a slot.</p>
+    ${items.length ? `<div class="lib-grid">${items.map((a) => `<div class="lib-card">
+      ${a.kind === "image" && a.url ? `<img src="${esc(a.url)}" alt="">` : `<div class="mvid">▶ ${esc(a.kind)}</div>`}
+      <div class="lib-act"><button class="btn-sec btn-sm" onclick="attachFromLibrary('${a.id}')">Attach</button>
+      <button class="btn-ghost btn-sm" onclick="deleteLibrary('${a.id}')">Delete</button></div></div>`).join("")}</div>`
+      : `<p class="muted tsm">Nothing saved yet. In Compose, upload an image and tap ☆ to keep it here.</p>`}
+  </div>`;
+}
+async function attachFromLibrary(id) {
+  const a = (S.library?.items || []).find((x) => x.id === id);
+  if (!a) return;
+  if (S.media.some((m) => m.id === id)) { toast("Already attached"); return; }
+  S.media.push({ key: a.storageKey, id: a.id, kind: a.kind, url: a.url, saved: true });
+  toast("Attached to composer");
+  go("compose");
+}
+async function deleteLibrary(id) {
+  await guard(async () => {
+    await API.mediaDelete(id);
+    S.media = S.media.filter((m) => m.id !== id);
+    S.library = await API.library();
+    renderTab();
+  });
+}
 function imageDims(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -352,6 +406,7 @@ window.doValidate = doValidate; window.doPublish = doPublish; window.connectManu
 window.connectOAuth = connectOAuth; window.genText = genText; window.genImage = genImage;
 window.doRedeem = doRedeem; window.doCheckout = doCheckout;
 window.onPickFiles = onPickFiles; window.removeMedia = removeMedia; window.refreshMediaHint = refreshMediaHint;
+window.saveToLibrary = saveToLibrary; window.attachFromLibrary = attachFromLibrary; window.deleteLibrary = deleteLibrary;
 (async () => {
   if (API.isAuthed()) {
     try { await loadApp(); } catch { renderAuth(); }

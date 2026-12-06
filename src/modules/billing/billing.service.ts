@@ -11,8 +11,8 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
     await tx.workspace.update({ where: { id: workspaceId }, data: { planId: plan.id, ltdTierId: null } });
     await tx.entitlement.upsert({
       where: { workspaceId },
-      update: { maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, premiumModels: plan.premiumModels, storageMb: plan.storageMb },
-      create: { workspaceId, maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, premiumModels: plan.premiumModels, storageMb: plan.storageMb },
+      update: { maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, storedMedia: plan.storedMedia, premiumModels: plan.premiumModels, storageMb: plan.storageMb },
+      create: { workspaceId, maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, storedMedia: plan.storedMedia, premiumModels: plan.premiumModels, storageMb: plan.storageMb },
     });
     await tx.creditWallet.upsert({
       where: { workspaceId },

@@ -102,6 +102,7 @@ model Entitlement {
   economyImages  Int       @default(0)
   advancedImages Int       @default(0)
   adaptivePosts  Int       @default(1) // adaptive (multi-platform) campaigns / month
+  storedMedia    Int       @default(0) // saved reusable library assets allowed (0 = no library)
   premiumModels  Boolean   @default(false)
   storageMb      Int       @default(100)
   features       Json      @default("{}") // feature flags
@@ -125,6 +126,7 @@ model Plan {
   economyImages  Int
   advancedImages Int
   adaptivePosts  Int      @default(1) // adaptive (multi-platform) campaigns / month
+  storedMedia    Int      @default(0) // saved reusable library assets allowed
   premiumModels  Boolean  @default(false)
   storageMb      Int      @default(100)
   features       Json     @default("{}")
@@ -146,6 +148,7 @@ model LtdTier {
   textInTokens   BigInt  @default(0) // economy text allowance; no included images
   textOutTokens  BigInt  @default(0)
   adaptivePosts  Int     @default(2) // adaptive (multi-platform) campaigns / month
+  storedMedia    Int     @default(0) // saved reusable library assets allowed
   features       Json    @default("{}")
   active         Boolean @default(true)
   displayOrder   Int     @default(0)
