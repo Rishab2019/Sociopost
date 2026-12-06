@@ -1,6 +1,6 @@
 import { prisma } from "../lib/prisma";
-import { decrypt } from "../lib/crypto";
 import { logger } from "../lib/logger";
+import { freshAccessToken } from "../modules/oauth/refresh";
 
 /**
  * Analytics sync. For each connected account with a registered fetcher, pull real
@@ -20,9 +20,54 @@ const fetchFacebook: MetricsFetcher = async (accessToken, pageId) => {
   return { followers: d.followers_count ?? d.fan_count ?? 0 };
 };
 
+// Instagram Business/Creator account basic metrics (via Graph API).
+const fetchInstagram: MetricsFetcher = async (accessToken, igUserId) => {
+  if (!igUserId) return {};
+  const res = await fetch(`https://graph.facebook.com/v21.0/${igUserId}?fields=followers_count,media_count&access_token=${encodeURIComponent(accessToken)}`);
+  if (!res.ok) throw new Error(`IG insights ${res.status}`);
+  const d: any = await res.json();
+  return { followers: d.followers_count ?? 0 };
+};
+
+// X (Twitter) public metrics for the authed user.
+const fetchTwitter: MetricsFetcher = async (accessToken, userId) => {
+  const url = userId
+    ? `https://api.twitter.com/2/users/${userId}?user.fields=public_metrics`
+    : `https://api.twitter.com/2/users/me?user.fields=public_metrics`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new Error(`X metrics ${res.status}`);
+  const d: any = await res.json();
+  const pm = d.data?.public_metrics || {};
+  return { followers: pm.followers_count ?? 0 };
+};
+
+// YouTube channel statistics.
+const fetchYouTube: MetricsFetcher = async (accessToken, channelId) => {
+  const url = channelId
+    ? `https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${channelId}`
+    : `https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new Error(`YouTube stats ${res.status}`);
+  const d: any = await res.json();
+  const s = d.items?.[0]?.statistics || {};
+  return { followers: Number(s.subscriberCount ?? 0), impressions: Number(s.viewCount ?? 0) };
+};
+
+// Pinterest user account follower count (v5).
+const fetchPinterest: MetricsFetcher = async (accessToken) => {
+  const res = await fetch("https://api.pinterest.com/v5/user_account", { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new Error(`Pinterest account ${res.status}`);
+  const d: any = await res.json();
+  return { followers: d.follower_count ?? 0 };
+};
+
 const fetchers: Record<string, MetricsFetcher> = {
   fb: fetchFacebook,
-  // ig, li, tw, pi, yt ... register their insights fetchers here.
+  ig: fetchInstagram,
+  tw: fetchTwitter,
+  yt: fetchYouTube,
+  pi: fetchPinterest,
+  // li, tk, etc. register their insights fetchers here as apps are approved.
 };
 
 export async function syncAnalytics() {
@@ -36,7 +81,7 @@ export async function syncAnalytics() {
     const fetcher = fetchers[a.platform.key];
     if (!fetcher) continue;
     try {
-      const accessToken = a.token?.accessEnc ? decrypt(a.token.accessEnc) : "";
+      const accessToken = await freshAccessToken(a.platform.key, a.token);
       const m = await fetcher(accessToken, a.externalId);
       await prisma.analyticsSnapshot.create({ data: { socialAccountId: a.id, ...m } });
       written++;

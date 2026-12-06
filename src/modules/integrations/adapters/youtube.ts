@@ -1,29 +1,52 @@
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
-// YouTube (Shorts/video). Upload is a resumable, multi-part streaming flow that must
-// stream the video bytes — it can't pull from a URL. This adapter initiates the
-// resumable session; the actual byte streaming is handled by the dedicated video
-// pipeline (worker), so here we require a video and hand off via ACTION_REQUIRED
-// when the pipeline isn't wired, rather than faking a publish.
+// YouTube (Shorts/video). Resumable upload: (1) open a session with metadata,
+// (2) stream the video bytes to the returned session URL. We pull the file from
+// its presigned URL and pipe it straight into the session PUT, so nothing is
+// faked — a publish only succeeds when YouTube returns a video id.
 export const YouTubeAdapter: PlatformAdapter = {
   key: "yt",
   async publish({ accessToken, text, mediaUrls }: PublishInput): Promise<PublishResult> {
-    if (!mediaUrls?.length) return { ok: false, actionRequired: true, message: "YouTube needs a video. Add one, then publish." };
+    const videoUrl = mediaUrls?.[0];
+    if (!videoUrl) return { ok: false, actionRequired: true, message: "YouTube needs a video. Add one, then publish." };
     try {
-      // Initiate a resumable upload session (metadata only). Byte streaming is done
-      // by the video pipeline using the returned upload URL.
-      const res = await fetch(
+      // 1) Fetch the source video (presigned URL) so we can stream it.
+      const src = await fetch(videoUrl);
+      if (!src.ok || !src.body) return { ok: false, actionRequired: false, message: `Could not read video (${src.status})` };
+      const contentType = src.headers.get("content-type") || "video/*";
+      const contentLength = src.headers.get("content-length") || undefined;
+
+      // 2) Open the resumable session (metadata only).
+      const init = await fetch(
         "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
         {
           method: "POST",
-          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", "X-Upload-Content-Type": "video/*" },
-          body: JSON.stringify({ snippet: { title: text.slice(0, 100), description: text }, status: { privacyStatus: "public" } }),
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+            "X-Upload-Content-Type": contentType,
+            ...(contentLength ? { "X-Upload-Content-Length": contentLength } : {}),
+          },
+          body: JSON.stringify({ snippet: { title: (text || "Untitled").slice(0, 100), description: text }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } }),
         },
       );
-      if (res.status !== 200 && res.status !== 201) return { ok: false, actionRequired: false, message: `YouTube init ${res.status}: ${await res.text()}` };
-      const uploadUrl = res.headers.get("location");
-      // Hand the session to the pipeline; until it streams the file, this isn't published.
-      return { ok: false, actionRequired: true, message: `Resumable upload session opened. The video pipeline must stream the file to complete the upload. (${uploadUrl ? "session ready" : "no session URL"})` };
+      if (init.status !== 200 && init.status !== 201) return { ok: false, actionRequired: false, message: `YouTube init ${init.status}: ${(await init.text()).slice(0, 300)}` };
+      const uploadUrl = init.headers.get("location");
+      if (!uploadUrl) return { ok: false, actionRequired: false, message: "YouTube did not return an upload session URL" };
+
+      // 3) Stream the bytes into the session. duplex:"half" lets us pipe the
+      //    fetch body through without buffering the whole file in memory.
+      const put = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": contentType, ...(contentLength ? { "Content-Length": contentLength } : {}) },
+        body: src.body as any,
+        // @ts-expect-error Node's undici needs duplex for a streaming body
+        duplex: "half",
+      });
+      const data: any = await put.json().catch(() => ({}));
+      if (!put.ok) return { ok: false, actionRequired: false, message: `YouTube upload ${put.status}: ${JSON.stringify(data).slice(0, 300)}` };
+      if (!data.id) return { ok: false, actionRequired: false, message: "YouTube upload returned no video id" };
+      return { ok: true, externalPostId: String(data.id) };
     } catch (e: any) {
       return { ok: false, actionRequired: false, message: e?.message ?? "Network error" };
     }

@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/prisma";
-import { decrypt } from "../../lib/crypto";
 import { logger } from "../../lib/logger";
+import { freshAccessToken } from "../oauth/refresh";
 import { presignDownload, deleteObject } from "../../lib/storage";
 import { adapterFor } from "../integrations/registry";
 import { validateForPlatform } from "../integrations/validate";
@@ -39,12 +39,12 @@ export async function publishDestination(destId: string): Promise<void> {
   const acct = dest.socialAccount;
   const adapter = adapterFor(acct.platform.key);
 
-  // Decrypt the token only in-memory, only here.
+  // Get a fresh token (auto-refreshes if near expiry); in-memory only.
   let accessToken = "";
   try {
-    if (acct.token?.accessEnc) accessToken = decrypt(acct.token.accessEnc);
+    accessToken = await freshAccessToken(acct.platform.key, acct.token);
   } catch (e) {
-    logger.error({ destId }, "token decrypt failed");
+    logger.error({ destId }, "token resolve failed");
   }
 
   const rawText = dest.text?.trim() ? dest.text : dest.post.sharedText;
