@@ -7,6 +7,7 @@ import { AppError } from "../../middleware/error";
 import { enqueueDestination } from "../../workers/queue";
 import { publishDestination } from "./publish.service";
 import { validateForPlatform } from "../integrations/validate";
+import * as credits from "../credits/credits.service";
 
 export const postsRouter = Router();
 postsRouter.use(authGuard, workspaceGuard);
@@ -52,6 +53,10 @@ postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
   const accountIds = b.destinations.map((d) => d.accountId);
   const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId } });
   if (accounts.length !== accountIds.length) throw new AppError(400, "One or more accounts are invalid for this workspace");
+
+  // Scheduling/publishing a campaign consumes one adaptive post. Drafts are free.
+  // A 402 here is the "upgrade for more adaptive posts" trigger on the client.
+  if (b.action !== "draft") await credits.consumeAdaptive(req.workspaceId!, req.userId!);
 
   const post = await prisma.post.create({
     data: {

@@ -101,6 +101,7 @@ model Entitlement {
   textOutTokens  BigInt    @default(0)  // monthly text output token allowance
   economyImages  Int       @default(0)
   advancedImages Int       @default(0)
+  adaptivePosts  Int       @default(1) // adaptive (multi-platform) campaigns / month
   premiumModels  Boolean   @default(false)
   storageMb      Int       @default(100)
   features       Json      @default("{}") // feature flags
@@ -123,6 +124,7 @@ model Plan {
   textOutTokens  BigInt
   economyImages  Int
   advancedImages Int
+  adaptivePosts  Int      @default(1) // adaptive (multi-platform) campaigns / month
   premiumModels  Boolean  @default(false)
   storageMb      Int      @default(100)
   features       Json     @default("{}")
@@ -143,6 +145,7 @@ model LtdTier {
   monthlyUnits   Int
   textInTokens   BigInt  @default(0) // economy text allowance; no included images
   textOutTokens  BigInt  @default(0)
+  adaptivePosts  Int     @default(2) // adaptive (multi-platform) campaigns / month
   features       Json    @default("{}")
   active         Boolean @default(true)
   displayOrder   Int     @default(0)
@@ -166,6 +169,7 @@ model AddOnBundle {
   extraAccounts  Int     @default(0)
   extraWorkspaces Int    @default(0)
   extraUsers     Int     @default(0)
+  adaptivePosts  Int     @default(0) // extra adaptive campaigns granted by this bundle
   storageMb      Int     @default(0)
   features       Json    @default("{}")
   active         Boolean @default(true)
@@ -203,6 +207,7 @@ model CreditWallet {
   economyImages    Int     @default(0)
   advancedImages   Int     @default(0)
   unitsRemaining   Int     @default(0) // publishing destination units
+  adaptiveRemaining Int    @default(1) // adaptive (multi-platform) campaigns left this period
   periodStart      DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

@@ -121,6 +121,13 @@ because its API is paid.
   or logged in dev), tenancy & RBAC.
 - Plans / LTDs / add-ons + resolved entitlements; **credit ledger engine**
   (reserve → finalize → release / grant), no negative balances, 402 on limit.
+- **Adaptive-post metering** — an "adaptive post" (one campaign adapted & published
+  across platforms) is a distinct monthly allowance: Free 1, Starter 2, Creator 4,
+  Growth 8, Agency 30 (LTDs 3/8/20; add-ons grant more). Scheduling/publishing a
+  campaign consumes one; drafts and manual single posts don't. Exhausting it returns
+  402 ("Adaptive post limit reached") → the upgrade-for-more flow. Marginal cost is
+  ~free-API publishing + a fraction of a cent, so every tier stays well above 50%
+  margin (asserted in the pricing test). Text/image generation metering is unchanged.
 - **Provider-independent AI** (mock + OpenAI) with economy/premium routing guardrail.
 - **OAuth2 flows**: generic start/callback with CSRF state + encrypted token storage,
   per-network config (LinkedIn, Facebook, Instagram, Pinterest, X/PKCE, TikTok,

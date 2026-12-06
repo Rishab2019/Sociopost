@@ -29,8 +29,22 @@ export async function getBalances(workspaceId: string) {
     economyImages: w.economyImages,
     advancedImages: w.advancedImages,
     unitsRemaining: w.unitsRemaining,
+    adaptiveRemaining: w.adaptiveRemaining,
     periodStart: w.periodStart,
   };
+}
+
+/** Consume one adaptive (multi-platform) campaign. Throws 402 when the plan's
+ *  monthly adaptive-post allowance is spent — the "upgrade for more" trigger. */
+export async function consumeAdaptive(workspaceId: string, actor: string) {
+  return prisma.$transaction(async (tx) => {
+    const w = await walletFor(workspaceId, tx);
+    if (w.adaptiveRemaining < 1) throw new AppError(402, "Adaptive post limit reached");
+    const updated = await tx.creditWallet.update({ where: { id: w.id }, data: { adaptiveRemaining: { decrement: 1 } } });
+    await tx.creditLedger.create({
+      data: { walletId: w.id, kind: "deduct", resource: "adaptive", amount: BigInt(-1), balanceAfter: BigInt(updated.adaptiveRemaining), actor },
+    });
+  });
 }
 
 /** Reserve estimated text tokens. Throws 402 if the allowance is exhausted. */
@@ -136,7 +150,7 @@ export async function consumeUnits(workspaceId: string, count: number, actor: st
 /** Top up balances (monthly allocation, add-on purchase, or admin grant). */
 export async function grant(
   workspaceId: string,
-  g: { textIn?: bigint; textOut?: bigint; economyImages?: number; advancedImages?: number; units?: number },
+  g: { textIn?: bigint; textOut?: bigint; economyImages?: number; advancedImages?: number; units?: number; adaptive?: number },
   kind: "allocation" | "grant",
   actor: string,
 ) {
@@ -150,6 +164,7 @@ export async function grant(
         economyImages: { increment: g.economyImages ?? 0 },
         advancedImages: { increment: g.advancedImages ?? 0 },
         unitsRemaining: { increment: g.units ?? 0 },
+        adaptiveRemaining: { increment: g.adaptive ?? 0 },
       },
     });
     const entries = [] as any[];
@@ -158,6 +173,7 @@ export async function grant(
     if (g.economyImages) entries.push({ walletId: w.id, kind, resource: "economy_image", amount: BigInt(g.economyImages), balanceAfter: BigInt(updated.economyImages), actor });
     if (g.advancedImages) entries.push({ walletId: w.id, kind, resource: "advanced_image", amount: BigInt(g.advancedImages), balanceAfter: BigInt(updated.advancedImages), actor });
     if (g.units) entries.push({ walletId: w.id, kind, resource: "units", amount: BigInt(g.units), balanceAfter: BigInt(updated.unitsRemaining), actor });
+    if (g.adaptive) entries.push({ walletId: w.id, kind, resource: "adaptive", amount: BigInt(g.adaptive), balanceAfter: BigInt(updated.adaptiveRemaining), actor });
     if (entries.length) await tx.creditLedger.createMany({ data: entries });
     return updated;
   });

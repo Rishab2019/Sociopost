@@ -23,6 +23,19 @@ describe("pricing", () => {
     expect(monthlyCost(a, DEFAULT_RATES, "economy")).toBeLessThan(monthlyCost(a, DEFAULT_RATES, "premium"));
   });
 
+  it("adaptive-post allowances keep >50% margin on every paid plan", () => {
+    // An adaptive post's marginal cost is free-API publishing + a little infra.
+    // Even at a conservative $0.50 each, every plan clears >50% margin.
+    const perAdaptive = 0.5;
+    const plans = [
+      { price: 9, adaptive: 2 },
+      { price: 19, adaptive: 4 },
+      { price: 39, adaptive: 8 },
+      { price: 79, adaptive: 30 },
+    ];
+    for (const p of plans) expect(margin(p.price, p.adaptive * perAdaptive)).toBeGreaterThan(0.5);
+  });
+
   it("LTD net payout covers multiple years at a small monthly cost", () => {
     // LTD Starter: $49 net ~65% = $31.85; economy text 0.25M/0.1M + $0.08 infra.
     const monthly = monthlyCost({ inTokens: 0.25e6, outTokens: 0.1e6, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;

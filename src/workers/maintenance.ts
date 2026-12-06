@@ -28,6 +28,7 @@ export async function resetAllowances() {
           economyImages: ent.economyImages,
           advancedImages: ent.advancedImages,
           unitsRemaining: ent.monthlyUnits,
+          adaptiveRemaining: ent.adaptivePosts,
           periodStart: new Date(),
         },
       });

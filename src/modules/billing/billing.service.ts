@@ -11,13 +11,13 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
     await tx.workspace.update({ where: { id: workspaceId }, data: { planId: plan.id, ltdTierId: null } });
     await tx.entitlement.upsert({
       where: { workspaceId },
-      update: { maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, premiumModels: plan.premiumModels, storageMb: plan.storageMb },
-      create: { workspaceId, maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, premiumModels: plan.premiumModels, storageMb: plan.storageMb },
+      update: { maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, premiumModels: plan.premiumModels, storageMb: plan.storageMb },
+      create: { workspaceId, maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, premiumModels: plan.premiumModels, storageMb: plan.storageMb },
     });
     await tx.creditWallet.upsert({
       where: { workspaceId },
-      update: { textInRemaining: plan.textInTokens, textOutRemaining: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, unitsRemaining: plan.monthlyUnits, periodStart: new Date() },
-      create: { workspaceId, textInRemaining: plan.textInTokens, textOutRemaining: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, unitsRemaining: plan.monthlyUnits },
+      update: { textInRemaining: plan.textInTokens, textOutRemaining: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, unitsRemaining: plan.monthlyUnits, adaptiveRemaining: plan.adaptivePosts, periodStart: new Date() },
+      create: { workspaceId, textInRemaining: plan.textInTokens, textOutRemaining: plan.textOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, unitsRemaining: plan.monthlyUnits, adaptiveRemaining: plan.adaptivePosts },
     });
     await tx.purchase.create({ data: { workspaceId, kind: "subscription", amount, provider, providerRef, status: "active", periodEnd: new Date(Date.now() + 31 * 864e5) } });
   });
@@ -40,7 +40,7 @@ export async function applyAddon(workspaceId: string, bundleKey: string, provide
   });
   await credits.grant(
     workspaceId,
-    { textIn: bundle.textInTokens, textOut: bundle.textOutTokens, economyImages: bundle.economyImages, advancedImages: bundle.advancedImages },
+    { textIn: bundle.textInTokens, textOut: bundle.textOutTokens, economyImages: bundle.economyImages, advancedImages: bundle.advancedImages, adaptive: bundle.adaptivePosts },
     "grant",
     `addon:${bundleKey}`,
   );
