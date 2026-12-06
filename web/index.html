@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Postly API</title>
+<style>
+  body{font-family:'Inter',system-ui,sans-serif;background:#f7f7f4;color:#14151a;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
+  .card{background:#fff;border:1px solid #e5e5df;border-radius:14px;padding:32px;max-width:460px;box-shadow:0 12px 32px -8px rgba(20,21,26,.16)}
+  h1{margin:0 0 6px;font-size:22px}
+  p{color:#565962;line-height:1.5;font-size:14px}
+  code{background:#f2f2ee;padding:2px 6px;border-radius:5px;font-size:12.5px}
+  .ok{color:#157a60;font-weight:600}
+  .err{color:#bd352a;font-weight:600}
+  ul{padding-left:18px;font-size:13px;color:#565962}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>✦ Postly API</h1>
+    <p>Backend health: <span id="status">checking…</span></p>
+    <p>This static page is served by the API as a smoke test. The production UI (the Postly prototype) is wired to these endpoints:</p>
+    <ul>
+      <li><code>POST /api/auth/register</code> · <code>/login</code></li>
+      <li><code>GET /api/accounts/platforms</code></li>
+      <li><code>POST /api/posts</code> (multi-destination campaign)</li>
+      <li><code>POST /api/ai/text</code> · <code>/image</code></li>
+      <li><code>POST /api/appsumo/redeem</code></li>
+      <li><code>GET /api/plans</code></li>
+    </ul>
+  </div>
+  <script>
+    fetch("/api/health").then(r => r.json()).then(d => {
+      document.getElementById("status").innerHTML = d.ok ? '<span class="ok">OK</span> (' + d.env + ')' : '<span class="err">down</span>';
+    }).catch(() => { document.getElementById("status").innerHTML = '<span class="err">unreachable</span>'; });
+  </script>
+</body>
+</html>

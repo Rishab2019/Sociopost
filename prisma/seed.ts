@@ -1,0 +1,140 @@
+import { PrismaClient, Role } from "@prisma/client";
+import bcrypt from "bcryptjs";
+
+const db = new PrismaClient();
+const M = 1_000_000; // token million helper
+
+async function main() {
+  // ---- Social platforms (free-first registry) ----
+  const platforms: Array<any> = [
+    { key: "ig", name: "Instagram", authMethod: "oauth2", apiCost: "free", needsApproval: true },
+    { key: "fb", name: "Facebook", authMethod: "oauth2", apiCost: "free", needsApproval: true },
+    { key: "li", name: "LinkedIn", authMethod: "oauth2", apiCost: "free" },
+    { key: "tw", name: "X", authMethod: "oauth2", apiCost: "paid", minPlanKey: "growth", byoKeys: true },
+    { key: "tk", name: "TikTok", authMethod: "oauth2", apiCost: "free", needsApproval: true },
+    { key: "yt", name: "YouTube", authMethod: "oauth2", apiCost: "quota", freeQuota: "10k units/day" },
+    { key: "pi", name: "Pinterest", authMethod: "oauth2", apiCost: "free" },
+    { key: "th", name: "Threads", authMethod: "oauth2", apiCost: "free", needsApproval: true },
+    { key: "rd", name: "Reddit", authMethod: "oauth2", apiCost: "free" },
+    { key: "tg", name: "Telegram", authMethod: "bot_token", apiCost: "free" },
+    { key: "bs", name: "Bluesky", authMethod: "oauth2", apiCost: "free" },
+    { key: "ms", name: "Mastodon", authMethod: "oauth2", apiCost: "free" },
+    { key: "gb", name: "Google Business", authMethod: "oauth2", apiCost: "free" },
+    { key: "tu", name: "Tumblr", authMethod: "oauth2", apiCost: "free" },
+    { key: "sn", name: "Snapchat", authMethod: "oauth2", apiCost: "paid", needsApproval: true },
+    { key: "dc", name: "Discord", authMethod: "bot_token", apiCost: "free" },
+    { key: "vk", name: "VK", authMethod: "oauth2", apiCost: "free" },
+    { key: "ln", name: "LINE", authMethod: "api_key", apiCost: "quota" },
+    { key: "md", name: "Medium", authMethod: "oauth2", apiCost: "free" },
+    { key: "wp", name: "WordPress", authMethod: "oauth2", apiCost: "free" },
+  ];
+  for (const p of platforms) {
+    await db.socialPlatform.upsert({ where: { key: p.key }, update: p, create: p });
+  }
+
+  // ---- Subscription plans ----
+  const plans = [
+    { key: "free", name: "Free", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1, maxWorkspaces: 1, maxUsers: 1, monthlyUnits: 10, textInTokens: 0n, textOutTokens: 0n, economyImages: 0, advancedImages: 0, premiumModels: false, storageMb: 100, displayOrder: 0 },
+    { key: "starter", name: "Starter", monthlyPrice: 900, annualPrice: 9000, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 500, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), economyImages: 20, advancedImages: 0, premiumModels: false, storageMb: 1000, displayOrder: 1 },
+    { key: "creator", name: "Creator", monthlyPrice: 1900, annualPrice: 19000, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 2000, textInTokens: BigInt(1.5 * M), textOutTokens: BigInt(0.6 * M), economyImages: 60, advancedImages: 0, premiumModels: true, storageMb: 5000, displayOrder: 2 },
+    { key: "growth", name: "Growth", monthlyPrice: 3900, annualPrice: 39000, maxAccounts: 40, maxWorkspaces: 10, maxUsers: 5, monthlyUnits: 6000, textInTokens: BigInt(3 * M), textOutTokens: BigInt(1 * M), economyImages: 120, advancedImages: 30, premiumModels: true, storageMb: 20000, displayOrder: 3 },
+    { key: "agency", name: "Agency", monthlyPrice: 7900, annualPrice: 79000, maxAccounts: 100, maxWorkspaces: 30, maxUsers: 10, monthlyUnits: 15000, textInTokens: BigInt(6 * M), textOutTokens: BigInt(2 * M), economyImages: 200, advancedImages: 75, premiumModels: true, storageMb: 100000, displayOrder: 4 },
+  ];
+  for (const p of plans) {
+    await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
+  }
+
+  // ---- AppSumo lifetime tiers (economy text, no included images) ----
+  const ltds = [
+    { key: "ltd_starter", name: "LTD Starter", oneTimePrice: 4900, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 300, textInTokens: BigInt(0.25 * M), textOutTokens: BigInt(0.1 * M), displayOrder: 0 },
+    { key: "ltd_pro", name: "LTD Professional", oneTimePrice: 8900, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 1000, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), displayOrder: 1 },
+    { key: "ltd_agency", name: "LTD Agency", oneTimePrice: 14900, maxAccounts: 40, maxWorkspaces: 15, maxUsers: 5, monthlyUnits: 2000, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), displayOrder: 2 },
+  ];
+  for (const l of ltds) {
+    await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
+  }
+
+  // ---- Add-on bundles (allowances tuned for >50% margin even on premium routing) ----
+  const addons = [
+    { key: "mini_boost", name: "Mini Boost", price: 299, textInTokens: BigInt(0.2 * M), textOutTokens: BigInt(0.06 * M), economyImages: 8, displayOrder: 0 },
+    { key: "creator_boost", name: "Creator Boost", price: 499, textInTokens: BigInt(0.35 * M), textOutTokens: BigInt(0.1 * M), economyImages: 12, displayOrder: 1 },
+    { key: "creator_plus", name: "Creator Plus", price: 999, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), advancedImages: 18, premiumModels: true, displayOrder: 2 },
+    { key: "growth_pack", name: "Growth Pack", price: 1999, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), advancedImages: 30, extraAccounts: 5, extraWorkspaces: 2, displayOrder: 3 },
+    { key: "pro_pack", name: "Professional Pack", price: 3999, textInTokens: BigInt(2 * M), textOutTokens: BigInt(0.8 * M), advancedImages: 70, extraAccounts: 10, extraUsers: 3, premiumModels: true, displayOrder: 4 },
+    { key: "agency_pack", name: "Agency Pack", price: 6999, textInTokens: BigInt(4 * M), textOutTokens: BigInt(1.5 * M), advancedImages: 120, extraAccounts: 20, extraUsers: 5, premiumModels: true, displayOrder: 5 },
+  ];
+  for (const a of addons) {
+    await db.addOnBundle.upsert({ where: { key: a.key }, update: a, create: a });
+  }
+
+  // ---- AI providers & models (provider-independent; real rates editable in admin) ----
+  const mock = await db.aIProvider.upsert({ where: { key: "mock" }, update: { name: "Mock (no key)" }, create: { key: "mock", name: "Mock (no key)" } });
+  const openai = await db.aIProvider.upsert({ where: { key: "openai" }, update: { name: "OpenAI" }, create: { key: "openai", name: "OpenAI" } });
+  const models = [
+    { providerId: mock.id, key: "mock-economy", kind: "text", tier: "economy", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6 },
+    { providerId: mock.id, key: "mock-premium", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10 },
+    { providerId: mock.id, key: "mock-image-eco", kind: "image", tier: "economy", perImageUsd: 0.03 },
+    { providerId: mock.id, key: "mock-image-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.06 },
+    { providerId: openai.id, key: "gpt-4o-mini", kind: "text", tier: "economy", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6 },
+    { providerId: openai.id, key: "gpt-premium", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10 },
+  ];
+  for (const m of models) {
+    await db.aIModel.upsert({ where: { key: m.key }, update: m, create: m });
+  }
+
+  // ---- Admin user + demo workspace on the Creator plan ----
+  const adminPass = await bcrypt.hash("admin1234", 10);
+  const admin = await db.user.upsert({
+    where: { email: "admin@postly.app" },
+    update: {},
+    create: { email: "admin@postly.app", passwordHash: adminPass, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
+  });
+
+  const creator = await db.plan.findUniqueOrThrow({ where: { key: "creator" } });
+  const existing = await db.workspace.findFirst({ where: { name: "Demo Brand" } });
+  if (!existing) {
+    const ws = await db.workspace.create({
+      data: {
+        name: "Demo Brand",
+        planId: creator.id,
+        members: { create: { userId: admin.id, memberRole: "OWNER" } },
+        entitlement: {
+          create: {
+            maxAccounts: creator.maxAccounts, maxWorkspaces: creator.maxWorkspaces, maxUsers: creator.maxUsers,
+            monthlyUnits: creator.monthlyUnits, textInTokens: creator.textInTokens, textOutTokens: creator.textOutTokens,
+            economyImages: creator.economyImages, advancedImages: creator.advancedImages, premiumModels: creator.premiumModels,
+            storageMb: creator.storageMb,
+          },
+        },
+        wallet: {
+          create: {
+            textInRemaining: creator.textInTokens, textOutRemaining: creator.textOutTokens,
+            economyImages: creator.economyImages, advancedImages: creator.advancedImages, unitsRemaining: creator.monthlyUnits,
+          },
+        },
+      },
+    });
+    console.log("Demo workspace:", ws.id);
+  }
+
+  // ---- A few AppSumo codes ----
+  const starterTier = await db.ltdTier.findUniqueOrThrow({ where: { key: "ltd_starter" } });
+  const proTier = await db.ltdTier.findUniqueOrThrow({ where: { key: "ltd_pro" } });
+  const codes = [
+    { code: "AS-POSTLY-DEMO01", ltdTierId: starterTier.id },
+    { code: "AS-POSTLY-DEMO02", ltdTierId: proTier.id },
+  ];
+  for (const c of codes) {
+    await db.appSumoCode.upsert({ where: { code: c.code }, update: {}, create: c });
+  }
+
+  console.log("Seed complete. Admin login: admin@postly.app / admin1234");
+}
+
+main()
+  .then(() => db.$disconnect())
+  .catch(async (e) => {
+    console.error(e);
+    await db.$disconnect();
+    process.exit(1);
+  });

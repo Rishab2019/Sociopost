@@ -1,0 +1,164 @@
+import { prisma } from "../../lib/prisma";
+import { AppError } from "../../middleware/error";
+
+/**
+ * Credit accounting engine.
+ *
+ * Rules enforced:
+ *  - Separate balances for text-in, text-out, economy images, advanced images, units.
+ *  - Reserve BEFORE a provider call, finalize on success (keep actual, refund the rest),
+ *    release on failure (full refund) so a failed call never costs the customer.
+ *  - Append-only ledger; never mutate ledger rows.
+ *  - No negative balances; all moves happen inside a transaction.
+ *  - Manual actions (write/upload/import/schedule/publish) never call this — only AI does.
+ */
+
+type TextResources = { textIn: bigint; textOut: bigint };
+
+async function walletFor(workspaceId: string, tx: any = prisma) {
+  const w = await tx.creditWallet.findUnique({ where: { workspaceId } });
+  if (!w) throw new AppError(404, "No credit wallet for workspace");
+  return w;
+}
+
+export async function getBalances(workspaceId: string) {
+  const w = await walletFor(workspaceId);
+  return {
+    textInRemaining: w.textInRemaining.toString(),
+    textOutRemaining: w.textOutRemaining.toString(),
+    economyImages: w.economyImages,
+    advancedImages: w.advancedImages,
+    unitsRemaining: w.unitsRemaining,
+    periodStart: w.periodStart,
+  };
+}
+
+/** Reserve estimated text tokens. Throws 402 if the allowance is exhausted. */
+export async function reserveText(workspaceId: string, est: TextResources, actor: string) {
+  return prisma.$transaction(async (tx) => {
+    const w = await walletFor(workspaceId, tx);
+    if (w.textInRemaining < est.textIn || w.textOutRemaining < est.textOut) {
+      throw new AppError(402, "AI text limit reached"); // triggers the upgrade flow client-side
+    }
+    const updated = await tx.creditWallet.update({
+      where: { id: w.id },
+      data: {
+        textInRemaining: { decrement: est.textIn },
+        textOutRemaining: { decrement: est.textOut },
+      },
+    });
+    const reservation = await tx.creditReservation.create({
+      data: { walletId: w.id, resource: "text", amount: est.textIn + est.textOut, status: "held" },
+    });
+    await tx.creditLedger.createMany({
+      data: [
+        { walletId: w.id, kind: "reserve", resource: "text_in", amount: -est.textIn, balanceAfter: updated.textInRemaining, actor, reason: `reservation:${reservation.id}` },
+        { walletId: w.id, kind: "reserve", resource: "text_out", amount: -est.textOut, balanceAfter: updated.textOutRemaining, actor, reason: `reservation:${reservation.id}` },
+      ],
+    });
+    return { reservationId: reservation.id, walletId: w.id };
+  });
+}
+
+/** Finalize a text reservation with actual usage; refund the over-reservation. */
+export async function finalizeText(
+  reservationId: string,
+  est: TextResources,
+  actual: TextResources,
+  actor: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.creditReservation.findUnique({ where: { id: reservationId } });
+    if (!r || r.status !== "held") return; // idempotent: already resolved
+    const refundIn = est.textIn - actual.textIn > 0n ? est.textIn - actual.textIn : 0n;
+    const refundOut = est.textOut - actual.textOut > 0n ? est.textOut - actual.textOut : 0n;
+    const w = await tx.creditWallet.update({
+      where: { id: r.walletId },
+      data: {
+        textInRemaining: { increment: refundIn },
+        textOutRemaining: { increment: refundOut },
+      },
+    });
+    await tx.creditReservation.update({ where: { id: r.id }, data: { status: "finalized", resolvedAt: new Date() } });
+    await tx.creditLedger.createMany({
+      data: [
+        { walletId: r.walletId, kind: "finalize", resource: "text_in", amount: refundIn, balanceAfter: w.textInRemaining, actor, reason: `reservation:${r.id}` },
+        { walletId: r.walletId, kind: "finalize", resource: "text_out", amount: refundOut, balanceAfter: w.textOutRemaining, actor, reason: `reservation:${r.id}` },
+      ],
+    });
+  });
+}
+
+/** Release a text reservation entirely (call failed → no billable operation). */
+export async function releaseText(reservationId: string, est: TextResources, actor: string) {
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.creditReservation.findUnique({ where: { id: reservationId } });
+    if (!r || r.status !== "held") return;
+    const w = await tx.creditWallet.update({
+      where: { id: r.walletId },
+      data: { textInRemaining: { increment: est.textIn }, textOutRemaining: { increment: est.textOut } },
+    });
+    await tx.creditReservation.update({ where: { id: r.id }, data: { status: "released", resolvedAt: new Date() } });
+    await tx.creditLedger.createMany({
+      data: [
+        { walletId: r.walletId, kind: "refund", resource: "text_in", amount: est.textIn, balanceAfter: w.textInRemaining, actor, reason: `released:${r.id}` },
+        { walletId: r.walletId, kind: "refund", resource: "text_out", amount: est.textOut, balanceAfter: w.textOutRemaining, actor, reason: `released:${r.id}` },
+      ],
+    });
+  });
+}
+
+/** Consume image credits (economy or advanced). Throws 402 when exhausted. */
+export async function consumeImage(workspaceId: string, tier: "economy" | "advanced", count: number, actor: string) {
+  return prisma.$transaction(async (tx) => {
+    const w = await walletFor(workspaceId, tx);
+    const field = tier === "advanced" ? "advancedImages" : "economyImages";
+    if ((w as any)[field] < count) throw new AppError(402, "Image limit reached");
+    const updated = await tx.creditWallet.update({ where: { id: w.id }, data: { [field]: { decrement: count } } as any });
+    await tx.creditLedger.create({
+      data: { walletId: w.id, kind: "deduct", resource: tier === "advanced" ? "advanced_image" : "economy_image", amount: BigInt(-count), balanceAfter: BigInt((updated as any)[field]), actor },
+    });
+  });
+}
+
+/** Consume publishing destination units (one per account in a campaign). */
+export async function consumeUnits(workspaceId: string, count: number, actor: string) {
+  return prisma.$transaction(async (tx) => {
+    const w = await walletFor(workspaceId, tx);
+    if (w.unitsRemaining < count) throw new AppError(402, "Monthly publishing limit reached");
+    const updated = await tx.creditWallet.update({ where: { id: w.id }, data: { unitsRemaining: { decrement: count } } });
+    await tx.creditLedger.create({
+      data: { walletId: w.id, kind: "deduct", resource: "units", amount: BigInt(-count), balanceAfter: BigInt(updated.unitsRemaining), actor },
+    });
+  });
+}
+
+/** Top up balances (monthly allocation, add-on purchase, or admin grant). */
+export async function grant(
+  workspaceId: string,
+  g: { textIn?: bigint; textOut?: bigint; economyImages?: number; advancedImages?: number; units?: number },
+  kind: "allocation" | "grant",
+  actor: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const w = await walletFor(workspaceId, tx);
+    const updated = await tx.creditWallet.update({
+      where: { id: w.id },
+      data: {
+        textInRemaining: { increment: g.textIn ?? 0n },
+        textOutRemaining: { increment: g.textOut ?? 0n },
+        economyImages: { increment: g.economyImages ?? 0 },
+        advancedImages: { increment: g.advancedImages ?? 0 },
+        unitsRemaining: { increment: g.units ?? 0 },
+      },
+    });
+    const entries = [] as any[];
+    if (g.textIn) entries.push({ walletId: w.id, kind, resource: "text_in", amount: g.textIn, balanceAfter: updated.textInRemaining, actor });
+    if (g.textOut) entries.push({ walletId: w.id, kind, resource: "text_out", amount: g.textOut, balanceAfter: updated.textOutRemaining, actor });
+    if (g.economyImages) entries.push({ walletId: w.id, kind, resource: "economy_image", amount: BigInt(g.economyImages), balanceAfter: BigInt(updated.economyImages), actor });
+    if (g.advancedImages) entries.push({ walletId: w.id, kind, resource: "advanced_image", amount: BigInt(g.advancedImages), balanceAfter: BigInt(updated.advancedImages), actor });
+    if (g.units) entries.push({ walletId: w.id, kind, resource: "units", amount: BigInt(g.units), balanceAfter: BigInt(updated.unitsRemaining), actor });
+    if (entries.length) await tx.creditLedger.createMany({ data: entries });
+    return updated;
+  });
+}

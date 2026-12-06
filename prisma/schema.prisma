@@ -1,0 +1,446 @@
+// Postly — data model
+// Multi-tenant: User -> Workspace(s) -> Brands/SocialAccounts/Posts
+// Entitlements, credits (token + image), posts/variants/destinations,
+// AppSumo codes, AI providers/models, integration registry, audit.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------- Identity & tenancy ----------------
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String?
+  role          Role     @default(USER)
+  emailVerified Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  memberships   WorkspaceMember[]
+  tokens        VerificationToken[]
+  auditLogs     AuditLog[]
+}
+
+enum Role {
+  USER
+  ADMIN // platform super-admin
+}
+
+model VerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  kind      String // "email_verify" | "password_reset"
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Workspace {
+  id            String   @id @default(cuid())
+  name          String
+  // Entitlement source: a subscription plan, an AppSumo lifetime tier, or free
+  planId        String?
+  plan          Plan?    @relation(fields: [planId], references: [id])
+  ltdTierId     String?
+  ltdTier       LtdTier? @relation(fields: [ltdTierId], references: [id])
+  brandVoice    String?
+  timezone      String   @default("UTC")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  members        WorkspaceMember[]
+  socialAccounts SocialAccount[]
+  posts          Post[]
+  wallet         CreditWallet?
+  entitlement    Entitlement?
+  purchases      Purchase[]
+  mediaAssets    MediaAsset[]
+  automations    Automation[]
+}
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberRole  MemberRole @default(OWNER)
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, userId])
+}
+
+enum MemberRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+// Effective, resolved limits for a workspace (plan + stacked add-ons).
+model Entitlement {
+  id             String    @id @default(cuid())
+  workspaceId    String    @unique
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  maxAccounts    Int       @default(1)
+  maxWorkspaces  Int       @default(1)
+  maxUsers       Int       @default(1)
+  monthlyUnits   Int       @default(10) // publishing destination units / month
+  textInTokens   BigInt    @default(0)  // monthly text input token allowance
+  textOutTokens  BigInt    @default(0)  // monthly text output token allowance
+  economyImages  Int       @default(0)
+  advancedImages Int       @default(0)
+  premiumModels  Boolean   @default(false)
+  storageMb      Int       @default(100)
+  features       Json      @default("{}") // feature flags
+  updatedAt      DateTime  @updatedAt
+}
+
+// ---------------- Plans, LTDs, Add-ons ----------------
+
+model Plan {
+  id             String   @id @default(cuid())
+  key            String   @unique // free, starter, creator, growth, agency
+  name           String
+  monthlyPrice   Int      // USD cents
+  annualPrice    Int      // USD cents (billed yearly)
+  maxAccounts    Int
+  maxWorkspaces  Int
+  maxUsers       Int
+  monthlyUnits   Int
+  textInTokens   BigInt
+  textOutTokens  BigInt
+  economyImages  Int
+  advancedImages Int
+  premiumModels  Boolean  @default(false)
+  storageMb      Int      @default(100)
+  features       Json     @default("{}")
+  active         Boolean  @default(true)
+  displayOrder   Int      @default(0)
+
+  workspaces Workspace[]
+}
+
+model LtdTier {
+  id             String  @id @default(cuid())
+  key            String  @unique // ltd_starter, ltd_pro, ltd_agency
+  name           String
+  oneTimePrice   Int     // USD cents (headline)
+  maxAccounts    Int
+  maxWorkspaces  Int
+  maxUsers       Int
+  monthlyUnits   Int
+  textInTokens   BigInt  @default(0) // economy text allowance; no included images
+  textOutTokens  BigInt  @default(0)
+  features       Json    @default("{}")
+  active         Boolean @default(true)
+  displayOrder   Int     @default(0)
+
+  workspaces Workspace[]
+  codes      AppSumoCode[]
+}
+
+model AddOnBundle {
+  id             String  @id @default(cuid())
+  key            String  @unique
+  name           String
+  description    String?
+  price          Int     // USD cents
+  purchaseTypes  Json    @default("[\"one_time\"]") // one_time | monthly | annual
+  textInTokens   BigInt  @default(0)
+  textOutTokens  BigInt  @default(0)
+  economyImages  Int     @default(0)
+  advancedImages Int     @default(0)
+  premiumModels  Boolean @default(false)
+  extraAccounts  Int     @default(0)
+  extraWorkspaces Int    @default(0)
+  extraUsers     Int     @default(0)
+  storageMb      Int     @default(0)
+  features       Json    @default("{}")
+  active         Boolean @default(true)
+  displayOrder   Int     @default(0)
+
+  purchases Purchase[]
+}
+
+model Purchase {
+  id           String      @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  bundleId     String?
+  bundle       AddOnBundle? @relation(fields: [bundleId], references: [id])
+  kind         String // subscription | ltd | addon_one_time | addon_recurring
+  amount       Int    // USD cents
+  provider     String // stripe | razorpay | appsumo | admin
+  providerRef  String? @unique // idempotency: payment/session id
+  status       String  @default("active") // active | canceled | refunded
+  periodEnd    DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([workspaceId])
+}
+
+// ---------------- Credit accounting ----------------
+
+model CreditWallet {
+  id             String    @id @default(cuid())
+  workspaceId    String    @unique
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  // Current period balances (reset monthly from entitlement + stacked add-ons)
+  textInRemaining  BigInt  @default(0)
+  textOutRemaining BigInt  @default(0)
+  economyImages    Int     @default(0)
+  advancedImages   Int     @default(0)
+  unitsRemaining   Int     @default(0) // publishing destination units
+  periodStart      DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  ledger       CreditLedger[]
+  reservations CreditReservation[]
+}
+
+// Immutable ledger — never update/delete rows; append only.
+model CreditLedger {
+  id          String   @id @default(cuid())
+  walletId    String
+  wallet      CreditWallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  kind        String // grant | allocation | reserve | finalize | refund | deduct
+  resource    String // text_in | text_out | economy_image | advanced_image | units
+  amount      BigInt // signed
+  balanceAfter BigInt
+  reason      String?
+  actor       String? // userId / "system" / "admin:<id>"
+  providerRef String?
+  createdAt   DateTime @default(now())
+
+  @@index([walletId, createdAt])
+}
+
+model CreditReservation {
+  id          String   @id @default(cuid())
+  walletId    String
+  wallet      CreditWallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  resource    String
+  amount      BigInt
+  status      String   @default("held") // held | finalized | released
+  createdAt   DateTime @default(now())
+  resolvedAt  DateTime?
+
+  @@index([walletId, status])
+}
+
+// ---------------- Social accounts & integrations ----------------
+
+model SocialPlatform {
+  id            String  @id @default(cuid())
+  key           String  @unique // ig, fb, li, tw, tk, ...
+  name          String
+  authMethod    String // oauth2 | oauth1 | bot_token | api_key | assisted
+  apiCost       String  @default("free") // free | quota | paid
+  freeQuota     String?
+  scopes        Json    @default("[]")
+  mediaTypes    Json    @default("[]")
+  canPublish    Boolean @default(true)
+  needsApproval Boolean @default(false)
+  fallback      String  @default("assisted") // assisted when API unavailable
+  minPlanKey    String? // gate paid networks to higher plans
+  byoKeys       Boolean @default(false) // bring-your-own API keys allowed
+  enabled       Boolean @default(true)
+
+  accounts SocialAccount[]
+}
+
+model SocialAccount {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  platformId    String
+  platform      SocialPlatform @relation(fields: [platformId], references: [id])
+  handle        String
+  displayName   String?
+  externalId    String?
+  status        String   @default("connected") // connected | expired | revoked
+  token         SocialToken?
+  createdAt     DateTime @default(now())
+
+  destinations  PostDestination[]
+
+  @@index([workspaceId])
+}
+
+// OAuth tokens stored ENCRYPTED at rest (AES-256-GCM). Never returned to the client.
+model SocialToken {
+  id              String  @id @default(cuid())
+  socialAccountId String  @unique
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  accessEnc       String // ciphertext
+  refreshEnc      String?
+  expiresAt       DateTime?
+  updatedAt       DateTime @updatedAt
+}
+
+// ---------------- Content: posts, variants, destinations ----------------
+
+model MediaAsset {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind        String // image | video
+  storageKey  String
+  width       Int?
+  height      Int?
+  bytes       Int?
+  transient   Boolean  @default(true) // delete after successful publish unless saved to library
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId])
+}
+
+// One campaign = one Post with many PostDestinations (one per account).
+model Post {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sharedText  String    @default("")
+  status      String    @default("draft") // draft | scheduled | publishing | done | failed
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  destinations PostDestination[]
+
+  @@index([workspaceId, status])
+}
+
+// Per-account destination: own text variant, own schedule, own status & retries.
+model PostDestination {
+  id              String   @id @default(cuid())
+  postId          String
+  post            Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  socialAccountId String
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  text            String   @default("")
+  mediaKeys       Json     @default("[]")
+  scheduledAt     DateTime?
+  timezone        String   @default("UTC")
+  status          DestStatus @default(DRAFT)
+  attempts        Int      @default(0)
+  lastError       String?
+  externalPostId  String?
+  publishedAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([status, scheduledAt])
+  @@index([postId])
+}
+
+enum DestStatus {
+  DRAFT
+  SCHEDULED
+  QUEUED
+  PUBLISHING
+  PUBLISHED
+  FAILED
+  RETRY_PENDING
+  ACTION_REQUIRED // user-assisted publishing
+}
+
+// ---------------- AI providers ----------------
+
+model AIProvider {
+  id       String  @id @default(cuid())
+  key      String  @unique // openai | gemini | anthropic | mock
+  name     String
+  enabled  Boolean @default(true)
+  models   AIModel[]
+}
+
+model AIModel {
+  id            String  @id @default(cuid())
+  providerId    String
+  provider      AIProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  key           String  @unique // e.g. gpt-4o-mini, gemini-flash-lite, mock-economy
+  kind          String // text | image
+  tier          String // economy | premium | advanced_image
+  // Costs in micro-USD to avoid floats: per 1M tokens, or per image
+  inPerMTokUsd  Float   @default(0)
+  outPerMTokUsd Float   @default(0)
+  perImageUsd   Float   @default(0)
+  enabled       Boolean @default(true)
+}
+
+model AIUsageLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String?
+  providerKey String
+  modelKey    String
+  kind        String // text | image
+  inTokens    Int      @default(0)
+  outTokens   Int      @default(0)
+  images      Int      @default(0)
+  providerCostUsd Float @default(0)
+  providerReqId   String?
+  status      String   @default("ok") // ok | failed
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+// ---------------- AppSumo ----------------
+
+model AppSumoCode {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  ltdTierId   String
+  ltdTier     LtdTier  @relation(fields: [ltdTierId], references: [id])
+  status      String   @default("available") // available | redeemed | revoked | expired
+  redeemedByWorkspaceId String?
+  redeemedAt  DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([status])
+}
+
+// ---------------- Automations & audit ----------------
+
+model Automation {
+  id          String   @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind        String // rss | blog | evergreen | recurring | campaign | approval
+  name        String
+  config      Json     @default("{}")
+  enabled     Boolean  @default(true)
+  runs        Int      @default(0)
+  lastRunAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  action    String
+  target    String?
+  ip        String?
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

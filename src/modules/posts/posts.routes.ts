@@ -1,0 +1,96 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../../lib/prisma";
+import { authGuard, canPublish, workspaceGuard } from "../../middleware/auth";
+import { validate } from "../../middleware/validate";
+import { AppError } from "../../middleware/error";
+import { enqueueDestination } from "../../workers/queue";
+import { publishDestination } from "./publish.service";
+
+export const postsRouter = Router();
+postsRouter.use(authGuard, workspaceGuard);
+
+const destSchema = z.object({
+  accountId: z.string(),
+  text: z.string().optional(), // per-destination variant; falls back to sharedText
+  mediaKeys: z.array(z.string()).optional(),
+  scheduledAt: z.string().datetime().optional(),
+  timezone: z.string().optional(),
+});
+
+const createSchema = z.object({
+  sharedText: z.string().default(""),
+  action: z.enum(["draft", "schedule", "publish"]).default("draft"),
+  destinations: z.array(destSchema).min(1),
+});
+
+// Create one campaign -> one post with a destination per account.
+postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
+  const b = req.body as z.infer<typeof createSchema>;
+
+  // All target accounts must belong to this workspace and be connected.
+  const accountIds = b.destinations.map((d) => d.accountId);
+  const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId } });
+  if (accounts.length !== accountIds.length) throw new AppError(400, "One or more accounts are invalid for this workspace");
+
+  const post = await prisma.post.create({
+    data: {
+      workspaceId: req.workspaceId!,
+      sharedText: b.sharedText,
+      status: b.action === "draft" ? "draft" : b.action === "schedule" ? "scheduled" : "publishing",
+      createdById: req.userId,
+      destinations: {
+        create: b.destinations.map((d) => ({
+          socialAccountId: d.accountId,
+          text: d.text ?? "",
+          mediaKeys: d.mediaKeys ?? [],
+          scheduledAt: d.scheduledAt ? new Date(d.scheduledAt) : null,
+          timezone: d.timezone ?? "UTC",
+          status: b.action === "draft" ? "DRAFT" : b.action === "schedule" ? "SCHEDULED" : "QUEUED",
+        })),
+      },
+    },
+    include: { destinations: true },
+  });
+
+  // Publish now: enqueue each destination as its own job.
+  if (b.action === "publish") {
+    for (const d of post.destinations) await enqueueDestination(d.id);
+  }
+
+  res.status(201).json(post);
+});
+
+postsRouter.get("/", async (req, res) => {
+  const status = req.query.status as string | undefined;
+  const posts = await prisma.post.findMany({
+    where: { workspaceId: req.workspaceId, ...(status ? { status } : {}) },
+    include: { destinations: { include: { socialAccount: { include: { platform: { select: { key: true } } } } } } },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+  res.json(posts);
+});
+
+// Retry only the failed destinations — successes are never touched.
+postsRouter.post("/:id/retry", canPublish, async (req, res) => {
+  const post = await prisma.post.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId }, include: { destinations: true } });
+  if (!post) throw new AppError(404, "Post not found");
+  const toRetry = post.destinations.filter((d) => d.status === "FAILED" || d.status === "RETRY_PENDING");
+  for (const d of toRetry) {
+    await prisma.postDestination.update({ where: { id: d.id }, data: { status: "QUEUED", lastError: null } });
+    await enqueueDestination(d.id);
+  }
+  res.json({ retried: toRetry.length });
+});
+
+// Publish a single destination immediately (used by "Publish now" on one account).
+postsRouter.post("/destination/:destId/publish", canPublish, async (req, res) => {
+  const dest = await prisma.postDestination.findFirst({
+    where: { id: req.params.destId, post: { workspaceId: req.workspaceId } },
+  });
+  if (!dest) throw new AppError(404, "Destination not found");
+  await publishDestination(dest.id);
+  const updated = await prisma.postDestination.findUnique({ where: { id: dest.id } });
+  res.json(updated);
+});

@@ -1,0 +1,82 @@
+import { prisma } from "../../lib/prisma";
+import { decrypt } from "../../lib/crypto";
+import { logger } from "../../lib/logger";
+import { adapterFor } from "../integrations/registry";
+import * as credits from "../credits/credits.service";
+
+const MAX_ATTEMPTS = 3;
+
+/**
+ * Publish a single destination. Idempotent-ish: once PUBLISHED it won't re-publish.
+ * Each destination has its own job/status; a failure on one never affects siblings.
+ */
+export async function publishDestination(destId: string): Promise<void> {
+  const dest = await prisma.postDestination.findUnique({
+    where: { id: destId },
+    include: { socialAccount: { include: { platform: true, token: true, workspace: true } }, post: true },
+  });
+  if (!dest) return;
+  if (dest.status === "PUBLISHED") return; // never republish a success
+
+  await prisma.postDestination.update({ where: { id: destId }, data: { status: "PUBLISHING", attempts: { increment: 1 } } });
+
+  const acct = dest.socialAccount;
+  const adapter = adapterFor(acct.platform.key);
+
+  // Decrypt the token only in-memory, only here.
+  let accessToken = "";
+  try {
+    if (acct.token?.accessEnc) accessToken = decrypt(acct.token.accessEnc);
+  } catch (e) {
+    logger.error({ destId }, "token decrypt failed");
+  }
+
+  const text = dest.text?.trim() ? dest.text : dest.post.sharedText;
+
+  const result = await adapter.publish({
+    accessToken,
+    text,
+    externalAccountId: acct.externalId ?? undefined,
+    mediaUrls: Array.isArray(dest.mediaKeys) ? (dest.mediaKeys as string[]) : [],
+  });
+
+  if (result.ok) {
+    await prisma.postDestination.update({
+      where: { id: destId },
+      data: { status: "PUBLISHED", externalPostId: result.externalPostId, publishedAt: new Date(), lastError: null },
+    });
+    // One publishing destination unit per successful publish.
+    try {
+      await credits.consumeUnits(acct.workspaceId, 1, "system:publish");
+    } catch {
+      /* out of units — the post still published; surfaced in usage */
+    }
+    await maybeFinalizePost(dest.postId);
+    return;
+  }
+
+  if (result.actionRequired) {
+    await prisma.postDestination.update({ where: { id: destId }, data: { status: "ACTION_REQUIRED", lastError: result.message } });
+    await maybeFinalizePost(dest.postId);
+    return;
+  }
+
+  // Hard failure: retry up to MAX_ATTEMPTS, else mark FAILED.
+  const current = await prisma.postDestination.findUnique({ where: { id: destId } });
+  const terminal = (current?.attempts ?? MAX_ATTEMPTS) >= MAX_ATTEMPTS;
+  await prisma.postDestination.update({
+    where: { id: destId },
+    data: { status: terminal ? "FAILED" : "RETRY_PENDING", lastError: result.message },
+  });
+  await maybeFinalizePost(dest.postId);
+  if (!terminal) throw new Error(result.message); // let the queue retry with backoff
+}
+
+// Roll the parent post's status up from its destinations.
+async function maybeFinalizePost(postId: string) {
+  const dests = await prisma.postDestination.findMany({ where: { postId } });
+  const anyPending = dests.some((d) => ["QUEUED", "PUBLISHING", "RETRY_PENDING", "SCHEDULED"].includes(d.status));
+  if (anyPending) return;
+  const anyFailed = dests.some((d) => d.status === "FAILED");
+  await prisma.post.update({ where: { id: postId }, data: { status: anyFailed ? "failed" : "done" } });
+}

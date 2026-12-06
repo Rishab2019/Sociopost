@@ -1,0 +1,51 @@
+import { prisma } from "../../lib/prisma";
+import { AppError } from "../../middleware/error";
+
+/**
+ * Redeem an AppSumo code against a workspace. Idempotent and race-safe:
+ * the code flips available -> redeemed via a guarded updateMany, so a double
+ * submit or concurrent request can't redeem twice.
+ */
+export async function redeemCode(code: string, workspaceId: string) {
+  const existing = await prisma.appSumoCode.findUnique({ where: { code }, include: { ltdTier: true } });
+  if (!existing) throw new AppError(404, "Code not found");
+  if (existing.status === "redeemed" && existing.redeemedByWorkspaceId === workspaceId) {
+    return { tier: existing.ltdTier.name, alreadyRedeemed: true };
+  }
+  if (existing.status !== "available") throw new AppError(409, `Code is ${existing.status}`);
+
+  const tier = existing.ltdTier;
+
+  return prisma.$transaction(async (tx) => {
+    const claim = await tx.appSumoCode.updateMany({
+      where: { id: existing.id, status: "available" },
+      data: { status: "redeemed", redeemedByWorkspaceId: workspaceId, redeemedAt: new Date() },
+    });
+    if (claim.count !== 1) throw new AppError(409, "Code was just redeemed");
+
+    // Apply the lifetime tier to the workspace: entitlement + wallet allocation.
+    await tx.workspace.update({ where: { id: workspaceId }, data: { ltdTierId: tier.id, planId: null } });
+    await tx.entitlement.upsert({
+      where: { workspaceId },
+      update: {
+        maxAccounts: tier.maxAccounts, maxWorkspaces: tier.maxWorkspaces, maxUsers: tier.maxUsers,
+        monthlyUnits: tier.monthlyUnits, textInTokens: tier.textInTokens, textOutTokens: tier.textOutTokens,
+        economyImages: 0, advancedImages: 0, premiumModels: false,
+      },
+      create: {
+        workspaceId, maxAccounts: tier.maxAccounts, maxWorkspaces: tier.maxWorkspaces, maxUsers: tier.maxUsers,
+        monthlyUnits: tier.monthlyUnits, textInTokens: tier.textInTokens, textOutTokens: tier.textOutTokens,
+      },
+    });
+    await tx.creditWallet.upsert({
+      where: { workspaceId },
+      update: { textInRemaining: tier.textInTokens, textOutRemaining: tier.textOutTokens, unitsRemaining: tier.monthlyUnits, periodStart: new Date() },
+      create: { workspaceId, textInRemaining: tier.textInTokens, textOutRemaining: tier.textOutTokens, unitsRemaining: tier.monthlyUnits },
+    });
+    await tx.purchase.create({
+      data: { workspaceId, kind: "ltd", amount: tier.oneTimePrice, provider: "appsumo", providerRef: `appsumo:${existing.code}`, status: "active" },
+    });
+
+    return { tier: tier.name, alreadyRedeemed: false };
+  });
+}

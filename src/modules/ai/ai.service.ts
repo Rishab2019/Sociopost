@@ -1,0 +1,77 @@
+import { prisma } from "../../lib/prisma";
+import * as credits from "../credits/credits.service";
+import { resolveImageModel, resolveTextModel } from "./providers/router";
+import { estimateTokens } from "./providers/types";
+
+/**
+ * Generate text with full credit accounting:
+ *   estimate -> reserve -> call provider -> finalize(actual) -> log.
+ * On failure the reservation is released so a failed call never costs the user.
+ */
+export async function generateText(params: {
+  workspaceId: string;
+  userId: string;
+  prompt: string;
+  system?: string;
+  tier?: "economy" | "premium";
+}) {
+  const { workspaceId, userId, prompt, system } = params;
+
+  const ent = await prisma.entitlement.findUnique({ where: { workspaceId } });
+  const premiumAllowed = !!ent?.premiumModels;
+  const { provider, model } = await resolveTextModel(params.tier ?? "economy", premiumAllowed);
+
+  // Reserve a conservative estimate up front.
+  const est = { textIn: BigInt(estimateTokens(prompt) + (system ? estimateTokens(system) : 0) + 40), textOut: 800n };
+  const { reservationId } = await credits.reserveText(workspaceId, est, userId);
+
+  try {
+    const result = await provider.generateText({ prompt, system, maxTokens: 800 });
+    const actual = { textIn: BigInt(result.inTokens || Number(est.textIn)), textOut: BigInt(result.outTokens || estimateTokens(result.text)) };
+    await credits.finalizeText(reservationId, est, actual, userId);
+
+    const providerCostUsd =
+      (Number(actual.textIn) / 1_000_000) * model.inPerMTokUsd +
+      (Number(actual.textOut) / 1_000_000) * model.outPerMTokUsd;
+
+    await prisma.aIUsageLog.create({
+      data: {
+        workspaceId, userId, providerKey: model.providerKey, modelKey: model.modelKey, kind: "text",
+        inTokens: Number(actual.textIn), outTokens: Number(actual.textOut), providerCostUsd,
+        providerReqId: result.providerReqId, status: "ok",
+      },
+    });
+    return { text: result.text, usage: { inTokens: Number(actual.textIn), outTokens: Number(actual.textOut) }, model: model.modelKey };
+  } catch (err) {
+    await credits.releaseText(reservationId, est, userId);
+    await prisma.aIUsageLog.create({
+      data: { workspaceId, userId, providerKey: model.providerKey, modelKey: model.modelKey, kind: "text", status: "failed" },
+    });
+    throw err;
+  }
+}
+
+export async function generateImage(params: {
+  workspaceId: string;
+  userId: string;
+  prompt: string;
+  tier?: "economy" | "advanced";
+}) {
+  const { workspaceId, userId, prompt } = params;
+  const tier = params.tier ?? "economy";
+  const { provider, model } = await resolveImageModel(tier);
+
+  // Consume the image credit first; if it throws 402 the caller surfaces the upgrade flow.
+  await credits.consumeImage(workspaceId, tier, 1, userId);
+  try {
+    const result = await provider.generateImage({ prompt });
+    await prisma.aIUsageLog.create({
+      data: { workspaceId, userId, providerKey: model.providerKey, modelKey: model.modelKey, kind: "image", images: 1, providerCostUsd: model.perImageUsd, providerReqId: result.providerReqId, status: "ok" },
+    });
+    return { url: result.url, model: model.modelKey };
+  } catch (err) {
+    // Refund the image credit since no billable image was produced.
+    await credits.grant(workspaceId, tier === "advanced" ? { advancedImages: 1 } : { economyImages: 1 }, "grant", "system:refund");
+    throw err;
+  }
+}
