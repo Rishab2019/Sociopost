@@ -1,8 +1,23 @@
 import { prisma } from "../../lib/prisma";
 import { decrypt } from "../../lib/crypto";
 import { logger } from "../../lib/logger";
+import { presignDownload } from "../../lib/storage";
 import { adapterFor } from "../integrations/registry";
 import * as credits from "../credits/credits.service";
+
+// Networks that fetch media by URL need a publicly reachable link at publish time.
+async function resolveMediaUrls(keys: unknown): Promise<string[]> {
+  if (!Array.isArray(keys)) return [];
+  const out: string[] = [];
+  for (const k of keys as string[]) {
+    if (/^https?:\/\//.test(k)) out.push(k); // already a URL (user-supplied external image)
+    else {
+      const url = await presignDownload(k);
+      if (url) out.push(url);
+    }
+  }
+  return out;
+}
 
 const MAX_ATTEMPTS = 3;
 
@@ -32,12 +47,13 @@ export async function publishDestination(destId: string): Promise<void> {
   }
 
   const text = dest.text?.trim() ? dest.text : dest.post.sharedText;
+  const mediaUrls = await resolveMediaUrls(dest.mediaKeys);
 
   const result = await adapter.publish({
     accessToken,
     text,
     externalAccountId: acct.externalId ?? undefined,
-    mediaUrls: Array.isArray(dest.mediaKeys) ? (dest.mediaKeys as string[]) : [],
+    mediaUrls,
   });
 
   if (result.ok) {

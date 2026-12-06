@@ -1,8 +1,14 @@
 import { AssistedAdapter } from "./adapters/assisted";
 import { BlueskyAdapter } from "./adapters/bluesky";
 import { DiscordAdapter } from "./adapters/discord";
+import { FacebookAdapter } from "./adapters/facebook";
+import { InstagramAdapter } from "./adapters/instagram";
+import { LinkedInAdapter } from "./adapters/linkedin";
 import { MastodonAdapter } from "./adapters/mastodon";
+import { PinterestAdapter } from "./adapters/pinterest";
 import { TelegramAdapter } from "./adapters/telegram";
+import { ThreadsAdapter } from "./adapters/threads";
+import { TwitterAdapter } from "./adapters/twitter";
 import { PlatformAdapter } from "./adapters/types";
 
 // Map of platform key -> adapter. Networks without a shipped adapter fall back to
@@ -12,7 +18,13 @@ const adapters: Record<string, PlatformAdapter> = {
   tg: TelegramAdapter,
   bs: BlueskyAdapter,
   dc: DiscordAdapter,
-  // ig, fb, li, tw, tk, yt, pi, th, ... slot in here as each official API is implemented.
+  fb: FacebookAdapter,
+  ig: InstagramAdapter,
+  li: LinkedInAdapter,
+  tw: TwitterAdapter,
+  pi: PinterestAdapter,
+  th: ThreadsAdapter,
+  // Remaining (tk, yt) need video-upload flows; they use the assisted fallback for now.
 };
 
 export function adapterFor(platformKey: string): PlatformAdapter {

@@ -125,7 +125,10 @@ because its API is paid.
 - **OAuth2 flows**: generic start/callback with CSRF state + encrypted token storage,
   per-network config (LinkedIn, Facebook, Instagram, Pinterest, X/PKCE, TikTok,
   Reddit, Mastodon) — fill the developer-app envs you're approved for.
-- **Integration adapters**: Mastodon, Telegram, Bluesky, Discord, + assisted fallback.
+- **Integration adapters** (official APIs): Instagram (container flow), Facebook Pages,
+  LinkedIn, X, Pinterest, Threads, Mastodon, Telegram, Bluesky, Discord — plus the
+  assisted fallback for anything else. Media keys are presigned to public URLs at
+  publish time; networks that need media return `actionRequired` when it's missing.
 - Multi-destination posts with per-account variants; **scheduler + publisher** workers
   with retry/backoff and per-destination status.
 - **Media storage** (S3/R2 presigned uploads, asset registry, transient cleanup worker).
@@ -140,10 +143,13 @@ because its API is paid.
 
 ## Still to wire for production (clearly scoped, not hidden)
 
-- Platform-specific **publish adapters for the remaining networks** (IG/FB/LI/X/TikTok/
-  YouTube/Pinterest/Threads…) behind the existing adapter interface.
-- **Live analytics fetchers** per network (register them in `workers/analytics.ts`).
-- Instagram/X media upload specifics (resumable/container flows) and PKCE token refresh.
+- **TikTok & YouTube** publish adapters (video resumable-upload flows) — they use the
+  assisted fallback until then.
+- **X image/video**: text posting works; media needs the v1.1 upload → `media_ids` step.
+- **More live analytics fetchers**: a reference Facebook fetcher ships in
+  `workers/analytics.ts`; register IG/LI/X/Pinterest insights the same way.
+- **OAuth token refresh** for providers that expire access tokens (refresh tokens are
+  already stored encrypted).
 - Integration tests against a disposable test database (the shipped tests are the
   pure-logic ones that run without infra).
 
