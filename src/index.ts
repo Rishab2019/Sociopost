@@ -13,6 +13,11 @@ import { aiRouter } from "./modules/ai/ai.routes";
 import { appsumoRouter } from "./modules/appsumo/appsumo.routes";
 import { plansRouter } from "./modules/plans/plans.routes";
 import { adminRouter } from "./modules/admin/admin.routes";
+import { oauthRouter } from "./modules/oauth/oauth.routes";
+import { mediaRouter } from "./modules/media/media.routes";
+import { automationsRouter } from "./modules/automations/automations.routes";
+import { analyticsRouter } from "./modules/analytics/analytics.routes";
+import { billingRouter, razorpayWebhook, stripeWebhook } from "./modules/billing/billing.routes";
 
 // Make Prisma BigInt fields JSON-serializable (token allowances are BigInt).
 (BigInt.prototype as any).toJSON = function () {
@@ -22,17 +27,27 @@ import { adminRouter } from "./modules/admin/admin.routes";
 const app = express();
 app.use(helmet());
 app.use(cors({ origin: env.corsOrigins, credentials: true }));
+
+// Payment webhooks need the RAW body for signature verification — mount before json().
+app.post("/api/billing/webhook/stripe", ...stripeWebhook);
+app.post("/api/billing/webhook/razorpay", ...razorpayWebhook);
+
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "postly", env: env.nodeEnv }));
 
 app.use("/api", apiLimiter);
 app.use("/api/auth", authRouter);
+app.use("/api/oauth", oauthRouter);
 app.use("/api/accounts", accountsRouter);
 app.use("/api/posts", postsRouter);
 app.use("/api/ai", aiRouter);
+app.use("/api/media", mediaRouter);
+app.use("/api/automations", automationsRouter);
+app.use("/api/analytics", analyticsRouter);
 app.use("/api/appsumo", appsumoRouter);
 app.use("/api/plans", plansRouter);
+app.use("/api/billing", billingRouter);
 app.use("/api/admin", adminRouter);
 
 // Serve the static web client (the prototype UI / landing).

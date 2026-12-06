@@ -1,4 +1,6 @@
 import { AssistedAdapter } from "./adapters/assisted";
+import { BlueskyAdapter } from "./adapters/bluesky";
+import { DiscordAdapter } from "./adapters/discord";
 import { MastodonAdapter } from "./adapters/mastodon";
 import { TelegramAdapter } from "./adapters/telegram";
 import { PlatformAdapter } from "./adapters/types";
@@ -8,6 +10,8 @@ import { PlatformAdapter } from "./adapters/types";
 const adapters: Record<string, PlatformAdapter> = {
   ms: MastodonAdapter,
   tg: TelegramAdapter,
+  bs: BlueskyAdapter,
+  dc: DiscordAdapter,
   // ig, fb, li, tw, tk, yt, pi, th, ... slot in here as each official API is implemented.
 };
 

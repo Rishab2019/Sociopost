@@ -7,6 +7,8 @@ import { validate } from "../../middleware/validate";
 import { authGuard } from "../../middleware/auth";
 import { authLimiter } from "../../middleware/rateLimit";
 import { AppError } from "../../middleware/error";
+import { hashPassword as hashPw } from "../../lib/auth";
+import { sendPasswordReset, sendVerification } from "../../lib/email";
 
 export const authRouter = Router();
 
@@ -24,12 +26,13 @@ authRouter.post("/register", authLimiter, validate(registerSchema), async (req, 
   if (existing) throw new AppError(409, "Email already registered");
 
   const free = await prisma.plan.findUniqueOrThrow({ where: { key: "free" } });
+  const verifyToken = randomToken();
   const user = await prisma.user.create({
     data: {
       email,
       passwordHash: await hashPassword(password),
       name,
-      tokens: { create: { token: randomToken(), kind: "email_verify", expiresAt: new Date(Date.now() + 864e5) } },
+      tokens: { create: { token: verifyToken, kind: "email_verify", expiresAt: new Date(Date.now() + 864e5) } },
       memberships: {
         create: {
           memberRole: "OWNER",
@@ -47,6 +50,7 @@ authRouter.post("/register", authLimiter, validate(registerSchema), async (req, 
     include: { memberships: { include: { workspace: true } } },
   });
 
+  await sendVerification(email, verifyToken, process.env.APP_URL || "http://localhost:4000");
   const token = signToken({ sub: user.id, role: user.role });
   res.status(201).json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role }, workspaces: user.memberships.map((m) => ({ id: m.workspaceId, name: m.workspace.name, role: m.memberRole })) });
 });
@@ -72,4 +76,41 @@ authRouter.get("/me", authGuard, async (req, res) => {
     user: { id: user.id, email: user.email, name: user.name, role: user.role },
     workspaces: user.memberships.map((m) => ({ id: m.workspaceId, name: m.workspace.name, role: m.memberRole })),
   });
+});
+
+// ---- Email verification ----
+authRouter.get("/verify", async (req, res) => {
+  const token = req.query.token as string;
+  const row = await prisma.verificationToken.findUnique({ where: { token } });
+  if (!row || row.kind !== "email_verify" || row.usedAt || row.expiresAt < new Date()) throw new AppError(400, "Invalid or expired token");
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: row.userId }, data: { emailVerified: true } }),
+    prisma.verificationToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
+  ]);
+  res.json({ ok: true, verified: true });
+});
+
+// ---- Password reset ----
+const forgotSchema = z.object({ email: z.string().email() });
+authRouter.post("/forgot-password", authLimiter, validate(forgotSchema), async (req, res) => {
+  const { email } = req.body as z.infer<typeof forgotSchema>;
+  const user = await prisma.user.findUnique({ where: { email } });
+  // Always 200 — never reveal whether an email exists.
+  if (user) {
+    const t = await prisma.verificationToken.create({ data: { userId: user.id, token: randomToken(), kind: "password_reset", expiresAt: new Date(Date.now() + 36e5) } });
+    await sendPasswordReset(email, t.token, process.env.APP_URL || "http://localhost:4000");
+  }
+  res.json({ ok: true });
+});
+
+const resetSchema = z.object({ token: z.string(), password: z.string().min(8) });
+authRouter.post("/reset-password", authLimiter, validate(resetSchema), async (req, res) => {
+  const { token, password } = req.body as z.infer<typeof resetSchema>;
+  const row = await prisma.verificationToken.findUnique({ where: { token } });
+  if (!row || row.kind !== "password_reset" || row.usedAt || row.expiresAt < new Date()) throw new AppError(400, "Invalid or expired token");
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: row.userId }, data: { passwordHash: await hashPw(password) } }),
+    prisma.verificationToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
+  ]);
+  res.json({ ok: true });
 });

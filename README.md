@@ -93,8 +93,14 @@ Health check: `GET http://localhost:4000/api/health`.
 | POST | `/api/posts` | create campaign (draft/schedule/publish) |
 | POST | `/api/posts/:id/retry` | retry only failed destinations |
 | POST | `/api/ai/text` `/image` | 402 when the allowance is spent |
+| GET | `/api/oauth/:platform/start` · `/callback` | OAuth2 connect flow |
+| POST | `/api/media/sign` · `/register` | presigned upload + asset registry |
+| GET/POST | `/api/automations` | RSS / evergreen / recurring rules |
+| GET | `/api/analytics` · `/posts` | API-sourced metrics only |
 | POST | `/api/appsumo/redeem` | redeem a lifetime code |
 | GET | `/api/plans` | plans + LTDs + add-ons |
+| POST | `/api/billing/checkout` | Stripe/Razorpay session |
+| POST | `/api/billing/webhook/stripe` · `/razorpay` | signed, idempotent grants |
 | POST | `/api/admin/codes/generate` | admin-only |
 
 Authenticated routes need `Authorization: Bearer <jwt>` and (except auth/plans)
@@ -109,19 +115,37 @@ with the returned tokens — the server encrypts them at rest. Priority order
 user-assisted fallback. X/Twitter is gated to higher plans or bring-your-own-keys
 because its API is paid.
 
-## What's implemented vs. what's next
+## What's implemented
 
-**Implemented:** auth, tenancy & roles, plans/LTDs/add-ons + entitlements, the
-credit ledger engine (reserve/finalize/release/grant), provider-independent AI
-with mock + OpenAI adapters, integration registry with Mastodon/Telegram/assisted
-adapters, multi-destination posts with per-account variants, scheduler + publisher
-workers with retry/backoff, AppSumo redeem + admin code tools, admin users/credits/
-usage, security middleware, Docker + Prisma + seed.
+- Auth (register/login/JWT), **email verification + password reset** (email via SMTP
+  or logged in dev), tenancy & RBAC.
+- Plans / LTDs / add-ons + resolved entitlements; **credit ledger engine**
+  (reserve → finalize → release / grant), no negative balances, 402 on limit.
+- **Provider-independent AI** (mock + OpenAI) with economy/premium routing guardrail.
+- **OAuth2 flows**: generic start/callback with CSRF state + encrypted token storage,
+  per-network config (LinkedIn, Facebook, Instagram, Pinterest, X/PKCE, TikTok,
+  Reddit, Mastodon) — fill the developer-app envs you're approved for.
+- **Integration adapters**: Mastodon, Telegram, Bluesky, Discord, + assisted fallback.
+- Multi-destination posts with per-account variants; **scheduler + publisher** workers
+  with retry/backoff and per-destination status.
+- **Media storage** (S3/R2 presigned uploads, asset registry, transient cleanup worker).
+- **Payments**: Stripe & Razorpay **signed webhooks** (raw-body verified, idempotent)
+  grant entitlements/credits; checkout session creation. Frontend "success" never grants.
+- **Monthly allowance reset** job; **automations runner** (RSS/blog/evergreen);
+  **analytics** endpoints + sync scaffold (never fabricates metrics — only real
+  API-sourced numbers are stored).
+- AppSumo redeem (race-safe, idempotent) + admin code/credit/usage tools.
+- Security middleware (Helmet, rate limits, Zod, AES-256-GCM tokens), Docker, Prisma,
+  seed, and **unit tests** (`npm test`) for the crypto and pricing/margin logic.
 
-**Next (stubs or not yet built):** real OAuth callback routes for all 20 networks,
-S3/R2 media storage + transient cleanup, Stripe/Razorpay webhooks for subscriptions
-& add-ons, monthly allowance reset job, email sending for verification/reset,
-automations runner (RSS/evergreen/recurring), analytics sync, and automated tests.
+## Still to wire for production (clearly scoped, not hidden)
+
+- Platform-specific **publish adapters for the remaining networks** (IG/FB/LI/X/TikTok/
+  YouTube/Pinterest/Threads…) behind the existing adapter interface.
+- **Live analytics fetchers** per network (register them in `workers/analytics.ts`).
+- Instagram/X media upload specifics (resumable/container flows) and PKCE token refresh.
+- Integration tests against a disposable test database (the shipped tests are the
+  pure-logic ones that run without infra).
 
 ## Notes
 

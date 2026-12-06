@@ -275,6 +275,7 @@ model SocialAccount {
   createdAt     DateTime @default(now())
 
   destinations  PostDestination[]
+  snapshots     AnalyticsSnapshot[]
 
   @@index([workspaceId])
 }
@@ -443,4 +444,48 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// ---------------- OAuth, analytics, webhooks ----------------
+
+// Short-lived CSRF state for the OAuth authorization flow.
+model OAuthState {
+  id          String   @id @default(cuid())
+  state       String   @unique
+  platformKey String
+  workspaceId String
+  userId      String
+  redirectTo  String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model AnalyticsSnapshot {
+  id              String   @id @default(cuid())
+  socialAccountId String
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  capturedAt      DateTime @default(now())
+  followers       Int      @default(0)
+  reach           Int      @default(0)
+  impressions     Int      @default(0)
+  engagements     Int      @default(0)
+  likes           Int      @default(0)
+  comments        Int      @default(0)
+  shares          Int      @default(0)
+  clicks          Int      @default(0)
+  raw             Json     @default("{}")
+
+  @@index([socialAccountId, capturedAt])
+}
+
+// Idempotency guard for payment webhooks — an event id is processed at most once.
+model WebhookEvent {
+  id        String   @id @default(cuid())
+  provider  String
+  eventId   String
+  createdAt DateTime @default(now())
+
+  @@unique([provider, eventId])
 }
