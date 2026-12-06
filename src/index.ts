@@ -17,7 +17,7 @@ import { oauthRouter } from "./modules/oauth/oauth.routes";
 import { mediaRouter } from "./modules/media/media.routes";
 import { automationsRouter } from "./modules/automations/automations.routes";
 import { analyticsRouter } from "./modules/analytics/analytics.routes";
-import { billingRouter, razorpayWebhook, stripeWebhook } from "./modules/billing/billing.routes";
+import { billingRouter, razorpayWebhook } from "./modules/billing/billing.routes";
 
 // Make Prisma BigInt fields JSON-serializable (token allowances are BigInt).
 (BigInt.prototype as any).toJSON = function () {
@@ -25,11 +25,24 @@ import { billingRouter, razorpayWebhook, stripeWebhook } from "./modules/billing
 };
 
 const app = express();
-app.use(helmet());
+// Allow the Razorpay Checkout script/frame on the served web app; everything else
+// stays same-origin. API-only deployments are unaffected.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        "script-src": ["'self'", "https://checkout.razorpay.com"],
+        "frame-src": ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"],
+        "connect-src": ["'self'", "https://*.razorpay.com", "https://lumberjack.razorpay.com"],
+        "img-src": ["'self'", "data:", "blob:", "https:"],
+      },
+    },
+  }),
+);
 app.use(cors({ origin: env.corsOrigins, credentials: true }));
 
 // Payment webhooks need the RAW body for signature verification — mount before json().
-app.post("/api/billing/webhook/stripe", ...stripeWebhook);
 app.post("/api/billing/webhook/razorpay", ...razorpayWebhook);
 
 app.use(express.json({ limit: "1mb" }));

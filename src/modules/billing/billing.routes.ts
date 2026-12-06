@@ -8,7 +8,9 @@ import { validate } from "../../middleware/validate";
 import { logger } from "../../lib/logger";
 import { applyAddon, applySubscription, markWebhook } from "./billing.service";
 
-// ---- Checkout (authenticated) ----
+// Razorpay is the sole payment provider. Checkout creates an Order; the browser
+// completes payment with Razorpay Checkout; entitlements are granted ONLY by the
+// signed webhook below — never from a frontend "success".
 export const billingRouter = Router();
 billingRouter.use(authGuard, workspaceGuard);
 
@@ -19,72 +21,85 @@ const checkoutSchema = z.object({
   interval: z.enum(["monthly", "annual"]).default("monthly"),
 });
 
-// Creates a Stripe Checkout Session when configured; otherwise returns a simulated
-// URL so the flow is demonstrable without keys. Entitlements are NEVER granted here —
-// only the signed webhook grants them.
+const RZP_CURRENCY = process.env.RAZORPAY_CURRENCY || "USD";
+
+// Resolve the price (in minor units, e.g. cents/paise) for the requested item.
+async function resolveAmount(kind: string, key: string, interval: string): Promise<{ amount: number; name: string }> {
+  if (kind === "subscription") {
+    const plan = await prisma.plan.findUnique({ where: { key } });
+    if (!plan) throw new Error("Unknown plan");
+    return { amount: interval === "annual" ? plan.annualPrice : plan.monthlyPrice, name: `${plan.name} (${interval})` };
+  }
+  const bundle = await prisma.addOnBundle.findUnique({ where: { key } });
+  if (!bundle) throw new Error("Unknown add-on");
+  return { amount: bundle.price, name: bundle.name };
+}
+
+// Create a Razorpay Order. Without keys, returns a simulated URL so the flow is
+// demonstrable; with keys, returns the order so the client can open Checkout.
 billingRouter.post("/checkout", validate(checkoutSchema), async (req, res) => {
   const b = req.body as z.infer<typeof checkoutSchema>;
   const key = b.kind === "subscription" ? b.planKey : b.bundleKey;
   if (!key) return res.status(422).json({ error: "planKey or bundleKey required" });
 
-  const stripeKey = process.env.STRIPE_SECRET_KEY;
-  if (!stripeKey) {
-    return res.json({ simulated: true, checkoutUrl: `${process.env.APP_URL || "http://localhost:4000"}/?checkout=simulated&kind=${b.kind}&key=${key}`, note: "STRIPE_SECRET_KEY not set — entitlement is granted only by the webhook in production." });
+  const { amount, name } = await resolveAmount(b.kind, key, b.interval);
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+  // Notes ride with the order and come back on the webhook — that's how the
+  // webhook knows which workspace/item to grant. (No entitlement is granted here.)
+  const notes = { workspaceId: req.workspaceId!, kind: b.kind, key, interval: b.interval };
+
+  if (!keyId || !keySecret) {
+    return res.json({ simulated: true, provider: "razorpay", amount, currency: RZP_CURRENCY, name, checkoutUrl: `${process.env.APP_URL || "http://localhost:4000"}/?checkout=simulated&kind=${b.kind}&key=${key}`, note: "RAZORPAY_KEY_ID/SECRET not set — entitlement is granted only by the webhook in production." });
   }
 
-  const { default: Stripe } = await import("stripe");
-  const stripe = new Stripe(stripeKey);
-  const session = await stripe.checkout.sessions.create({
-    mode: b.kind === "subscription" ? "subscription" : "payment",
-    success_url: `${process.env.APP_URL}/?checkout=success`,
-    cancel_url: `${process.env.APP_URL}/?checkout=cancel`,
-    line_items: [{ price: process.env[`STRIPE_PRICE_${key.toUpperCase()}`] || "", quantity: 1 }],
-    metadata: { workspaceId: req.workspaceId!, kind: b.kind, key },
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const resp = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ amount, currency: RZP_CURRENCY, receipt: `w_${req.workspaceId}_${Date.now()}`, notes }),
   });
-  res.json({ checkoutUrl: session.url });
+  if (!resp.ok) {
+    const text = await resp.text();
+    logger.warn({ status: resp.status, text }, "razorpay order create failed");
+    return res.status(502).json({ error: "Could not create payment order" });
+  }
+  const order = (await resp.json()) as { id: string; amount: number; currency: string };
+  // keyId is publishable (goes to the browser); the secret never leaves the server.
+  res.json({ provider: "razorpay", orderId: order.id, keyId, amount: order.amount, currency: order.currency, name });
 });
 
-// ---- Stripe webhook (raw body + signature verification) ----
-export const stripeWebhook = [
-  raw({ type: "application/json" }),
-  async (req: Request, res: Response) => {
-    const sig = req.headers["stripe-signature"] as string;
-    const secret = process.env.STRIPE_WEBHOOK_SECRET;
-    if (!secret) return res.status(503).send("Stripe webhook not configured");
-    try {
-      const { default: Stripe } = await import("stripe");
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "");
-      const event = stripe.webhooks.constructEvent(req.body, sig, secret); // verifies signature
-      if (!(await markWebhook("stripe", event.id))) return res.json({ received: true, duplicate: true });
-
-      if (event.type === "checkout.session.completed") {
-        const s = event.data.object as any;
-        const { workspaceId, kind, key } = s.metadata || {};
-        if (kind === "subscription") await applySubscription(workspaceId, key, s.id, s.amount_total ?? 0, "stripe");
-        else if (kind === "addon") await applyAddon(workspaceId, key, s.id, "stripe");
-      }
-      res.json({ received: true });
-    } catch (e: any) {
-      logger.warn({ err: e?.message }, "stripe webhook rejected");
-      res.status(400).send(`Webhook error: ${e?.message}`);
-    }
-  },
-];
-
 // ---- Razorpay webhook (HMAC-SHA256 over the raw body) ----
+// Handles order.paid / payment.captured. Idempotent via markWebhook.
 export const razorpayWebhook = [
   raw({ type: "application/json" }),
   async (req: Request, res: Response) => {
     const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
     if (!secret) return res.status(503).send("Razorpay webhook not configured");
+
     const sig = req.headers["x-razorpay-signature"] as string;
     const expected = crypto.createHmac("sha256", secret).update(req.body).digest("hex");
-    if (expected !== sig) return res.status(400).send("Bad signature");
+    // Constant-time compare to avoid signature-timing leaks.
+    const ok = sig && expected.length === sig.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
+    if (!ok) return res.status(400).send("Bad signature");
+
     const event = JSON.parse(req.body.toString());
-    if (!(await markWebhook("razorpay", event.payload?.payment?.entity?.id || crypto.randomUUID()))) return res.json({ received: true, duplicate: true });
-    const notes = event.payload?.payment?.entity?.notes || {};
-    if (notes.kind === "subscription") await applySubscription(notes.workspaceId, notes.key, event.payload.payment.entity.id, event.payload.payment.entity.amount, "razorpay");
-    else if (notes.kind === "addon") await applyAddon(notes.workspaceId, notes.key, event.payload.payment.entity.id, "razorpay");
+    const order = event.payload?.order?.entity;
+    const payment = event.payload?.payment?.entity;
+    // Prefer the order id for idempotency/notes; fall back to the payment id.
+    const dedupeId = order?.id || payment?.id || crypto.randomUUID();
+    if (!(await markWebhook("razorpay", `${event.event}:${dedupeId}`))) return res.json({ received: true, duplicate: true });
+
+    // Only act on a confirmed payment. Notes are set on the order at creation.
+    if (event.event === "order.paid" || event.event === "payment.captured") {
+      const notes = order?.notes || payment?.notes || {};
+      const amount = order?.amount ?? payment?.amount ?? 0;
+      const ref = order?.id || payment?.id;
+      if (notes.kind === "subscription") await applySubscription(notes.workspaceId, notes.key, ref, amount, "razorpay");
+      else if (notes.kind === "addon") await applyAddon(notes.workspaceId, notes.key, ref, "razorpay");
+      else logger.warn({ event: event.event, ref }, "razorpay webhook: no actionable notes");
+    }
     res.json({ received: true });
   },
 ];

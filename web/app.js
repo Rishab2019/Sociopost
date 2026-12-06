@@ -47,8 +47,23 @@ async function doCheckout(kind, key) {
   await guard(async () => {
     const r = await API.checkout(kind === "subscription" ? { kind, planKey: key } : { kind, bundleKey: key });
     document.querySelector(".overlay")?.remove();
-    if (r.simulated) toast("Checkout is simulated (no Stripe key). In production the webhook grants access.");
-    else if (r.checkoutUrl) window.open(r.checkoutUrl, "_blank");
+    if (r.simulated) { toast("Checkout is simulated (no Razorpay keys). In production the webhook grants access."); return; }
+    if (r.provider === "razorpay" && r.orderId && window.Razorpay) {
+      // Open Razorpay Checkout. We do NOT grant access here — the signed webhook does.
+      const rz = new window.Razorpay({
+        key: r.keyId, order_id: r.orderId, amount: r.amount, currency: r.currency,
+        name: "Postly", description: r.name,
+        prefill: { email: S.user?.email || "" },
+        handler: async () => {
+          toast("Payment received — your access updates in a moment.");
+          setTimeout(async () => { try { S.credits = await API.aiCredits(); S.library = await API.library(); renderShell(); } catch {} }, 4000);
+        },
+      });
+      rz.on("payment.failed", () => toast("Payment failed or cancelled", "err"));
+      rz.open();
+    } else if (r.orderId) {
+      toast("Payment is initialized but the checkout script didn't load.", "err");
+    }
   });
 }
 

@@ -104,8 +104,8 @@ Open **http://localhost:4000** for the web app; `GET /api/health` for a health c
 | GET | `/api/analytics` · `/posts` | API-sourced metrics only |
 | POST | `/api/appsumo/redeem` | redeem a lifetime code |
 | GET | `/api/plans` | plans + LTDs + add-ons |
-| POST | `/api/billing/checkout` | Stripe/Razorpay session |
-| POST | `/api/billing/webhook/stripe` · `/razorpay` | signed, idempotent grants |
+| POST | `/api/billing/checkout` | Razorpay order |
+| POST | `/api/billing/webhook/razorpay` | signed, idempotent grants |
 | POST | `/api/admin/codes/generate` | admin-only |
 
 Authenticated routes need `Authorization: Bearer <jwt>` and (except auth/plans)
@@ -152,7 +152,7 @@ because its API is paid.
 - Multi-destination posts with per-account variants; **scheduler + publisher** workers
   with retry/backoff and per-destination status.
 - **Media storage** (S3/R2 presigned uploads, asset registry, transient cleanup worker).
-- **Payments**: Stripe & Razorpay **signed webhooks** (raw-body verified, idempotent)
+- **Payments**: Razorpay only — Orders API for checkout + **signed webhook** (raw-body HMAC verified, idempotent). Entitlements are granted only by the webhook, never by a frontend success.
   grant entitlements/credits; checkout session creation. Frontend "success" never grants.
 - **Monthly allowance reset** job; **automations runner** (RSS/blog/evergreen);
   **analytics** endpoints + sync scaffold (never fabricates metrics — only real
