@@ -37,8 +37,8 @@ describe("pricing", () => {
   });
 
   it("LTD net payout covers multiple years at a small monthly cost", () => {
-    // LTD Starter: $49 net ~65% = $31.85; economy text 0.25M/0.1M + $0.08 infra.
-    const monthly = monthlyCost({ inTokens: 0.25e6, outTokens: 0.1e6, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;
-    expect(ltdYearsCovered(49 * 0.65, monthly)).toBeGreaterThan(10);
+    // LTD Starter: $49 net ~65% = $31.85; economy text 0.15M/0.06M (cut 40%) + $0.08 infra.
+    const monthly = monthlyCost({ inTokens: 0.15e6, outTokens: 0.06e6, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;
+    expect(ltdYearsCovered(49 * 0.65, monthly)).toBeGreaterThan(15);
   });
 });
