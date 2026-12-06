@@ -19,11 +19,14 @@ export async function generateText(params: {
 
   const ent = await prisma.entitlement.findUnique({ where: { workspaceId } });
   const premiumAllowed = !!ent?.premiumModels;
-  const { provider, model } = await resolveTextModel(params.tier ?? "economy", premiumAllowed);
+  // The effective tier is what the user actually gets: premium only if their plan
+  // allows it. Credits are then drawn from the matching budget.
+  const effTier: "economy" | "premium" = params.tier === "premium" && premiumAllowed ? "premium" : "economy";
+  const { provider, model } = await resolveTextModel(effTier, premiumAllowed);
 
-  // Reserve a conservative estimate up front.
+  // Reserve a conservative estimate up front, from the effective tier's budget.
   const est = { textIn: BigInt(estimateTokens(prompt) + (system ? estimateTokens(system) : 0) + 40), textOut: 800n };
-  const { reservationId } = await credits.reserveText(workspaceId, est, userId);
+  const { reservationId } = await credits.reserveText(workspaceId, est, userId, effTier);
 
   try {
     const result = await provider.generateText({ prompt, system, maxTokens: 800 });

@@ -25,6 +25,8 @@ export async function resetAllowances() {
         data: {
           textInRemaining: ent.textInTokens,
           textOutRemaining: ent.textOutTokens,
+          premiumTextInRemaining: ent.premiumTextInTokens,
+          premiumTextOutRemaining: ent.premiumTextOutTokens,
           economyImages: ent.economyImages,
           advancedImages: ent.advancedImages,
           unitsRemaining: ent.monthlyUnits,

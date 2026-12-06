@@ -14,6 +14,17 @@ import { AppError } from "../../middleware/error";
  */
 
 type TextResources = { textIn: bigint; textOut: bigint };
+type TextTier = "economy" | "premium";
+
+// Which wallet columns / ledger labels a routing tier draws from. Premium text
+// has its own smaller budget so a user can't spend the whole plan on premium
+// tokens (which cost ~13x economy) and sink the margin below target.
+function textFields(tier: TextTier) {
+  return tier === "premium"
+    ? { inRem: "premiumTextInRemaining", outRem: "premiumTextOutRemaining", res: "ptext", resIn: "ptext_in", resOut: "ptext_out", msg: "AI premium text limit reached" }
+    : { inRem: "textInRemaining", outRem: "textOutRemaining", res: "text", resIn: "text_in", resOut: "text_out", msg: "AI text limit reached" };
+}
+const tierFromResource = (res: string): TextTier => (res === "ptext" ? "premium" : "economy");
 
 async function walletFor(workspaceId: string, tx: any = prisma) {
   const w = await tx.creditWallet.findUnique({ where: { workspaceId } });
@@ -26,6 +37,8 @@ export async function getBalances(workspaceId: string) {
   return {
     textInRemaining: w.textInRemaining.toString(),
     textOutRemaining: w.textOutRemaining.toString(),
+    premiumTextInRemaining: w.premiumTextInRemaining.toString(),
+    premiumTextOutRemaining: w.premiumTextOutRemaining.toString(),
     economyImages: w.economyImages,
     advancedImages: w.advancedImages,
     unitsRemaining: w.unitsRemaining,
@@ -47,27 +60,26 @@ export async function consumeAdaptive(workspaceId: string, actor: string) {
   });
 }
 
-/** Reserve estimated text tokens. Throws 402 if the allowance is exhausted. */
-export async function reserveText(workspaceId: string, est: TextResources, actor: string) {
+/** Reserve estimated text tokens from the economy or premium budget.
+ *  Throws 402 if that tier's allowance is exhausted. */
+export async function reserveText(workspaceId: string, est: TextResources, actor: string, tier: TextTier = "economy") {
+  const F = textFields(tier);
   return prisma.$transaction(async (tx) => {
     const w = await walletFor(workspaceId, tx);
-    if (w.textInRemaining < est.textIn || w.textOutRemaining < est.textOut) {
-      throw new AppError(402, "AI text limit reached"); // triggers the upgrade flow client-side
+    if (w[F.inRem] < est.textIn || w[F.outRem] < est.textOut) {
+      throw new AppError(402, F.msg); // triggers the upgrade flow client-side
     }
     const updated = await tx.creditWallet.update({
       where: { id: w.id },
-      data: {
-        textInRemaining: { decrement: est.textIn },
-        textOutRemaining: { decrement: est.textOut },
-      },
+      data: { [F.inRem]: { decrement: est.textIn }, [F.outRem]: { decrement: est.textOut } },
     });
     const reservation = await tx.creditReservation.create({
-      data: { walletId: w.id, resource: "text", amount: est.textIn + est.textOut, status: "held" },
+      data: { walletId: w.id, resource: F.res, amount: est.textIn + est.textOut, status: "held" },
     });
     await tx.creditLedger.createMany({
       data: [
-        { walletId: w.id, kind: "reserve", resource: "text_in", amount: -est.textIn, balanceAfter: updated.textInRemaining, actor, reason: `reservation:${reservation.id}` },
-        { walletId: w.id, kind: "reserve", resource: "text_out", amount: -est.textOut, balanceAfter: updated.textOutRemaining, actor, reason: `reservation:${reservation.id}` },
+        { walletId: w.id, kind: "reserve", resource: F.resIn, amount: -est.textIn, balanceAfter: updated[F.inRem], actor, reason: `reservation:${reservation.id}` },
+        { walletId: w.id, kind: "reserve", resource: F.resOut, amount: -est.textOut, balanceAfter: updated[F.outRem], actor, reason: `reservation:${reservation.id}` },
       ],
     });
     return { reservationId: reservation.id, walletId: w.id };
@@ -84,20 +96,18 @@ export async function finalizeText(
   return prisma.$transaction(async (tx) => {
     const r = await tx.creditReservation.findUnique({ where: { id: reservationId } });
     if (!r || r.status !== "held") return; // idempotent: already resolved
+    const F = textFields(tierFromResource(r.resource));
     const refundIn = est.textIn - actual.textIn > 0n ? est.textIn - actual.textIn : 0n;
     const refundOut = est.textOut - actual.textOut > 0n ? est.textOut - actual.textOut : 0n;
     const w = await tx.creditWallet.update({
       where: { id: r.walletId },
-      data: {
-        textInRemaining: { increment: refundIn },
-        textOutRemaining: { increment: refundOut },
-      },
+      data: { [F.inRem]: { increment: refundIn }, [F.outRem]: { increment: refundOut } },
     });
     await tx.creditReservation.update({ where: { id: r.id }, data: { status: "finalized", resolvedAt: new Date() } });
     await tx.creditLedger.createMany({
       data: [
-        { walletId: r.walletId, kind: "finalize", resource: "text_in", amount: refundIn, balanceAfter: w.textInRemaining, actor, reason: `reservation:${r.id}` },
-        { walletId: r.walletId, kind: "finalize", resource: "text_out", amount: refundOut, balanceAfter: w.textOutRemaining, actor, reason: `reservation:${r.id}` },
+        { walletId: r.walletId, kind: "finalize", resource: F.resIn, amount: refundIn, balanceAfter: w[F.inRem], actor, reason: `reservation:${r.id}` },
+        { walletId: r.walletId, kind: "finalize", resource: F.resOut, amount: refundOut, balanceAfter: w[F.outRem], actor, reason: `reservation:${r.id}` },
       ],
     });
   });
@@ -108,15 +118,16 @@ export async function releaseText(reservationId: string, est: TextResources, act
   return prisma.$transaction(async (tx) => {
     const r = await tx.creditReservation.findUnique({ where: { id: reservationId } });
     if (!r || r.status !== "held") return;
+    const F = textFields(tierFromResource(r.resource));
     const w = await tx.creditWallet.update({
       where: { id: r.walletId },
-      data: { textInRemaining: { increment: est.textIn }, textOutRemaining: { increment: est.textOut } },
+      data: { [F.inRem]: { increment: est.textIn }, [F.outRem]: { increment: est.textOut } },
     });
     await tx.creditReservation.update({ where: { id: r.id }, data: { status: "released", resolvedAt: new Date() } });
     await tx.creditLedger.createMany({
       data: [
-        { walletId: r.walletId, kind: "refund", resource: "text_in", amount: est.textIn, balanceAfter: w.textInRemaining, actor, reason: `released:${r.id}` },
-        { walletId: r.walletId, kind: "refund", resource: "text_out", amount: est.textOut, balanceAfter: w.textOutRemaining, actor, reason: `released:${r.id}` },
+        { walletId: r.walletId, kind: "refund", resource: F.resIn, amount: est.textIn, balanceAfter: w[F.inRem], actor, reason: `released:${r.id}` },
+        { walletId: r.walletId, kind: "refund", resource: F.resOut, amount: est.textOut, balanceAfter: w[F.outRem], actor, reason: `released:${r.id}` },
       ],
     });
   });

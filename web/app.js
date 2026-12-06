@@ -95,8 +95,10 @@ async function refreshData() {
 }
 function creditsPill() {
   const c = S.credits || {};
+  const prem = Number(c.premiumTextOutRemaining || 0);
   return `<span class="pill">adaptive <b>${c.adaptiveRemaining ?? "–"}</b></span>
     <span class="pill">text <b>${Math.round(Number(c.textOutRemaining || 0) / 1000)}k</b></span>
+    ${prem > 0 ? `<span class="pill">premium <b>${Math.round(prem / 1000)}k</b></span>` : ""}
     <span class="pill">images <b>${c.economyImages ?? 0}+${c.advancedImages ?? 0}</b></span>`;
 }
 function renderShell() {
@@ -335,7 +337,9 @@ function renderAI(v) {
   v.innerHTML = `<div class="grid2">
     <div class="card"><h2 style="font-size:16px;margin-bottom:10px">AI text</h2>
       <div class="fg"><textarea id="aiprompt" placeholder="Brief…">New scheduling feature that saves 10 hours a week</textarea></div>
-      <button class="btn-primary" onclick="genText()">Generate (1 credit)</button>
+      ${(S.credits?.premiumTextOutRemaining && Number(S.credits.premiumTextOutRemaining) > 0)
+        ? `<label class="chk" style="margin-bottom:8px"><input type="checkbox" id="aiprem"><span class="fb tsm">Use premium model</span><span class="txs muted3">higher quality · separate budget</span></label>` : ""}
+      <button class="btn-primary" onclick="genText()">Generate</button>
       <div id="aiout" class="txs" style="white-space:pre-wrap;margin-top:12px"></div>
     </div>
     <div class="card"><h2 style="font-size:16px;margin-bottom:10px">AI image</h2>
@@ -347,8 +351,8 @@ function renderAI(v) {
 }
 async function genText() {
   await guard(async () => {
-    const r = await API.aiText({ prompt: $("aiprompt").value });
-    $("aiout").textContent = r.text;
+    const tier = $("aiprem") && $("aiprem").checked ? "premium" : "economy";
+    const r = await API.aiText({ prompt: $("aiprompt").value, tier });
     S.credits = await API.aiCredits(); renderShell(); S.tab = "ai"; renderTab();
     $("aiout").textContent = r.text;
   });

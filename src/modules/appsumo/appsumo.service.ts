@@ -30,7 +30,7 @@ export async function redeemCode(code: string, workspaceId: string) {
       update: {
         maxAccounts: tier.maxAccounts, maxWorkspaces: tier.maxWorkspaces, maxUsers: tier.maxUsers,
         monthlyUnits: tier.monthlyUnits, textInTokens: tier.textInTokens, textOutTokens: tier.textOutTokens,
-        adaptivePosts: tier.adaptivePosts, storedMedia: tier.storedMedia, economyImages: 0, advancedImages: 0, premiumModels: false,
+        adaptivePosts: tier.adaptivePosts, storedMedia: tier.storedMedia, economyImages: 0, advancedImages: 0, premiumTextInTokens: 0n, premiumTextOutTokens: 0n, premiumModels: false,
       },
       create: {
         workspaceId, maxAccounts: tier.maxAccounts, maxWorkspaces: tier.maxWorkspaces, maxUsers: tier.maxUsers,
@@ -40,7 +40,7 @@ export async function redeemCode(code: string, workspaceId: string) {
     });
     await tx.creditWallet.upsert({
       where: { workspaceId },
-      update: { textInRemaining: tier.textInTokens, textOutRemaining: tier.textOutTokens, unitsRemaining: tier.monthlyUnits, adaptiveRemaining: tier.adaptivePosts, periodStart: new Date() },
+      update: { textInRemaining: tier.textInTokens, textOutRemaining: tier.textOutTokens, premiumTextInRemaining: 0n, premiumTextOutRemaining: 0n, unitsRemaining: tier.monthlyUnits, adaptiveRemaining: tier.adaptivePosts, periodStart: new Date() },
       create: { workspaceId, textInRemaining: tier.textInTokens, textOutRemaining: tier.textOutTokens, unitsRemaining: tier.monthlyUnits, adaptiveRemaining: tier.adaptivePosts },
     });
     await tx.purchase.create({

@@ -36,6 +36,25 @@ describe("pricing", () => {
     for (const p of plans) expect(margin(p.price, p.adaptive * perAdaptive)).toBeGreaterThan(0.5);
   });
 
+  it("monthly plans keep >50% margin even at full economy + full premium text", () => {
+    // Worst case: a user spends BOTH their economy allowance and their (smaller,
+    // 25%) premium allowance in full, plus all images + infra + storage.
+    const infra = 0.08, r = DEFAULT_RATES;
+    const plans = [
+      // price, eco in/out, premium in/out, ecoImg, advImg, users, storageGb
+      { price: 19, eco: [1.5e6, 0.6e6], prem: [0.375e6, 0.15e6], eImg: 60, aImg: 0, users: 2, gb: 5 }, // Creator
+      { price: 39, eco: [3e6, 1e6], prem: [0.75e6, 0.25e6], eImg: 120, aImg: 30, users: 5, gb: 20 }, // Growth
+      { price: 79, eco: [6e6, 2e6], prem: [1.5e6, 0.5e6], eImg: 200, aImg: 75, users: 10, gb: 100 }, // Agency
+    ];
+    for (const p of plans) {
+      const ecoCost = monthlyCost({ inTokens: p.eco[0], outTokens: p.eco[1], economyImages: p.eImg, advancedImages: p.aImg }, r, "economy");
+      const premCost = monthlyCost({ inTokens: p.prem[0], outTokens: p.prem[1], economyImages: 0, advancedImages: 0 }, r, "premium");
+      const storage = p.gb * 0.015; // R2 $/GB-month
+      const cost = ecoCost + premCost + infra * p.users + storage;
+      expect(margin(p.price, cost)).toBeGreaterThan(0.5);
+    }
+  });
+
   it("LTD net payout covers multiple years at a small monthly cost", () => {
     // LTD Starter: $49 net ~65% = $31.85; economy text 0.15M/0.06M (cut 40%) + $0.08 infra.
     const monthly = monthlyCost({ inTokens: 0.15e6, outTokens: 0.06e6, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;

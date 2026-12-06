@@ -97,8 +97,10 @@ model Entitlement {
   maxWorkspaces  Int       @default(1)
   maxUsers       Int       @default(1)
   monthlyUnits   Int       @default(10) // publishing destination units / month
-  textInTokens   BigInt    @default(0)  // monthly text input token allowance
-  textOutTokens  BigInt    @default(0)  // monthly text output token allowance
+  textInTokens   BigInt    @default(0)  // monthly economy text input token allowance
+  textOutTokens  BigInt    @default(0)  // monthly economy text output token allowance
+  premiumTextInTokens  BigInt @default(0) // monthly premium-model text input allowance
+  premiumTextOutTokens BigInt @default(0)
   economyImages  Int       @default(0)
   advancedImages Int       @default(0)
   adaptivePosts  Int       @default(1) // adaptive (multi-platform) campaigns / month
@@ -123,6 +125,8 @@ model Plan {
   monthlyUnits   Int
   textInTokens   BigInt
   textOutTokens  BigInt
+  premiumTextInTokens  BigInt @default(0)
+  premiumTextOutTokens BigInt @default(0)
   economyImages  Int
   advancedImages Int
   adaptivePosts  Int      @default(1) // adaptive (multi-platform) campaigns / month
@@ -207,6 +211,8 @@ model CreditWallet {
   // Current period balances (reset monthly from entitlement + stacked add-ons)
   textInRemaining  BigInt  @default(0)
   textOutRemaining BigInt  @default(0)
+  premiumTextInRemaining  BigInt @default(0)
+  premiumTextOutRemaining BigInt @default(0)
   economyImages    Int     @default(0)
   advancedImages   Int     @default(0)
   unitsRemaining   Int     @default(0) // publishing destination units
