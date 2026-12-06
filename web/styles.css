@@ -50,3 +50,11 @@ textarea{resize:vertical;min-height:90px}
 .warn-line{font-size:12px;color:var(--warn);margin-top:4px}
 .err-line{font-size:12px;color:var(--neg);margin-top:4px}
 .hidden{display:none}
+
+/* Compose media strip */
+.mstrip { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+.mthumb { position:relative; width:72px; height:72px; border-radius:10px; overflow:hidden; border:1px solid var(--line); background:var(--surface2); }
+.mthumb img { width:100%; height:100%; object-fit:cover; display:block; }
+.mthumb .mvid { display:flex; align-items:center; justify-content:center; width:100%; height:100%; font-size:11px; color:var(--muted); }
+.mthumb .mx { position:absolute; top:3px; right:3px; width:18px; height:18px; border:none; border-radius:50%; background:rgba(0,0,0,.62); color:#fff; font-size:10px; line-height:18px; cursor:pointer; padding:0; }
+.btn-sm { padding:6px 12px; font-size:13px; }

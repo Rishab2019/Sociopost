@@ -7,10 +7,15 @@ import { AppError } from "../../middleware/error";
 import { enqueueDestination } from "../../workers/queue";
 import { publishDestination } from "./publish.service";
 import { validateForPlatform } from "../integrations/validate";
+import { SPECS } from "../integrations/specs";
 import * as credits from "../credits/credits.service";
 
 export const postsRouter = Router();
 postsRouter.use(authGuard, workspaceGuard);
+
+// Per-platform media/content constraints, so the composer can validate an
+// upload (accepted types, max images, whether media is required) before send.
+postsRouter.get("/specs", (_req, res) => res.json({ specs: SPECS }));
 
 // Preflight: adapt/validate per destination so the composer can show truncation
 // and "needs media" warnings before anything is scheduled.

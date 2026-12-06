@@ -1,5 +1,5 @@
 // Postly web app — vanilla SPA wired to the API. Served by Express at the same origin.
-const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "compose" };
+const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "compose", specs: {}, media: [] };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -90,6 +90,7 @@ async function loadApp() {
 async function refreshData() {
   const [accounts, credits, platforms] = await Promise.all([API.accounts(), API.aiCredits(), API.platforms()]);
   S.accounts = accounts; S.credits = credits; S.platforms = platforms;
+  if (!Object.keys(S.specs).length) { try { S.specs = (await API.specs()).specs || {}; } catch { S.specs = {}; } }
 }
 function creditsPill() {
   const c = S.credits || {};
@@ -135,9 +136,15 @@ function renderCompose(v) {
   v.innerHTML = `<div class="card">
     <div class="between" style="margin-bottom:10px"><h2 style="font-size:16px">Compose</h2><span class="badge b-accent">1 adaptive post per publish</span></div>
     <div class="fg"><label class="fl">Destinations</label>
-      ${connected.length ? connected.map((a) => `<label class="chk"><input type="checkbox" class="dest" value="${a.id}" checked><span class="fb tsm">${esc(a.handle)}</span><span class="txs muted3">${esc(a.platform.name)}</span></label>`).join("") : `<p class="muted tsm">No connected accounts yet — add one under Accounts.</p>`}
+      ${connected.length ? connected.map((a) => `<label class="chk"><input type="checkbox" class="dest" value="${a.id}" checked onchange="refreshMediaHint()"><span class="fb tsm">${esc(a.handle)}</span><span class="txs muted3">${esc(a.platform.name)}</span></label>`).join("") : `<p class="muted tsm">No connected accounts yet — add one under Accounts.</p>`}
     </div>
     <div class="fg"><label class="fl">Content (shared caption)</label><textarea id="ctext" placeholder="What do you want to say?"></textarea></div>
+    <div class="fg"><label class="fl">Media</label>
+      <div id="mstrip" class="mstrip"></div>
+      <input type="file" id="mfile" accept="image/*,video/*" multiple hidden onchange="onPickFiles(this.files)">
+      <div class="row"><button class="btn-sec btn-sm" onclick="document.getElementById('mfile').click()">+ Add image / video</button></div>
+      <div id="mhint" class="txs muted3" style="margin-top:6px"></div>
+    </div>
     <div id="vres"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn-sec" onclick="doValidate()">Preflight check</button>
@@ -146,13 +153,78 @@ function renderCompose(v) {
       <button class="btn-primary" onclick="doPublish('publish')">Publish now</button>
     </div>
   </div>`;
+  renderMediaStrip();
+  refreshMediaHint();
 }
 function selectedDests() { return [...document.querySelectorAll(".dest:checked")].map((c) => c.value); }
+function selectedPlatformKeys() {
+  const ids = new Set(selectedDests());
+  return S.accounts.filter((a) => ids.has(a.id)).map((a) => a.platform.key);
+}
+function renderMediaStrip() {
+  const el = $("mstrip"); if (!el) return;
+  if (!S.media.length) { el.innerHTML = `<span class="txs muted3">No media attached — text-only post.</span>`; return; }
+  el.innerHTML = S.media.map((m, i) => `<div class="mthumb">${m.kind === "image"
+    ? `<img src="${m.url}" alt="">`
+    : `<div class="mvid">▶ video</div>`}<button class="mx" title="Remove" onclick="removeMedia(${i})">✕</button></div>`).join("");
+}
+// Advisory, per selected platform: media requirement + image cap, from the backend specs.
+function refreshMediaHint() {
+  const el = $("mhint"); if (!el) return;
+  const keys = selectedPlatformKeys();
+  const imgs = S.media.filter((m) => m.kind === "image").length;
+  const hasVideo = S.media.some((m) => m.kind === "video");
+  const lines = [];
+  for (const k of keys) {
+    const s = S.specs[k]; if (!s) continue;
+    if (s.mediaRequired && !S.media.length) lines.push(`${k}: needs ${s.mediaTypes.join("/")} — add media to publish here.`);
+    if (hasVideo && !s.mediaTypes.includes("video")) lines.push(`${k}: won't accept video.`);
+    if (s.maxImages > 0 && imgs > s.maxImages) lines.push(`${k}: allows ${s.maxImages} image(s); extras are dropped.`);
+    if (s.maxImages === 0 && imgs > 0 && !s.mediaTypes.includes("image")) lines.push(`${k}: is video-only.`);
+  }
+  el.innerHTML = lines.length
+    ? lines.map((l) => `⚠ ${esc(l)}`).join("<br>")
+    : (S.media.length ? `${imgs} image(s)${hasVideo ? " + video" : ""} attached.` : "");
+}
+async function onPickFiles(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  for (const f of files) {
+    const kind = f.type.startsWith("video") ? "video" : "image";
+    if (f.size > 25 * 1024 * 1024) { toast(`${f.name} is over 25 MB`, "err"); continue; }
+    try {
+      // 1) ask the API for a presigned PUT; 2) upload bytes straight to storage; 3) register the asset.
+      const { uploadUrl, key } = await API.mediaSign({ filename: f.name.replace(/[^\w.\-]/g, "_"), contentType: f.type || "application/octet-stream", kind });
+      const put = await fetch(uploadUrl, { method: "PUT", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
+      if (!put.ok) throw new Error(`upload failed (${put.status})`);
+      let dims = {};
+      if (kind === "image") dims = await imageDims(f).catch(() => ({}));
+      await API.mediaRegister({ key, kind, bytes: f.size, ...dims, transient: true });
+      S.media.push({ key, kind, url: URL.createObjectURL(f), bytes: f.size });
+    } catch (e) {
+      if (e.status === 503) toast("Object storage isn't configured on this server — set S3/R2 env vars to upload.", "err");
+      else toast(`Couldn't upload ${f.name}: ${e.message}`, "err");
+    }
+  }
+  $("mfile").value = "";
+  renderMediaStrip();
+  refreshMediaHint();
+}
+function removeMedia(i) { S.media.splice(i, 1); renderMediaStrip(); refreshMediaHint(); }
+function imageDims(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
 async function doValidate() {
   await guard(async () => {
     const ids = selectedDests();
     if (!ids.length) return toast("Select at least one account");
-    const r = await API.validatePost({ sharedText: $("ctext").value, destinations: ids.map((id) => ({ accountId: id, mediaCount: 0 })) });
+    const mediaCount = S.media.length;
+    const r = await API.validatePost({ sharedText: $("ctext").value, destinations: ids.map((id) => ({ accountId: id, mediaCount })) });
     $("vres").innerHTML = `<div class="list" style="margin-top:8px">${r.results.map((x) => `<div><div class="between"><span class="fb tsm">${esc(x.platform || "")} ${esc(x.handle || "")}</span><span class="badge ${x.ok ? "b-pos" : "b-neg"}">${x.ok ? "OK" : "Blocked"}</span></div>
       ${(x.errors || []).map((e) => `<div class="err-line">✕ ${esc(e)}</div>`).join("")}
       ${(x.warnings || []).map((w) => `<div class="warn-line">⚠ ${esc(w)}</div>`).join("")}
@@ -163,8 +235,10 @@ async function doPublish(action) {
   await guard(async () => {
     const ids = selectedDests();
     if (!ids.length) return toast("Select at least one account");
-    await API.createPost({ sharedText: $("ctext").value, action, destinations: ids.map((id) => ({ accountId: id })) });
+    const mediaKeys = S.media.map((m) => m.key);
+    await API.createPost({ sharedText: $("ctext").value, action, destinations: ids.map((id) => ({ accountId: id, mediaKeys })) });
     toast(action === "publish" ? "Publishing…" : action === "schedule" ? "Scheduled" : "Draft saved");
+    if (action !== "draft") S.media = [];
     S.credits = await API.aiCredits();
     renderShell();
   });
@@ -277,6 +351,7 @@ window.go = go; window.logout = logout; window.doLogin = doLogin; window.doRegis
 window.doValidate = doValidate; window.doPublish = doPublish; window.connectManual = connectManual;
 window.connectOAuth = connectOAuth; window.genText = genText; window.genImage = genImage;
 window.doRedeem = doRedeem; window.doCheckout = doCheckout;
+window.onPickFiles = onPickFiles; window.removeMedia = removeMedia; window.refreshMediaHint = refreshMediaHint;
 (async () => {
   if (API.isAuthed()) {
     try { await loadApp(); } catch { renderAuth(); }
