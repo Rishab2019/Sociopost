@@ -85,9 +85,9 @@ async function main() {
   // ---- Admin user + demo workspace on the Creator plan ----
   const adminPass = await bcrypt.hash("admin1234", 10);
   const admin = await db.user.upsert({
-    where: { email: "admin@sociopostai.io" },
+    where: { email: "admin@sociopostai.com" },
     update: {},
-    create: { email: "admin@sociopostai.io", passwordHash: adminPass, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
+    create: { email: "admin@sociopostai.com", passwordHash: adminPass, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
   });
 
   const creator = await db.plan.findUniqueOrThrow({ where: { key: "creator" } });
@@ -129,7 +129,7 @@ async function main() {
     await db.appSumoCode.upsert({ where: { code: c.code }, update: {}, create: c });
   }
 
-  console.log("Seed complete. Admin login: admin@sociopostai.io / admin1234");
+  console.log("Seed complete. Admin login: admin@sociopostai.com / admin1234");
 }
 
 main()

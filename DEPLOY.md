@@ -89,7 +89,7 @@ openssl rand -hex 32   # ENCRYPTION_KEY
 ## 7. Post-deploy smoke test
 - `GET /api/health` → `{ ok: true }`.
 - Visit `/` (landing), submit the waitlist form → a row appears in the `Waitlist` table.
-- Log into `/app` as the seeded admin (`admin@sociopostai.io` / `admin1234`) → **change this password immediately**.
+- Log into `/app` as the seeded admin (`admin@sociopostai.com` / `admin1234`) → **change this password immediately**.
 - Do a test Razorpay pre-order from the landing pricing section → confirm the webhook mints a code and the email arrives.
 
 ## 8. Costs (rough, monthly)
