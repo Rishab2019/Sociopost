@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SocioPost — one post, every platform, done right</title>
+<meta name="description" content="SocioPost is the AI social media manager that adapts one post to all 20 networks, schedules it, and tracks it. Join the waitlist or grab a lifetime deal." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<style>
+  :root{
+    --ink:#0b1020; --ink2:#2b3350; --mute:#6b7390; --line:#e6e8f0;
+    --bg:#ffffff; --bg2:#f6f7fb; --accent:#1f45ff; --accent-ink:#13268f; --ok:#0f9d58;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.08;letter-spacing:-.02em}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:10px;padding:13px 20px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{background:var(--accent-ink)}
+  .btn-ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+  .btn-ghost:hover{border-color:var(--ink)}
+  /* Nav */
+  nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{font-family:"Space Grotesk";font-weight:700;font-size:20px;display:flex;align-items:center;gap:8px}
+  .brand .mark{color:var(--accent)}
+  nav .links{display:flex;gap:26px;align-items:center}
+  nav .links a{font-size:14px;color:var(--ink2);text-decoration:none}
+  nav .links a:hover{color:var(--ink)}
+  @media(max-width:720px){nav .links a:not(.btn){display:none}}
+  /* Hero */
+  .hero{padding:84px 0 56px}
+  .eyebrow{display:inline-block;background:#eaedff;color:var(--accent-ink);font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:22px}
+  .hero h1{font-size:clamp(38px,6vw,68px);font-weight:700;max-width:14ch}
+  .hero p.sub{font-size:clamp(17px,2.2vw,21px);color:var(--ink2);max-width:52ch;margin:22px 0 30px}
+  .hero-cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .hero-note{font-size:13px;color:var(--mute);margin-top:14px}
+  /* one-to-many visual */
+  .fan{margin-top:56px;display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center}
+  @media(max-width:760px){.fan{grid-template-columns:1fr}}
+  .composer{background:var(--ink);color:#fff;border-radius:var(--radius);padding:20px}
+  .composer .cap{font-size:12px;color:#9aa3c7;text-transform:uppercase;letter-spacing:.08em}
+  .composer .txt{margin:12px 0;font-size:15px;line-height:1.5}
+  .composer .send{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;font-size:13px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:500}
+  .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+  /* Sections */
+  section{padding:64px 0}
+  .sec-head{max-width:46ch;margin-bottom:40px}
+  .sec-head h2{font-size:clamp(28px,4vw,40px);font-weight:600}
+  .sec-head p{color:var(--ink2);font-size:17px;margin-top:12px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  @media(max-width:860px){.grid3{grid-template-columns:1fr}}
+  .card{border:1px solid var(--line);border-radius:var(--radius);padding:24px;background:var(--bg)}
+  .card h3{font-size:19px;font-weight:600;margin-bottom:8px}
+  .card p{color:var(--ink2);font-size:15px;margin:0}
+  .card .k{font-family:"Space Grotesk";font-weight:700;color:var(--accent);font-size:15px}
+  .alt{background:var(--bg2)}
+  /* Pricing */
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  @media(max-width:860px){.tiers{grid-template-columns:1fr}}
+  .tier{border:1px solid var(--line);border-radius:var(--radius);padding:26px;display:flex;flex-direction:column;background:#fff}
+  .tier.feat{border:2px solid var(--accent);position:relative}
+  .tier.feat::after{content:"Best value";position:absolute;top:-11px;left:24px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
+  .tier h3{font-size:20px;font-weight:600}
+  .tier .price{font-family:"Space Grotesk";font-weight:700;font-size:38px;margin:10px 0 2px}
+  .tier .price small{font-size:14px;color:var(--mute);font-weight:500}
+  .tier ul{list-style:none;padding:0;margin:16px 0 22px;flex:1}
+  .tier li{padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px;color:var(--ink2)}
+  .tier li b{color:var(--ink)}
+  /* Waitlist */
+  .band{background:var(--ink);color:#fff;border-radius:20px;padding:48px 36px;text-align:center}
+  .band h2{font-size:clamp(26px,4vw,38px);font-weight:600}
+  .band p{color:#aab2d8;margin:12px auto 26px;max-width:46ch}
+  .form{display:flex;gap:10px;max-width:460px;margin:0 auto;flex-wrap:wrap;justify-content:center}
+  .form input{flex:1;min-width:220px;padding:14px 16px;border-radius:10px;border:1px solid #2a3356;background:#141b36;color:#fff;font:inherit}
+  .form input::placeholder{color:#8891b8}
+  .msg{margin-top:14px;font-size:14px;min-height:20px}
+  .msg.ok{color:#79f2b0}.msg.err{color:#ff9a9a}
+  footer{padding:40px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <div class="brand"><span class="mark">✦</span> SocioPost</div>
+  <div class="links">
+    <a href="#features">Features</a>
+    <a href="#pricing">Lifetime deal</a>
+    <a href="#waitlist">Waitlist</a>
+    <a class="btn btn-ghost" href="/app">Sign in</a>
+  </div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="eyebrow">Early access · Lifetime deals open</span>
+  <h1>One post. Every platform. Adapted, not copy-pasted.</h1>
+  <p class="sub">SocioPost is the AI social manager that rewrites a single idea to fit all 20 networks — the right length, format and media for each — then schedules and tracks it. Stop reformatting by hand.</p>
+  <div class="hero-cta">
+    <a class="btn btn-primary" href="#pricing">Grab a lifetime deal →</a>
+    <a class="btn btn-ghost" href="#waitlist">Join the waitlist</a>
+  </div>
+  <p class="hero-note">No credit card to join the list · Lifetime pricing won't last past launch</p>
+
+  <div class="fan">
+    <div class="composer">
+      <div class="cap">Compose once</div>
+      <div class="txt">“We just shipped adaptive posting — one idea, perfectly formatted for every network. 🚀”</div>
+      <button class="send">Publish to all →</button>
+    </div>
+    <div class="chips" id="platformChips"></div>
+  </div>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <div class="sec-head">
+    <h2>Built to save the hour you lose reformatting every post</h2>
+    <p>The busywork of social isn't writing — it's reshaping the same message 20 times. SocioPost does that part.</p>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>Adaptive posts</h3><p>Write once. SocioPost trims for X, expands for LinkedIn, adds the right hashtags for Instagram, and flags where media is required — <span class="k">per platform, automatically.</span></p></div>
+    <div class="card"><h3>AI that respects your budget</h3><p>Economy and premium models with hard spend guardrails, so generation stays cheap and your <span class="k">margins stay above 50%.</span></p></div>
+    <div class="card"><h3>20 networks, one queue</h3><p>From X, Instagram and LinkedIn to Mastodon, Bluesky, Telegram and YouTube — schedule, retry and track them <span class="k">in a single calendar.</span></p></div>
+    <div class="card"><h3>Never fakes a publish</h3><p>If a platform needs a step it can't do, it tells you — it never reports a post as live when it isn't. <span class="k">Honest by design.</span></p></div>
+    <div class="card"><h3>Your media, not our storage bill</h3><p>Post images are used and discarded; a plan-gated library keeps only what you reuse. <span class="k">Lean and private.</span></p></div>
+    <div class="card"><h3>Secure by default</h3><p>OAuth tokens encrypted at rest, no social passwords ever stored, signed payment webhooks. <span class="k">The boring stuff, done right.</span></p></div>
+  </div>
+</div></section>
+
+<section class="alt" id="pricing"><div class="wrap">
+  <div class="sec-head">
+    <h2>Lifetime deals — pay once, use forever</h2>
+    <p>Back SocioPost early and lock in a lifetime plan. Codes are emailed instantly; redeem them in the app after you sign up.</p>
+  </div>
+  <div class="tiers" id="tiers"><p style="color:var(--mute)">Loading plans…</p></div>
+  <p style="font-size:13px;color:var(--mute);margin-top:18px">Secure checkout by Razorpay. One-time payment. A lifetime code is emailed on success — redeem it under Plans → Redeem.</p>
+</div></section>
+
+<section id="waitlist"><div class="wrap">
+  <div class="band">
+    <h2>Not ready to buy? Get launch access first.</h2>
+    <p>Join the waitlist and we'll email you the moment early access opens — plus first dibs on the lifetime deal before prices rise.</p>
+    <form class="form" id="wlForm">
+      <input type="email" id="wlEmail" placeholder="you@email.com" required />
+      <button class="btn btn-primary" type="submit">Join waitlist</button>
+    </form>
+    <div class="msg" id="wlMsg"></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap" style="display:flex;justify-content:space-between;width:100%;flex-wrap:wrap;gap:12px">
+  <div>© <span id="yr"></span> SocioPost</div>
+  <div><a href="/app" style="color:var(--mute);text-decoration:none">Sign in</a> · <a href="#pricing" style="color:var(--mute);text-decoration:none">Lifetime deal</a></div>
+</div></footer>
+
+<script>
+  document.getElementById("yr").textContent = new Date().getFullYear();
+
+  // Platform chips in the hero (illustrative of the 20-network reach).
+  const platforms = ["X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Mastodon","Bluesky","Telegram","Pinterest","Reddit","Discord","WordPress","Tumblr","Medium","VK","LINE","Google Business","Snapchat"];
+  document.getElementById("platformChips").innerHTML = platforms.map(p => `<span class="chip"><span class="dot"></span>${p}</span>`).join("");
+
+  // Load LTD tiers from the public API.
+  const fmtPrice = (cents, cur) => (cur === "INR" ? "₹" : "$") + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
+  async function loadTiers(){
+    const el = document.getElementById("tiers");
+    try{
+      const tiers = await (await fetch("/api/public/ltds")).json();
+      if(!tiers.length){ el.innerHTML = '<p style="color:var(--mute)">Plans open soon — join the waitlist below.</p>'; return; }
+      el.innerHTML = tiers.map((t,i)=>`
+        <div class="tier ${i===1?'feat':''}">
+          <h3>${t.name}</h3>
+          <div class="price">${fmtPrice(t.price,"USD")} <small>one-time</small></div>
+          <ul>
+            <li><b>${t.maxAccounts}</b> connected accounts</li>
+            <li><b>${t.maxUsers}</b> team seat${t.maxUsers>1?'s':''}</li>
+            <li><b>${t.adaptivePosts}</b> adaptive posts / month</li>
+            <li><b>${t.storedMedia}</b> saved media</li>
+            <li>Economy AI text included</li>
+          </ul>
+          <button class="btn btn-primary" onclick="preorder('${t.key}','${t.name.replace(/'/g,"")}')">Get ${t.name} for life</button>
+        </div>`).join("");
+    }catch(e){ el.innerHTML = '<p style="color:var(--mute)">Could not load plans. Join the waitlist below and we will email you.</p>'; }
+  }
+  loadTiers();
+
+  // Pre-order: ask for email, create a Razorpay order, open checkout.
+  async function preorder(tier, name){
+    const email = prompt(`Enter your email to pre-order ${name} (your lifetime code is emailed after payment):`);
+    if(!email) return;
+    try{
+      const r = await (await fetch("/api/public/preorder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,tier})})).json();
+      if(r.simulated){ alert("Checkout is in test mode (no live Razorpay keys yet). In production this opens payment and emails your code."); return; }
+      if(r.provider==="razorpay" && r.orderId && window.Razorpay){
+        new window.Razorpay({
+          key:r.keyId, order_id:r.orderId, amount:r.amount, currency:r.currency,
+          name:"SocioPost", description:r.name, prefill:{email},
+          handler:()=>alert("Payment received! Check your email for your lifetime redeem code.")
+        }).open();
+      } else { alert("Couldn't start checkout. Please try the waitlist instead."); }
+    }catch(e){ alert("Something went wrong starting checkout. Please join the waitlist."); }
+  }
+  window.preorder = preorder;
+
+  // Waitlist submit.
+  document.getElementById("wlForm").addEventListener("submit", async (e)=>{
+    e.preventDefault();
+    const email = document.getElementById("wlEmail").value.trim();
+    const msg = document.getElementById("wlMsg");
+    msg.className = "msg"; msg.textContent = "Joining…";
+    try{
+      const res = await fetch("/api/public/waitlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,source:"landing"})});
+      if(!res.ok) throw new Error();
+      msg.className = "msg ok"; msg.textContent = "You're on the list! We'll email you when early access opens.";
+      document.getElementById("wlEmail").value = "";
+    }catch(_){ msg.className = "msg err"; msg.textContent = "Couldn't join right now — please try again."; }
+  });
+</script>
+</body>
+</html>

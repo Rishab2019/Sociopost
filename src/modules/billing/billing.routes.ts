@@ -7,6 +7,24 @@ import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { logger } from "../../lib/logger";
 import { applyAddon, applySubscription, markWebhook } from "./billing.service";
+import { prisma as db } from "../../lib/prisma";
+import { randomCode } from "../../lib/crypto";
+import { sendEmail } from "../../lib/email";
+
+// Fulfil an early-bird LTD pre-order: mint a redeem code for the tier and email
+// it to the buyer, who redeems it in-app after signing up. Idempotency is handled
+// by markWebhook upstream, so this runs once per paid order.
+async function fulfilPreorder(tierKey: string, email: string) {
+  const tier = await db.ltdTier.findUnique({ where: { key: tierKey } });
+  if (!tier) return;
+  const code = randomCode("PRE");
+  await db.appSumoCode.create({ data: { code, ltdTierId: tier.id, status: "available" } });
+  await sendEmail(
+    email,
+    `Your SocioPost ${tier.name} lifetime code`,
+    `Thanks for backing SocioPost! Redeem this code in the app to unlock your ${tier.name} lifetime plan:\n\n${code}\n\nSign up at the app, then go to Plans → Redeem.`,
+  );
+}
 
 // Razorpay is the sole payment provider. Checkout creates an Order; the browser
 // completes payment with Razorpay Checkout; entitlements are granted ONLY by the
@@ -98,6 +116,7 @@ export const razorpayWebhook = [
       const ref = order?.id || payment?.id;
       if (notes.kind === "subscription") await applySubscription(notes.workspaceId, notes.key, ref, amount, "razorpay");
       else if (notes.kind === "addon") await applyAddon(notes.workspaceId, notes.key, ref, "razorpay");
+      else if (notes.kind === "preorder") await fulfilPreorder(notes.tier, notes.email);
       else logger.warn({ event: event.event, ref }, "razorpay webhook: no actionable notes");
     }
     res.json({ received: true });

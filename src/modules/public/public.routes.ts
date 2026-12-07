@@ -1,0 +1,89 @@
+import express, { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../../lib/prisma";
+import { validate } from "../../middleware/validate";
+import { logger } from "../../lib/logger";
+
+// Public, unauthenticated endpoints for the pre-launch landing page:
+// waitlist capture and an early-bird LTD pre-order via Razorpay. No login
+// required, so these are deliberately narrow and rate-limited upstream.
+export const publicRouter = Router();
+
+const waitlistSchema = z.object({
+  email: z.string().email(),
+  name: z.string().max(120).optional(),
+  source: z.string().max(120).optional(),
+  interest: z.string().max(60).optional(),
+});
+
+// Join the waitlist (idempotent on email).
+publicRouter.post("/waitlist", validate(waitlistSchema), async (req, res) => {
+  const b = req.body as z.infer<typeof waitlistSchema>;
+  const row = await prisma.waitlist.upsert({
+    where: { email: b.email.toLowerCase() },
+    update: { name: b.name, source: b.source, interest: b.interest },
+    create: { email: b.email.toLowerCase(), name: b.name, source: b.source, interest: b.interest },
+  });
+  logger.info({ email: row.email, interest: row.interest }, "waitlist signup");
+  res.status(201).json({ ok: true });
+});
+
+const RZP_CURRENCY = process.env.RAZORPAY_CURRENCY || "USD";
+
+const preorderSchema = z.object({
+  email: z.string().email(),
+  tier: z.string(), // LtdTier.key
+});
+
+// Early-bird LTD pre-order. Creates a Razorpay Order; the webhook fulfils it by
+// minting a redeem code and emailing it (see billing.routes preorder branch).
+// No entitlement/code is created here — payment must be confirmed first.
+publicRouter.post("/preorder", validate(preorderSchema), async (req, res) => {
+  const b = req.body as z.infer<typeof preorderSchema>;
+  const tier = await prisma.ltdTier.findUnique({ where: { key: b.tier } });
+  if (!tier || !tier.active) return res.status(404).json({ error: "Unknown tier" });
+
+  // Also drop them on the waitlist so you capture the lead even if they bail at pay.
+  await prisma.waitlist.upsert({
+    where: { email: b.email.toLowerCase() },
+    update: { interest: tier.key },
+    create: { email: b.email.toLowerCase(), interest: tier.key, source: "preorder" },
+  });
+
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  const notes = { kind: "preorder", tier: tier.key, email: b.email.toLowerCase() };
+
+  if (!keyId || !keySecret) {
+    return res.json({ simulated: true, amount: tier.oneTimePrice, currency: RZP_CURRENCY, name: `${tier.name} (Lifetime)`, note: "Razorpay keys not set — fulfilment happens via webhook in production." });
+  }
+
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const resp = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ amount: tier.oneTimePrice, currency: RZP_CURRENCY, receipt: `pre_${tier.key}_${Date.now()}`, notes }),
+  });
+  if (!resp.ok) {
+    logger.warn({ status: resp.status, text: await resp.text() }, "preorder order create failed");
+    return res.status(502).json({ error: "Could not start checkout" });
+  }
+  const order = (await resp.json()) as { id: string; amount: number; currency: string };
+  res.json({ provider: "razorpay", orderId: order.id, keyId, amount: order.amount, currency: order.currency, name: `${tier.name} (Lifetime)` });
+});
+
+// Public list of LTD tiers for the landing-page pricing section.
+publicRouter.get("/ltds", async (_req, res) => {
+  const tiers = await prisma.ltdTier.findMany({ where: { active: true }, orderBy: { displayOrder: "asc" } });
+  res.json(
+    tiers.map((t) => ({
+      key: t.key,
+      name: t.name,
+      price: t.oneTimePrice,
+      maxAccounts: t.maxAccounts,
+      maxUsers: t.maxUsers,
+      adaptivePosts: t.adaptivePosts,
+      storedMedia: t.storedMedia,
+    })),
+  );
+});

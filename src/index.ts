@@ -15,6 +15,7 @@ import { plansRouter } from "./modules/plans/plans.routes";
 import { adminRouter } from "./modules/admin/admin.routes";
 import { oauthRouter } from "./modules/oauth/oauth.routes";
 import { mediaRouter } from "./modules/media/media.routes";
+import { publicRouter } from "./modules/public/public.routes";
 import { automationsRouter } from "./modules/automations/automations.routes";
 import { analyticsRouter } from "./modules/analytics/analytics.routes";
 import { billingRouter, razorpayWebhook } from "./modules/billing/billing.routes";
@@ -32,7 +33,11 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        "script-src": ["'self'", "https://checkout.razorpay.com"],
+        // 'unsafe-inline' is needed for the served pages' inline event handlers
+        // and the landing page's inline script/styles; plus Razorpay + Google Fonts.
+        "script-src": ["'self'", "'unsafe-inline'", "https://checkout.razorpay.com"],
+        "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        "font-src": ["'self'", "https://fonts.gstatic.com"],
         "frame-src": ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"],
         "connect-src": ["'self'", "https://*.razorpay.com", "https://lumberjack.razorpay.com"],
         "img-src": ["'self'", "data:", "blob:", "https:"],
@@ -61,10 +66,16 @@ app.use("/api/analytics", analyticsRouter);
 app.use("/api/appsumo", appsumoRouter);
 app.use("/api/plans", plansRouter);
 app.use("/api/billing", billingRouter);
+app.use("/api/public", publicRouter);
 app.use("/api/admin", adminRouter);
 
 // Serve the static web client (the prototype UI / landing).
-app.use(express.static(path.join(__dirname, "..", "web")));
+// Marketing landing page at "/", the signed-in app at "/app". Shared static
+// assets (css/js) are served from the same web/ folder.
+const webDir = path.join(__dirname, "..", "web");
+app.get("/", (_req, res) => res.sendFile(path.join(webDir, "landing.html")));
+app.get("/app", (_req, res) => res.sendFile(path.join(webDir, "index.html")));
+app.use(express.static(webDir));
 
 app.use("/api", notFound);
 app.use(errorHandler);

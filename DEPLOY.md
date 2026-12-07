@@ -1,0 +1,98 @@
+# Deploying SocioPost
+
+SocioPost is one Node service (API + served web app) plus a worker process, backed by **PostgreSQL** and **Redis**. This guide gets you live on Railway or Render in under an hour. Everything is configuration — no code changes needed.
+
+---
+
+## 0. What you need
+- A GitHub repo (already done: `Rishab2019/Sociopost`).
+- A **Razorpay** account (test keys to start; live keys need KYC — see `LAUNCH.md`).
+- A domain (optional for first deploy; you can launch on the host's free subdomain).
+- Object storage **only if** you want the media library (Cloudflare R2 recommended — free egress). The app runs fine without it; media upload just returns a clear "not configured" message.
+
+## 1. Processes to run
+| Process | Command | Purpose |
+|---|---|---|
+| web | `npm run start` | API + landing + app (one port) |
+| worker | `npm run worker` | publisher, scheduler, maintenance, automations |
+
+Build step for both: `npm ci && npx prisma generate && npm run build`.
+Run migrations once per deploy: `npx prisma db push`.
+
+## 2. Environment variables
+Copy `.env.example` and fill these in on the host:
+
+```
+NODE_ENV=production
+PORT=4000
+APP_URL=https://yourdomain.com          # used in emails, OAuth redirects
+DATABASE_URL=postgresql://...            # from the host's Postgres add-on
+REDIS_URL=redis://...                    # from the host's Redis add-on
+JWT_SECRET=<64+ random chars>            # openssl rand -hex 32
+ENCRYPTION_KEY=<64 hex chars = 32 bytes> # openssl rand -hex 32  (encrypts OAuth tokens)
+
+# Payments (Razorpay only)
+RAZORPAY_KEY_ID=rzp_test_xxx
+RAZORPAY_KEY_SECRET=xxx
+RAZORPAY_WEBHOOK_SECRET=xxx              # set after creating the webhook (step 5)
+RAZORPAY_CURRENCY=INR                    # or USD (USD needs international payments enabled)
+
+# Email (for verification + LTD codes) — any SMTP works
+MAIL_FROM=SocioPost <no-reply@yourdomain.com>
+SMTP_HOST=... SMTP_PORT=587 SMTP_USER=... SMTP_PASS=...
+
+# Object storage (optional — media library). Cloudflare R2:
+S3_ENDPOINT=https://<account>.r2.cloudflarestorage.com
+S3_BUCKET=sociopost-media
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+
+# Social OAuth apps (add as each is approved — see LAUNCH.md)
+# e.g. TWITTER_CLIENT_ID / TWITTER_CLIENT_SECRET, META_..., LINKEDIN_..., GOOGLE_...
+```
+
+Generate secrets:
+```bash
+openssl rand -hex 32   # JWT_SECRET
+openssl rand -hex 32   # ENCRYPTION_KEY
+```
+
+## 3. Deploy on Railway (easiest)
+1. **New Project → Deploy from GitHub** → pick `Sociopost`.
+2. Add plugins: **PostgreSQL** and **Redis** (Railway injects `DATABASE_URL` / `REDIS_URL`).
+3. On the service → **Variables**: paste the env block above.
+4. **Settings → Deploy**:
+   - Build: `npm ci && npx prisma generate && npm run build`
+   - Pre-deploy: `npx prisma db push`
+   - Start: `npm run start`
+5. **Add a second service** from the same repo for the worker; same build, start = `npm run worker`.
+6. First time only, run the seed once (Railway shell): `npm run seed` — creates plans, LTD tiers, the admin user, and demo codes.
+7. Open the generated URL → landing page at `/`, app at `/app`.
+
+## 4. Deploy on Render (alternative)
+- **New → Blueprint** (or two services): a **Web Service** (start `npm run start`) and a **Background Worker** (start `npm run worker`), same build command.
+- Add **Render Postgres** and **Render Key Value (Redis)**; copy their URLs into env.
+- Add a one-off **Job** or use the shell for `npx prisma db push` then `npm run seed`.
+
+## 5. Razorpay webhook (critical — this is what grants paid access)
+1. Razorpay Dashboard → **Settings → Webhooks → Add**.
+2. URL: `https://yourdomain.com/api/billing/webhook/razorpay`
+3. Secret: generate one, put the same value in `RAZORPAY_WEBHOOK_SECRET`.
+4. Events: **order.paid** and **payment.captured**.
+5. Test a payment in test mode; confirm the webhook returns 200 and the plan/LTD unlocks. **Entitlements are only granted by this webhook — never by the browser.**
+
+## 6. Domain + DNS
+- Point your domain's `A`/`CNAME` at the host (Railway/Render show the exact target).
+- Set `APP_URL` to the final `https://` domain and redeploy.
+- Update each social app's **OAuth redirect URL** to `https://yourdomain.com/api/oauth/<platform>/callback`.
+
+## 7. Post-deploy smoke test
+- `GET /api/health` → `{ ok: true }`.
+- Visit `/` (landing), submit the waitlist form → a row appears in the `Waitlist` table.
+- Log into `/app` as the seeded admin (`admin@sociopost.app` / `admin1234`) → **change this password immediately**.
+- Do a test Razorpay pre-order from the landing pricing section → confirm the webhook mints a code and the email arrives.
+
+## 8. Costs (rough, monthly)
+- Railway/Render starter: ~$5–10 (web) + ~$5 (worker) + DB/Redis add-ons (~$5–10 total on starter tiers).
+- R2 storage: effectively cents at your scale (free egress).
+- So ~$15–25/mo to run the whole thing before you have meaningful traffic.

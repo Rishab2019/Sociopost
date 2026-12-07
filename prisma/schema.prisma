@@ -503,3 +503,15 @@ model WebhookEvent {
 
   @@unique([provider, eventId])
 }
+
+// Pre-launch waitlist signups captured from the landing page.
+model Waitlist {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  source    String?  // utm/source or page section
+  interest  String?  // which plan/LTD they clicked
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
