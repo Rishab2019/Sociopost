@@ -44,7 +44,7 @@ npm run dev              # API on http://localhost:4000
 npm run worker           # scheduler + publisher
 ```
 
-Seeded admin: **admin@sociopost.app / admin1234** (change immediately).
+Seeded admin: **admin@sociopostai.io / admin1234** (change immediately).
 Open **http://localhost:4000** for the web app; `GET /api/health` for a health check.
 
 ## How the core pieces work

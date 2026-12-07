@@ -4,7 +4,7 @@ import { logger } from "./logger";
 // Transactional email. If SMTP isn't configured, logs the message instead of
 // sending — so verification/reset flows work end-to-end in development.
 const smtpUrl = process.env.SMTP_URL || "";
-const from = process.env.MAIL_FROM || "SocioPost <no-reply@sociopost.app>";
+const from = process.env.MAIL_FROM || "SocioPost <no-reply@sociopostai.io>";
 
 const transport = smtpUrl ? nodemailer.createTransport(smtpUrl) : null;
 
