@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sociopostai.com/sitemap.xml
