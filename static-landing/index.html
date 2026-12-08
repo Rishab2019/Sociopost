@@ -8,6 +8,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<!-- ========================= ANALYTICS ========================= -->
+<!-- 1) Google Analytics 4 — visitors, location, sources, click events.
+     Get a free Measurement ID (looks like G-XXXXXXXXXX) at analytics.google.com
+     (Admin → Data streams → Web). Replace G-XXXXXXXXXX in BOTH lines below. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-XXXXXXXXXX');
+</script>
+
+<!-- 2) Microsoft Clarity — free heatmaps + session recordings (see every click).
+     Get a free Project ID at clarity.microsoft.com. Replace CLARITY_ID below. -->
+<script type="text/javascript">
+  (function(c,l,a,r,i,t,y){
+    c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+    t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+    y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+  })(window, document, "clarity", "script", "CLARITY_ID");
+</script>
+<!-- ======================= END ANALYTICS ======================= -->
 <style>
   :root{
     --ink:#0b1020; --ink2:#2b3350; --mute:#6b7390; --line:#e6e8f0;
@@ -196,6 +219,20 @@
   document.getElementById("yr").textContent = new Date().getFullYear();
   var platforms = ["X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Mastodon","Bluesky","Telegram","Pinterest","Reddit","Discord","WordPress","Tumblr","Medium","VK","LINE","Google Business","Snapchat"];
   document.getElementById("chips").innerHTML = platforms.map(function(p){return '<span class="chip"><span class="dot"></span>'+p+'</span>';}).join("");
+
+  // --- Click tracking (sends events to GA4 when configured) ---
+  function track(name, params){ if(typeof gtag==="function"){ gtag("event", name, params||{}); } }
+  // Any "waitlist / notify me" button or link.
+  document.querySelectorAll('a[href="#waitlist"]').forEach(function(el){
+    el.addEventListener("click", function(){ track("cta_click", { label: (el.textContent||"waitlist").trim().slice(0,40) }); });
+  });
+  // Waitlist form submit (fires just before the Netlify redirect).
+  var wl = document.querySelector('form[name="waitlist"]');
+  if(wl){ wl.addEventListener("submit", function(){ track("waitlist_submit", {}); }); }
+  // "Notify me at launch" buttons in pricing.
+  document.querySelectorAll('.tier a').forEach(function(el){
+    el.addEventListener("click", function(){ track("plan_interest", { plan: (el.closest(".tier").querySelector("h3")||{}).textContent || "" }); });
+  });
 </script>
 </body>
 </html>
