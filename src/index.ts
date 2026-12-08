@@ -81,3 +81,15 @@ app.use("/api", notFound);
 app.use(errorHandler);
 
 app.listen(env.port, () => logger.info(`SocioPost API listening on :${env.port}`));
+
+// Single-instance mode: run the background workers inside the web process so one
+// service can run everything (cheaper first deploy). Dynamically imported so the
+// BullMQ worker is only constructed when this flag is on.
+if (process.env.RUN_WORKERS_INLINE === "true") {
+  import("./workers/start")
+    .then((m) => {
+      m.startWorkers();
+      logger.info("workers running inline in the web process");
+    })
+    .catch((e) => logger.error(e, "failed to start inline workers"));
+}
