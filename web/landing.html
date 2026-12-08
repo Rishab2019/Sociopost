@@ -150,8 +150,24 @@
       <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px">Business — Custom</div>
       <div style="color:#aab2d8;font-size:14px;margin-top:4px">Unlimited scheduled posts &amp; accounts, large AI allowance, 25+ seats, priority support.</div>
     </div>
-    <a class="btn btn-primary" href="#waitlist">Contact us</a>
+    <a class="btn btn-primary" href="#contact">Contact us</a>
   </div>
+</div></section>
+
+<section id="contact"><div class="wrap">
+  <div class="sec-head">
+    <h2 style="font-size:28px;font-weight:600">Talk to us about a Business plan</h2>
+    <p class="muted" style="margin-top:8px">Tell us about your team and we'll reply with custom pricing. Your enquiry goes straight to our team.</p>
+  </div>
+  <form id="bizForm" style="max-width:620px;display:grid;gap:12px">
+    <input id="bizName" placeholder="Your name" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
+    <input id="bizEmail" type="email" placeholder="Work email" required style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
+    <input id="bizCompany" placeholder="Company" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
+    <input id="bizSeats" placeholder="Team size / seats needed" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
+    <textarea id="bizMsg" rows="4" placeholder="What are you looking for?" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit;resize:vertical"></textarea>
+    <button class="btn btn-primary" type="submit" style="justify-self:start">Send enquiry</button>
+    <div id="bizMsgOut" class="txs" style="min-height:18px"></div>
+  </form>
 </div></section>
 
 <section id="waitlist"><div class="wrap">
@@ -236,6 +252,23 @@
   window.preorder = preorder;
 
   // Waitlist submit.
+  // Business enquiry -> /api/public/enquiry (stored + emailed to admin).
+  document.getElementById("bizForm").addEventListener("submit", async (e)=>{
+    e.preventDefault();
+    var out = document.getElementById("bizMsgOut");
+    out.style.color = "var(--muted)"; out.textContent = "Sending…";
+    try{
+      var res = await fetch("/api/public/enquiry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+        name:document.getElementById("bizName").value, email:document.getElementById("bizEmail").value,
+        company:document.getElementById("bizCompany").value, seats:document.getElementById("bizSeats").value,
+        message:document.getElementById("bizMsg").value, source:"app-landing"
+      })});
+      if(!res.ok) throw new Error();
+      out.style.color = "#0f9d58"; out.textContent = "Thanks — we'll be in touch soon.";
+      document.getElementById("bizForm").reset();
+    }catch(_){ out.style.color = "#c0392b"; out.textContent = "Couldn't send — please email us directly."; }
+  });
+
   document.getElementById("wlForm").addEventListener("submit", async (e)=>{
     e.preventDefault();
     const email = document.getElementById("wlEmail").value.trim();

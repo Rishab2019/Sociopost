@@ -515,3 +515,18 @@ model Waitlist {
 
   @@index([createdAt])
 }
+
+// Business ("Contact us") enquiries from the landing page — routed to the admin.
+model BusinessEnquiry {
+  id        String   @id @default(cuid())
+  name      String?
+  email     String
+  company   String?
+  seats     String?
+  message   String?
+  source    String?
+  handled   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

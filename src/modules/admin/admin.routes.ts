@@ -10,6 +10,22 @@ import { AppError } from "../../middleware/error";
 export const adminRouter = Router();
 adminRouter.use(authGuard, adminGuard);
 
+// ---- Business enquiries + waitlist (admin review) ----
+adminRouter.get("/enquiries", async (_req, res) => {
+  const items = await prisma.businessEnquiry.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+  res.json(items);
+});
+
+adminRouter.post("/enquiries/:id/handled", async (req, res) => {
+  const row = await prisma.businessEnquiry.update({ where: { id: req.params.id }, data: { handled: true } });
+  res.json(row);
+});
+
+adminRouter.get("/waitlist", async (_req, res) => {
+  const items = await prisma.waitlist.findMany({ orderBy: { createdAt: "desc" }, take: 2000 });
+  res.json(items);
+});
+
 // ---- AppSumo code generation ----
 const genSchema = z.object({ tierKey: z.string(), count: z.number().int().min(1).max(1000).default(1) });
 

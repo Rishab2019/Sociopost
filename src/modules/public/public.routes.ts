@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
 import { logger } from "../../lib/logger";
+import { sendEmail } from "../../lib/email";
 
 // Public, unauthenticated endpoints for the pre-launch landing page:
 // waitlist capture and an early-bird LTD pre-order via Razorpay. No login
@@ -83,6 +84,35 @@ publicRouter.post("/preorder", validate(preorderSchema), async (req, res) => {
   }
   const order = (await resp.json()) as { id: string; amount: number; currency: string };
   res.json({ provider: "razorpay", orderId: order.id, keyId, amount: order.amount, currency: order.currency, name: `${tier.name} (Lifetime)` });
+});
+
+const enquirySchema = z.object({
+  email: z.string().email(),
+  name: z.string().max(120).optional(),
+  company: z.string().max(160).optional(),
+  seats: z.string().max(60).optional(),
+  message: z.string().max(2000).optional(),
+  source: z.string().max(120).optional(),
+});
+
+// Business ("Contact us") enquiry — stored and emailed to the admin inbox.
+publicRouter.post("/enquiry", validate(enquirySchema), async (req, res) => {
+  const b = req.body as z.infer<typeof enquirySchema>;
+  const row = await prisma.businessEnquiry.create({
+    data: { email: b.email.toLowerCase(), name: b.name, company: b.company, seats: b.seats, message: b.message, source: b.source || "landing" },
+  });
+  const admin = process.env.ADMIN_EMAIL || "admin@sociopostai.com";
+  try {
+    await sendEmail(
+      admin,
+      `New SocioPost business enquiry — ${b.company || b.email}`,
+      `A business enquiry came in:\n\nName: ${b.name || "-"}\nEmail: ${b.email}\nCompany: ${b.company || "-"}\nSeats/size: ${b.seats || "-"}\n\nMessage:\n${b.message || "-"}\n\nEnquiry ID: ${row.id}`,
+    );
+  } catch (e) {
+    logger.warn({ id: row.id }, "enquiry admin email failed (stored anyway)");
+  }
+  logger.info({ id: row.id, email: row.email }, "business enquiry");
+  res.status(201).json({ ok: true });
 });
 
 // Public runtime flags for the landing/app UI (e.g. whether to show buy buttons).

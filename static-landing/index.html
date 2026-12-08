@@ -341,7 +341,7 @@
         <li><b>25+</b> team members (seats)</li>
         <li>Priority support &amp; onboarding</li>
       </ul>
-      <a class="btn btn-primary" href="#waitlist">Contact us</a>
+      <a class="btn btn-primary" href="#contact">Contact us</a>
     </div>
   </div>
 
@@ -349,6 +349,27 @@
     <p>✦ <b>Early backers:</b> a one-time <b>lifetime deal</b> will be offered at launch — pay once, use forever. Waitlist members get first access before prices rise.</p>
     <a class="btn btn-primary" href="#waitlist">Get early access</a>
   </div>
+</div></section>
+
+<!-- BUSINESS ENQUIRY -->
+<section id="contact"><div class="wrap">
+  <div class="sec-head">
+    <h2>Talk to us about a Business plan</h2>
+    <p>Tell us a bit about your team and we'll get back to you with custom pricing. Your enquiry goes straight to our team.</p>
+  </div>
+  <!-- Netlify Forms: submissions appear in your Netlify dashboard (Forms tab) and
+       can email you via Forms → Settings & notifications. -->
+  <form name="business-enquiry" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/thanks.html"
+        style="max-width:620px;display:grid;gap:12px">
+    <input type="hidden" name="form-name" value="business-enquiry" />
+    <p class="hp"><label>Don't fill this out: <input name="bot-field" /></label></p>
+    <input name="name" placeholder="Your name" aria-label="Name" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
+    <input type="email" name="email" placeholder="Work email" required aria-label="Email" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
+    <input name="company" placeholder="Company" aria-label="Company" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
+    <input name="seats" placeholder="Team size / seats needed" aria-label="Seats" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
+    <textarea name="message" placeholder="What are you looking for?" aria-label="Message" rows="4" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit;resize:vertical"></textarea>
+    <button class="btn btn-primary" type="submit" style="justify-self:start">Send enquiry</button>
+  </form>
 </div></section>
 
 <!-- WAITLIST -->
