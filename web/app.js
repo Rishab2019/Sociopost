@@ -406,7 +406,7 @@ async function renderAnalytics(v) {
 async function renderBilling(v) {
   if (!S.plans) S.plans = await API.plans();
   v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:12px">Plans</h2>
-    <div class="list">${S.plans.plans.map((p) => `<div class="between"><div><span class="fb tsm">${esc(p.name)}</span> <span class="txs muted3">${p.adaptivePosts} adaptive · ${p.maxAccounts} accounts</span></div><div class="row"><span class="mono fb">${p.monthlyPrice ? "$" + (p.monthlyPrice / 100).toFixed(0) + "/mo" : "Free"}</span>${p.monthlyPrice ? `<button class="btn-sec btn-sm" onclick="doCheckout('subscription','${p.key}')">Choose</button>` : ""}</div></div>`).join("")}</div>
+    <div class="list">${S.plans.plans.map((p) => { const custom = p.features && p.features.custom; const priceLabel = custom ? "Custom" : (p.monthlyPrice ? "$" + (p.monthlyPrice / 100).toFixed(0) + "/mo" : "Free"); return `<div class="between"><div><span class="fb tsm">${esc(p.name)}</span> <span class="txs muted3">${custom ? "unlimited posting" : p.adaptivePosts + " adaptive"} · ${p.maxAccounts} accounts</span></div><div class="row"><span class="mono fb">${priceLabel}</span>${custom ? "" : (p.monthlyPrice ? `<button class="btn-sec btn-sm" onclick="doCheckout('subscription','${p.key}')">Choose</button>` : "")}</div></div>`; }).join("")}</div>
   </div>
   <div class="card"><h2 style="font-size:16px;margin-bottom:10px">Redeem AppSumo code</h2>
     <div class="row"><input id="code" placeholder="AS-SOCIOPOST-DEMO01" style="max-width:240px"><button class="btn-primary" onclick="doRedeem()">Redeem</button></div>

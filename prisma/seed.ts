@@ -39,6 +39,11 @@ async function main() {
     { key: "creator", name: "Creator", monthlyPrice: 1900, annualPrice: 19000, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 2000, textInTokens: BigInt(1.5 * M), textOutTokens: BigInt(0.6 * M), premiumTextInTokens: BigInt(0.375 * M), premiumTextOutTokens: BigInt(0.15 * M), economyImages: 60, advancedImages: 0, adaptivePosts: 4, storedMedia: 50, premiumModels: true, storageMb: 5000, displayOrder: 2 },
     { key: "growth", name: "Growth", monthlyPrice: 3900, annualPrice: 39000, maxAccounts: 40, maxWorkspaces: 10, maxUsers: 5, monthlyUnits: 6000, textInTokens: BigInt(3 * M), textOutTokens: BigInt(1 * M), premiumTextInTokens: BigInt(0.75 * M), premiumTextOutTokens: BigInt(0.25 * M), economyImages: 120, advancedImages: 30, adaptivePosts: 8, storedMedia: 200, premiumModels: true, storageMb: 20000, displayOrder: 3 },
     { key: "agency", name: "Agency", monthlyPrice: 7900, annualPrice: 79000, maxAccounts: 100, maxWorkspaces: 30, maxUsers: 10, monthlyUnits: 15000, textInTokens: BigInt(6 * M), textOutTokens: BigInt(2 * M), premiumTextInTokens: BigInt(1.5 * M), premiumTextOutTokens: BigInt(0.5 * M), economyImages: 200, advancedImages: 75, adaptivePosts: 30, storedMedia: 1000, premiumModels: true, storageMb: 100000, displayOrder: 4 },
+    // Business/Enterprise: custom-priced (contact sales). Unlimited STANDARD posting
+    // (monthlyUnits is effectively uncapped — publishing via the free APIs costs ~0),
+    // while AI generation + adaptive posts stay on a large but metered allowance to
+    // protect margin. features.custom drives a "Custom" label in the UI.
+    { key: "enterprise", name: "Business", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1000, maxWorkspaces: 1000, maxUsers: 25, monthlyUnits: 1000000, textInTokens: BigInt(10 * M), textOutTokens: BigInt(4 * M), premiumTextInTokens: BigInt(2.5 * M), premiumTextOutTokens: BigInt(1 * M), economyImages: 1000, advancedImages: 300, adaptivePosts: 1000, storedMedia: 5000, premiumModels: true, storageMb: 500000, features: { custom: true, unlimitedPosting: true } as any, displayOrder: 5 },
   ];
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
