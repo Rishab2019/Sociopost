@@ -8,22 +8,16 @@
 <link rel="canonical" href="https://sociopostai.com/" />
 <meta name="robots" content="index, follow" />
 <meta name="theme-color" content="#1f45ff" />
-
-<!-- Open Graph (Facebook/LinkedIn link previews) -->
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="SocioPost" />
 <meta property="og:title" content="SocioPost — AI social media scheduler for all 20 networks" />
 <meta property="og:description" content="Write one post. SocioPost adapts it for every network, schedules it, and tracks it. Join the waitlist for early access and a lifetime deal." />
 <meta property="og:url" content="https://sociopostai.com/" />
 <meta property="og:image" content="https://sociopostai.com/og.png" />
-
-<!-- Twitter/X card -->
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="SocioPost — AI social media scheduler for all 20 networks" />
 <meta name="twitter:description" content="Write one post. SocioPost adapts it for every network, schedules it, and tracks it. Join the waitlist." />
 <meta name="twitter:image" content="https://sociopostai.com/og.png" />
-
-<!-- Structured data: helps Google understand the product -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -33,17 +27,15 @@
   "operatingSystem": "Web",
   "description": "AI social media scheduler that adapts one post to all 20 networks, schedules it, and tracks it.",
   "url": "https://sociopostai.com/",
-  "offers": { "@type": "Offer", "price": "49", "priceCurrency": "USD" }
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
 
-<!-- ========================= ANALYTICS ========================= -->
-<!-- 1) Google Analytics 4 — visitors, location, sources, click events.
-     Get a free Measurement ID (looks like G-XXXXXXXXXX) at analytics.google.com
-     (Admin → Data streams → Web). Replace G-XXXXXXXXXX in BOTH lines below. -->
+<!-- ANALYTICS — replace the two IDs below, then redeploy.
+     GA4 Measurement ID (G-XXXXXXXXXX) at analytics.google.com; Clarity ID at clarity.microsoft.com -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
@@ -51,9 +43,6 @@
   gtag('js', new Date());
   gtag('config', 'G-XXXXXXXXXX');
 </script>
-
-<!-- 2) Microsoft Clarity — free heatmaps + session recordings (see every click).
-     Get a free Project ID at clarity.microsoft.com. Replace CLARITY_ID below. -->
 <script type="text/javascript">
   (function(c,l,a,r,i,t,y){
     c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -61,7 +50,7 @@
     y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
   })(window, document, "clarity", "script", "CLARITY_ID");
 </script>
-<!-- ======================= END ANALYTICS ======================= -->
+
 <style>
   :root{
     --ink:#0b1020; --ink2:#2b3350; --mute:#6b7390; --line:#e6e8f0;
@@ -71,7 +60,7 @@
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
-  h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.08;letter-spacing:-.02em}
+  h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1;letter-spacing:-.02em}
   a{color:inherit}
   .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
   .btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:10px;padding:13px 20px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
@@ -81,21 +70,21 @@
   .btn-ghost:hover{border-color:var(--ink)}
   .wip{background:var(--ink);color:#fff;text-align:center;padding:10px 16px;font-size:14px;font-weight:500}
   .wip b{color:#9fb0ff}
-  nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
   nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
   .brand{font-family:"Space Grotesk";font-weight:700;font-size:20px;display:flex;align-items:center;gap:8px}
   .brand .mark{color:var(--accent)}
   nav .links{display:flex;gap:26px;align-items:center}
   nav .links a{font-size:14px;color:var(--ink2);text-decoration:none}
   nav .links a:hover{color:var(--ink)}
-  @media(max-width:720px){nav .links a:not(.btn){display:none}}
-  .hero{padding:84px 0 56px}
+  @media(max-width:760px){nav .links a:not(.btn){display:none}}
+  .hero{padding:80px 0 52px}
   .eyebrow{display:inline-block;background:#eaedff;color:var(--accent-ink);font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:22px}
-  .hero h1{font-size:clamp(38px,6vw,68px);font-weight:700;max-width:14ch}
-  .hero p.sub{font-size:clamp(17px,2.2vw,21px);color:var(--ink2);max-width:52ch;margin:22px 0 30px}
+  .hero h1{font-size:clamp(38px,6vw,66px);font-weight:700;max-width:15ch}
+  .hero p.sub{font-size:clamp(17px,2.2vw,21px);color:var(--ink2);max-width:56ch;margin:22px 0 30px}
   .hero-cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
   .hero-note{font-size:13px;color:var(--mute);margin-top:14px}
-  .fan{margin-top:56px;display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center}
+  .fan{margin-top:52px;display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center}
   @media(max-width:760px){.fan{grid-template-columns:1fr}}
   .composer{background:var(--ink);color:#fff;border-radius:var(--radius);padding:20px}
   .composer .cap{font-size:12px;color:#9aa3c7;text-transform:uppercase;letter-spacing:.08em}
@@ -104,28 +93,57 @@
   .chips{display:flex;flex-wrap:wrap;gap:10px}
   .chip{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:500}
   .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
-  section{padding:64px 0}
-  .sec-head{max-width:46ch;margin-bottom:40px}
+  section{padding:60px 0}
+  .sec-head{max-width:50ch;margin-bottom:40px}
   .sec-head h2{font-size:clamp(28px,4vw,40px);font-weight:600}
   .sec-head p{color:var(--ink2);font-size:17px;margin-top:12px}
+  .alt{background:var(--bg2)}
+  /* steps */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;counter-reset:step}
+  @media(max-width:760px){.steps{grid-template-columns:1fr}}
+  .step{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+  .step .n{font-family:"Space Grotesk";font-weight:700;color:var(--accent);font-size:14px;letter-spacing:.04em}
+  .step h3{font-size:19px;font-weight:600;margin:10px 0 8px}
+  .step p{color:var(--ink2);font-size:15px;margin:0}
+  /* audience */
+  .aud{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:760px){.aud{grid-template-columns:1fr}}
+  .aud-card{border:1px solid var(--line);border-radius:var(--radius);padding:28px;background:#fff}
+  .aud-card .tag{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.04em;padding:4px 10px;border-radius:999px;margin-bottom:14px}
+  .aud-card.me .tag{background:#eaedff;color:var(--accent-ink)}
+  .aud-card.biz .tag{background:#e7f6ee;color:#0b7a43}
+  .aud-card h3{font-size:22px;font-weight:600;margin-bottom:12px}
+  .aud-card ul{list-style:none;padding:0;margin:0}
+  .aud-card li{padding:8px 0 8px 26px;position:relative;color:var(--ink2);font-size:15px}
+  .aud-card li::before{content:"✓";position:absolute;left:0;color:var(--accent);font-weight:700}
+  .aud-card.biz li::before{color:#0b7a43}
+  /* features */
   .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
   @media(max-width:860px){.grid3{grid-template-columns:1fr}}
   .card{border:1px solid var(--line);border-radius:var(--radius);padding:24px;background:var(--bg)}
-  .card h3{font-size:19px;font-weight:600;margin-bottom:8px}
+  .card h3{font-size:18px;font-weight:600;margin-bottom:8px}
   .card p{color:var(--ink2);font-size:15px;margin:0}
   .card .k{font-family:"Space Grotesk";font-weight:700;color:var(--accent);font-size:15px}
-  .alt{background:var(--bg2)}
-  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  /* pricing */
+  .group-label{font-family:"Space Grotesk";font-weight:600;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:8px 0 16px}
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:40px}
   @media(max-width:860px){.tiers{grid-template-columns:1fr}}
+  .tiers.two{grid-template-columns:repeat(2,1fr);max-width:720px}
+  @media(max-width:860px){.tiers.two{grid-template-columns:1fr}}
   .tier{border:1px solid var(--line);border-radius:var(--radius);padding:26px;display:flex;flex-direction:column;background:#fff}
   .tier.feat{border:2px solid var(--accent);position:relative}
-  .tier.feat::after{content:"Best value";position:absolute;top:-11px;left:24px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
+  .tier.feat::after{content:"Most popular";position:absolute;top:-11px;left:24px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
   .tier h3{font-size:20px;font-weight:600}
-  .tier .price{font-family:"Space Grotesk";font-weight:700;font-size:38px;margin:10px 0 2px}
+  .tier .who{color:var(--mute);font-size:13px;margin-top:4px}
+  .tier .price{font-family:"Space Grotesk";font-weight:700;font-size:36px;margin:14px 0 2px}
   .tier .price small{font-size:14px;color:var(--mute);font-weight:500}
   .tier ul{list-style:none;padding:0;margin:16px 0 22px;flex:1}
   .tier li{padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px;color:var(--ink2)}
   .tier li b{color:var(--ink)}
+  .ltd-note{background:var(--ink);color:#fff;border-radius:var(--radius);padding:22px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .ltd-note p{margin:0;color:#c3ccf0}
+  .ltd-note b{color:#fff}
+  /* waitlist */
   .band{background:var(--ink);color:#fff;border-radius:20px;padding:48px 36px;text-align:center}
   .band h2{font-size:clamp(26px,4vw,38px);font-weight:600}
   .band p{color:#aab2d8;margin:12px auto 26px;max-width:46ch}
@@ -142,8 +160,9 @@
 <nav><div class="wrap">
   <div class="brand"><span class="mark">✦</span> SocioPost</div>
   <div class="links">
-    <a href="#features">Features</a>
-    <a href="#pricing">Lifetime deal</a>
+    <a href="#how">How it works</a>
+    <a href="#who">Who it's for</a>
+    <a href="#pricing">Pricing</a>
     <a class="btn btn-ghost" href="#waitlist">Join waitlist</a>
   </div>
 </div></nav>
@@ -151,12 +170,12 @@
 <header class="hero"><div class="wrap">
   <span class="eyebrow">Launching soon · Join the waitlist</span>
   <h1>One post. Every platform. Adapted, not copy-pasted.</h1>
-  <p class="sub">SocioPost is the AI social manager that rewrites a single idea to fit all 20 networks — the right length, format and media for each — then schedules and tracks it. Stop reformatting by hand.</p>
+  <p class="sub">SocioPost is the AI social media manager that takes a single idea, rewrites it to fit all 20 networks — the right length, tone, hashtags and media for each — then schedules it and tracks how it performs. One place instead of twenty tabs.</p>
   <div class="hero-cta">
     <a class="btn btn-primary" href="#waitlist">Join the waitlist</a>
-    <a class="btn btn-ghost" href="#features">See what's coming</a>
+    <a class="btn btn-ghost" href="#how">See how it works</a>
   </div>
-  <p class="hero-note">We're putting the finishing touches on it · No payment taken yet</p>
+  <p class="hero-note">Built for creators and businesses · No payment taken yet</p>
   <div class="fan">
     <div class="composer">
       <div class="cap">Compose once</div>
@@ -167,71 +186,164 @@
   </div>
 </div></header>
 
-<section id="features"><div class="wrap">
+<!-- HOW IT WORKS -->
+<section id="how"><div class="wrap">
   <div class="sec-head">
-    <h2>Built to save the hour you lose reformatting every post</h2>
-    <p>The busywork of social isn't writing — it's reshaping the same message 20 times. SocioPost does that part.</p>
+    <h2>What SocioPost does</h2>
+    <p>Posting to every network by hand means rewriting the same thing twenty times. SocioPost turns that into three steps.</p>
   </div>
-  <div class="grid3">
-    <div class="card"><h3>Adaptive posts</h3><p>Write once. SocioPost trims for X, expands for LinkedIn, adds the right hashtags for Instagram, and flags where media is required — <span class="k">per platform, automatically.</span></p></div>
-    <div class="card"><h3>AI that respects your budget</h3><p>Economy and premium models with hard spend guardrails, so generation stays cheap and your <span class="k">margins stay healthy.</span></p></div>
-    <div class="card"><h3>20 networks, one queue</h3><p>From X, Instagram and LinkedIn to Mastodon, Bluesky, Telegram and YouTube — schedule, retry and track them <span class="k">in a single calendar.</span></p></div>
-    <div class="card"><h3>Never fakes a publish</h3><p>If a platform needs a step it can't do, it tells you — it never reports a post as live when it isn't. <span class="k">Honest by design.</span></p></div>
-    <div class="card"><h3>Your media, not our storage bill</h3><p>Post images are used and discarded; a plan-gated library keeps only what you reuse. <span class="k">Lean and private.</span></p></div>
-    <div class="card"><h3>Secure by default</h3><p>OAuth tokens encrypted at rest, no social passwords ever stored, signed payment webhooks. <span class="k">The boring stuff, done right.</span></p></div>
+  <div class="steps">
+    <div class="step">
+      <div class="n">STEP 1</div>
+      <h3>Write it once</h3>
+      <p>Type your update, drop in an image or video, and pick the accounts you want it on. No reformatting, no juggling tabs.</p>
+    </div>
+    <div class="step">
+      <div class="n">STEP 2</div>
+      <h3>AI adapts it per platform</h3>
+      <p>SocioPost trims it to fit X, expands it for LinkedIn, adds the right hashtags for Instagram, and flags where a platform needs media — automatically, so each post looks native.</p>
+    </div>
+    <div class="step">
+      <div class="n">STEP 3</div>
+      <h3>Schedule, publish & track</h3>
+      <p>Queue it for the best time or publish now. SocioPost posts to each network, retries on failure, and shows you what worked — all from one calendar.</p>
+    </div>
   </div>
 </div></section>
 
+<!-- WHO IT'S FOR -->
+<section class="alt" id="who"><div class="wrap">
+  <div class="sec-head">
+    <h2>Who it helps</h2>
+    <p>Whether you're one person growing an audience or a team running many brands, SocioPost removes the busywork.</p>
+  </div>
+  <div class="aud">
+    <div class="aud-card me">
+      <span class="tag">For creators &amp; individuals</span>
+      <h3>Grow your audience without living in your feeds</h3>
+      <ul>
+        <li>Save the hours you lose reformatting the same post for each app</li>
+        <li>Let AI write captions and polish your ideas so you never stare at a blank box</li>
+        <li>Stay consistent — schedule a week of content in one sitting</li>
+        <li>Post everywhere you are: X, Instagram, TikTok, YouTube, Threads and more</li>
+        <li>See which posts land, so you make more of what works</li>
+      </ul>
+    </div>
+    <div class="aud-card biz">
+      <span class="tag">For teams &amp; businesses</span>
+      <h3>Run every brand and channel from one place</h3>
+      <ul>
+        <li>Manage many accounts and multiple brands without switching logins</li>
+        <li>Invite your team with shared workspaces and roles</li>
+        <li>Keep a consistent voice across every platform and region</li>
+        <li>Plan campaigns on a shared calendar with approvals and retries</li>
+        <li>Report performance across channels to clients or your boss</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<!-- FEATURES -->
+<section id="features"><div class="wrap">
+  <div class="sec-head">
+    <h2>Why SocioPost is different</h2>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>Adaptive posts</h3><p>One idea, reshaped for each network automatically — <span class="k">not copy-pasted.</span></p></div>
+    <div class="card"><h3>AI on a budget</h3><p>Economy and premium models with spend guardrails, so AI help stays <span class="k">genuinely affordable.</span></p></div>
+    <div class="card"><h3>20 networks, one queue</h3><p>Schedule, retry and track every platform <span class="k">in a single calendar.</span></p></div>
+    <div class="card"><h3>Never fakes a publish</h3><p>If a platform needs a step it can't take, it tells you — <span class="k">honest by design.</span></p></div>
+    <div class="card"><h3>Private with your media</h3><p>Post images are used and discarded; you only store what you choose to reuse. <span class="k">Lean and private.</span></p></div>
+    <div class="card"><h3>Secure by default</h3><p>Encrypted tokens, no social passwords stored, signed payments. <span class="k">The boring stuff, done right.</span></p></div>
+  </div>
+</div></section>
+
+<!-- PRICING -->
 <section class="alt" id="pricing"><div class="wrap">
   <div class="sec-head">
-    <h2>Lifetime deals — pay once, use forever</h2>
-    <p>These lifetime plans open at launch. Pre-orders aren't live yet — join the waitlist and we'll email you the moment they do.</p>
+    <h2>Simple pricing for every stage</h2>
+    <p>Start free. Upgrade only when you need more. These plans open at launch — join the waitlist and we'll email you the moment they do.</p>
   </div>
+
+  <div class="group-label">For creators &amp; individuals</div>
   <div class="tiers">
     <div class="tier">
-      <h3>LTD Starter</h3>
-      <div class="price">$49 <small>one-time</small></div>
+      <h3>Free</h3><div class="who">Try it, forever free</div>
+      <div class="price">$0 <small>/mo</small></div>
       <ul>
-        <li><b>5</b> connected accounts</li>
-        <li><b>1</b> team seat</li>
-        <li><b>3</b> adaptive posts / month</li>
-        <li><b>25</b> saved media</li>
-        <li>Economy AI text included</li>
+        <li><b>1</b> social account</li>
+        <li><b>10</b> posts / month</li>
+        <li><b>1</b> adaptive post / month</li>
+        <li>Scheduling &amp; publishing</li>
+        <li class="muted">No AI generation</li>
       </ul>
       <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
     </div>
     <div class="tier feat">
-      <h3>LTD Professional</h3>
-      <div class="price">$89 <small>one-time</small></div>
+      <h3>Creator</h3><div class="who">For serious creators</div>
+      <div class="price">$19 <small>/mo</small></div>
       <ul>
-        <li><b>15</b> connected accounts</li>
-        <li><b>2</b> team seats</li>
-        <li><b>8</b> adaptive posts / month</li>
-        <li><b>100</b> saved media</li>
-        <li>Economy AI text included</li>
+        <li><b>15</b> social accounts</li>
+        <li><b>4</b> adaptive posts / month</li>
+        <li><b>Premium</b> AI text + 60 AI images</li>
+        <li><b>50</b> saved media</li>
+        <li>Up to <b>2</b> team members</li>
       </ul>
       <a class="btn btn-primary" href="#waitlist">Notify me at launch</a>
     </div>
     <div class="tier">
-      <h3>LTD Agency</h3>
-      <div class="price">$149 <small>one-time</small></div>
+      <h3>Starter</h3><div class="who">For solo growth</div>
+      <div class="price">$9 <small>/mo</small></div>
       <ul>
-        <li><b>40</b> connected accounts</li>
-        <li><b>5</b> team seats</li>
-        <li><b>20</b> adaptive posts / month</li>
-        <li><b>500</b> saved media</li>
-        <li>Economy AI text included</li>
+        <li><b>5</b> social accounts</li>
+        <li><b>2</b> adaptive posts / month</li>
+        <li>AI text + <b>20</b> AI images</li>
+        <li><b>10</b> saved media</li>
+        <li><b>1</b> user</li>
       </ul>
       <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
     </div>
   </div>
+
+  <div class="group-label">For teams &amp; businesses</div>
+  <div class="tiers two">
+    <div class="tier">
+      <h3>Growth</h3><div class="who">For growing teams &amp; small agencies</div>
+      <div class="price">$39 <small>/mo</small></div>
+      <ul>
+        <li><b>40</b> social accounts</li>
+        <li><b>8</b> adaptive posts / month</li>
+        <li>Premium AI text + <b>150</b> AI images</li>
+        <li><b>200</b> saved media</li>
+        <li>Up to <b>5</b> team members</li>
+      </ul>
+      <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
+    </div>
+    <div class="tier">
+      <h3>Agency</h3><div class="who">For agencies &amp; larger teams</div>
+      <div class="price">$79 <small>/mo</small></div>
+      <ul>
+        <li><b>100</b> social accounts</li>
+        <li><b>30</b> adaptive posts / month</li>
+        <li>Premium AI text + <b>275</b> AI images</li>
+        <li><b>1,000</b> saved media</li>
+        <li>Up to <b>10</b> team members</li>
+      </ul>
+      <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
+    </div>
+  </div>
+
+  <div class="ltd-note">
+    <p>✦ <b>Early backers:</b> a one-time <b>lifetime deal</b> will be offered at launch — pay once, use forever. Waitlist members get first access before prices rise.</p>
+    <a class="btn btn-primary" href="#waitlist">Get early access</a>
+  </div>
 </div></section>
 
+<!-- WAITLIST -->
 <section id="waitlist"><div class="wrap">
   <div class="band">
-    <h2>Get launch access first.</h2>
+    <h2>Be first in line.</h2>
     <p>Join the waitlist and we'll email you the moment early access opens — plus first dibs on the lifetime deal before prices rise.</p>
-    <!-- Netlify Forms: captured automatically on deploy, no backend needed. -->
     <form class="form" name="waitlist" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/thanks.html">
       <input type="hidden" name="form-name" value="waitlist" />
       <p class="hp"><label>Don't fill this out: <input name="bot-field" /></label></p>
@@ -243,7 +355,7 @@
 
 <footer><div class="wrap">
   <div>© <span id="yr"></span> SocioPost</div>
-  <div><a href="#pricing" style="color:var(--mute);text-decoration:none">Lifetime deal</a> · <a href="#waitlist" style="color:var(--mute);text-decoration:none">Waitlist</a></div>
+  <div><a href="#how" style="color:var(--mute);text-decoration:none">How it works</a> · <a href="#pricing" style="color:var(--mute);text-decoration:none">Pricing</a> · <a href="#waitlist" style="color:var(--mute);text-decoration:none">Waitlist</a></div>
 </div></footer>
 
 <script>
@@ -251,18 +363,15 @@
   var platforms = ["X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Mastodon","Bluesky","Telegram","Pinterest","Reddit","Discord","WordPress","Tumblr","Medium","VK","LINE","Google Business","Snapchat"];
   document.getElementById("chips").innerHTML = platforms.map(function(p){return '<span class="chip"><span class="dot"></span>'+p+'</span>';}).join("");
 
-  // --- Click tracking (sends events to GA4 when configured) ---
+  // Click tracking (sends events to GA4 when configured).
   function track(name, params){ if(typeof gtag==="function"){ gtag("event", name, params||{}); } }
-  // Any "waitlist / notify me" button or link.
   document.querySelectorAll('a[href="#waitlist"]').forEach(function(el){
     el.addEventListener("click", function(){ track("cta_click", { label: (el.textContent||"waitlist").trim().slice(0,40) }); });
   });
-  // Waitlist form submit (fires just before the Netlify redirect).
   var wl = document.querySelector('form[name="waitlist"]');
   if(wl){ wl.addEventListener("submit", function(){ track("waitlist_submit", {}); }); }
-  // "Notify me at launch" buttons in pricing.
   document.querySelectorAll('.tier a').forEach(function(el){
-    el.addEventListener("click", function(){ track("plan_interest", { plan: (el.closest(".tier").querySelector("h3")||{}).textContent || "" }); });
+    el.addEventListener("click", function(){ var h=el.closest(".tier").querySelector("h3"); track("plan_interest", { plan: h ? h.textContent : "" }); });
   });
 </script>
 </body>
