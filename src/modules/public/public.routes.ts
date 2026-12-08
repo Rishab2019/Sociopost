@@ -39,6 +39,19 @@ const preorderSchema = z.object({
 // minting a redeem code and emailing it (see billing.routes preorder branch).
 // No entitlement/code is created here — payment must be confirmed first.
 publicRouter.post("/preorder", validate(preorderSchema), async (req, res) => {
+  // Payments kill-switch (same as billing). Off unless PAYMENTS_ENABLED="true".
+  if (process.env.PAYMENTS_ENABLED !== "true") {
+    // Still capture the lead so the "working on this" visitor isn't lost.
+    const parsed = preorderSchema.safeParse(req.body);
+    if (parsed.success) {
+      await prisma.waitlist.upsert({
+        where: { email: parsed.data.email.toLowerCase() },
+        update: { interest: parsed.data.tier },
+        create: { email: parsed.data.email.toLowerCase(), interest: parsed.data.tier, source: "preorder-disabled" },
+      });
+    }
+    return res.status(503).json({ disabled: true, message: "Pre-orders aren't open yet — we're still building. You're on the list and we'll email you when they open." });
+  }
   const b = req.body as z.infer<typeof preorderSchema>;
   const tier = await prisma.ltdTier.findUnique({ where: { key: b.tier } });
   if (!tier || !tier.active) return res.status(404).json({ error: "Unknown tier" });
@@ -70,6 +83,11 @@ publicRouter.post("/preorder", validate(preorderSchema), async (req, res) => {
   }
   const order = (await resp.json()) as { id: string; amount: number; currency: string };
   res.json({ provider: "razorpay", orderId: order.id, keyId, amount: order.amount, currency: order.currency, name: `${tier.name} (Lifetime)` });
+});
+
+// Public runtime flags for the landing/app UI (e.g. whether to show buy buttons).
+publicRouter.get("/config", (_req, res) => {
+  res.json({ paymentsEnabled: process.env.PAYMENTS_ENABLED === "true" });
 });
 
 // Public list of LTD tiers for the landing-page pricing section.

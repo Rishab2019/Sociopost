@@ -55,7 +55,13 @@ async function resolveAmount(kind: string, key: string, interval: string): Promi
 
 // Create a Razorpay Order. Without keys, returns a simulated URL so the flow is
 // demonstrable; with keys, returns the order so the client can open Checkout.
+// Master kill-switch: payments are OFF unless PAYMENTS_ENABLED="true".
+// Blocks real AND test/UAT checkout at the server, so nothing can be charged
+// while the product is still being built.
+const paymentsEnabled = () => process.env.PAYMENTS_ENABLED === "true";
+
 billingRouter.post("/checkout", validate(checkoutSchema), async (req, res) => {
+  if (!paymentsEnabled()) return res.status(503).json({ disabled: true, error: "Payments are temporarily disabled while we finish building SocioPost." });
   const b = req.body as z.infer<typeof checkoutSchema>;
   const key = b.kind === "subscription" ? b.planKey : b.bundleKey;
   if (!key) return res.status(422).json({ error: "planKey or bundleKey required" });

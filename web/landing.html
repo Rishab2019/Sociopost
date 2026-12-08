@@ -86,9 +86,13 @@
   .msg{margin-top:14px;font-size:14px;min-height:20px}
   .msg.ok{color:#79f2b0}.msg.err{color:#ff9a9a}
   footer{padding:40px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  /* Work-in-progress banner */
+  .wip{background:var(--ink);color:#fff;text-align:center;padding:10px 16px;font-size:14px;font-weight:500}
+  .wip b{color:#9fb0ff}
 </style>
 </head>
 <body>
+<div class="wip">🚧 <b>We're still building SocioPost.</b> The app isn't live yet — join the waitlist and we'll email you the moment it opens.</div>
 <nav><div class="wrap">
   <div class="brand"><span class="mark">✦</span> SocioPost</div>
   <div class="links">
@@ -100,14 +104,14 @@
 </div></nav>
 
 <header class="hero"><div class="wrap">
-  <span class="eyebrow">Early access · Lifetime deals open</span>
+  <span class="eyebrow">Launching soon · Join the waitlist</span>
   <h1>One post. Every platform. Adapted, not copy-pasted.</h1>
   <p class="sub">SocioPost is the AI social manager that rewrites a single idea to fit all 20 networks — the right length, format and media for each — then schedules and tracks it. Stop reformatting by hand.</p>
   <div class="hero-cta">
-    <a class="btn btn-primary" href="#pricing">Grab a lifetime deal →</a>
-    <a class="btn btn-ghost" href="#waitlist">Join the waitlist</a>
+    <a class="btn btn-primary" href="#waitlist">Join the waitlist</a>
+    <a class="btn btn-ghost" href="#features">See what's coming</a>
   </div>
-  <p class="hero-note">No credit card to join the list · Lifetime pricing won't last past launch</p>
+  <p class="hero-note">We're putting the finishing touches on it · No payment taken yet</p>
 
   <div class="fan">
     <div class="composer">
@@ -137,7 +141,7 @@
 <section class="alt" id="pricing"><div class="wrap">
   <div class="sec-head">
     <h2>Lifetime deals — pay once, use forever</h2>
-    <p>Back SocioPost early and lock in a lifetime plan. Codes are emailed instantly; redeem them in the app after you sign up.</p>
+    <p id="pricingSub">Back SocioPost early and lock in a lifetime plan. Codes are emailed instantly; redeem them in the app after you sign up.</p>
   </div>
   <div class="tiers" id="tiers"><p style="color:var(--mute)">Loading plans…</p></div>
   <p style="font-size:13px;color:var(--mute);margin-top:18px">Secure checkout by Razorpay. One-time payment. A lifetime code is emailed on success — redeem it under Plans → Redeem.</p>
@@ -167,10 +171,19 @@
   const platforms = ["X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Mastodon","Bluesky","Telegram","Pinterest","Reddit","Discord","WordPress","Tumblr","Medium","VK","LINE","Google Business","Snapchat"];
   document.getElementById("platformChips").innerHTML = platforms.map(p => `<span class="chip"><span class="dot"></span>${p}</span>`).join("");
 
+  // Runtime flags (payments may be disabled while we build).
+  let PAYMENTS_ON = false;
+  async function loadConfig(){ try{ PAYMENTS_ON = !!(await (await fetch("/api/public/config")).json()).paymentsEnabled; }catch{ PAYMENTS_ON = false; } }
+
   // Load LTD tiers from the public API.
   const fmtPrice = (cents, cur) => (cur === "INR" ? "₹" : "$") + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
   async function loadTiers(){
+    await loadConfig();
     const el = document.getElementById("tiers");
+    if(!PAYMENTS_ON){
+      const sub = document.getElementById("pricingSub");
+      if(sub) sub.textContent = "These lifetime plans open at launch. Pre-orders aren't live yet — join the waitlist and we'll email you the moment they do.";
+    }
     try{
       const tiers = await (await fetch("/api/public/ltds")).json();
       if(!tiers.length){ el.innerHTML = '<p style="color:var(--mute)">Plans open soon — join the waitlist below.</p>'; return; }
@@ -185,18 +198,24 @@
             <li><b>${t.storedMedia}</b> saved media</li>
             <li>Economy AI text included</li>
           </ul>
-          <button class="btn btn-primary" onclick="preorder('${t.key}','${t.name.replace(/'/g,"")}')">Get ${t.name} for life</button>
+          ${PAYMENTS_ON
+            ? `<button class="btn btn-primary" onclick="preorder('${t.key}','${t.name.replace(/'/g,"")}')">Get ${t.name} for life</button>`
+            : `<a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>`}
         </div>`).join("");
     }catch(e){ el.innerHTML = '<p style="color:var(--mute)">Could not load plans. Join the waitlist below and we will email you.</p>'; }
   }
   loadTiers();
 
   // Pre-order: ask for email, create a Razorpay order, open checkout.
+  // (Only reachable when payments are enabled; otherwise the server returns 503.)
   async function preorder(tier, name){
+    if(!PAYMENTS_ON){ alert("Pre-orders aren't open yet — we're still building. Join the waitlist and we'll email you."); location.hash = "#waitlist"; return; }
     const email = prompt(`Enter your email to pre-order ${name} (your lifetime code is emailed after payment):`);
     if(!email) return;
     try{
-      const r = await (await fetch("/api/public/preorder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,tier})})).json();
+      const res = await fetch("/api/public/preorder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,tier})});
+      const r = await res.json();
+      if(r.disabled){ alert(r.message || "Pre-orders aren't open yet. You're on the list."); location.hash = "#waitlist"; return; }
       if(r.simulated){ alert("Checkout is in test mode (no live Razorpay keys yet). In production this opens payment and emails your code."); return; }
       if(r.provider==="razorpay" && r.orderId && window.Razorpay){
         new window.Razorpay({
