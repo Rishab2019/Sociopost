@@ -72,10 +72,9 @@ function renderAuth() {
   document.body.innerHTML = `<div class="auth"><div class="card">
     <h1 style="font-size:22px;margin-bottom:4px">✦ SocioPost</h1>
     <p class="muted tsm" style="margin-bottom:16px">Sign in or create an account.</p>
-    <div class="fg"><label class="fl">Email</label><input id="email" type="email" value="admin@sociopost.app"></div>
-    <div class="fg"><label class="fl">Password</label><input id="pw" type="password" value="admin1234"></div>
+    <div class="fg"><label class="fl">Email</label><input id="email" type="email" placeholder="you@email.com" autocomplete="email"></div>
+    <div class="fg"><label class="fl">Password</label><input id="pw" type="password" placeholder="Your password" autocomplete="current-password"></div>
     <div class="row"><button class="btn-primary" onclick="doLogin()">Log in</button><button class="btn-sec" onclick="doRegister()">Register new</button></div>
-    <p class="txs muted3" style="margin-top:12px">Seeded admin: admin@sociopost.app / admin1234</p>
   </div></div>`;
 }
 async function doLogin() {
