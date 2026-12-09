@@ -29,7 +29,7 @@ APP_URL=https://yourdomain.com          # used in emails, OAuth redirects
 DATABASE_URL=postgresql://...            # from the host's Postgres add-on
 REDIS_URL=redis://...                    # from the host's Redis add-on
 JWT_SECRET=<64+ random chars>            # openssl rand -hex 32
-ENCRYPTION_KEY=<64 hex chars = 32 bytes> # openssl rand -hex 32  (encrypts OAuth tokens)
+TOKEN_ENC_KEY=<64 hex chars = 32 bytes> # openssl rand -hex 32  (encrypts OAuth tokens)
 
 # Payments (Razorpay only)
 RAZORPAY_KEY_ID=rzp_test_xxx
@@ -54,7 +54,7 @@ S3_SECRET_ACCESS_KEY=...
 Generate secrets:
 ```bash
 openssl rand -hex 32   # JWT_SECRET
-openssl rand -hex 32   # ENCRYPTION_KEY
+openssl rand -hex 32   # TOKEN_ENC_KEY
 ```
 
 ## 3. Deploy on Railway (easiest)

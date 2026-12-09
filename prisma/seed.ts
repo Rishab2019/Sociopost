@@ -5,6 +5,12 @@ const db = new PrismaClient();
 const M = 1_000_000; // token million helper
 
 async function main() {
+  // Idempotency guard: the deploy runs this on every build. If the DB is already
+  // seeded (plans exist), skip so re-deploys don't error on duplicate inserts.
+  if ((await db.plan.count()) > 0) {
+    console.log("Database already seeded — skipping.");
+    return;
+  }
   // ---- Social platforms (free-first registry) ----
   const platforms: Array<any> = [
     { key: "ig", name: "Instagram", authMethod: "oauth2", apiCost: "free", needsApproval: true },
