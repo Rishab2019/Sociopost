@@ -40,9 +40,8 @@ export const YouTubeAdapter: PlatformAdapter = {
         method: "PUT",
         headers: { "Content-Type": contentType, ...(contentLength ? { "Content-Length": contentLength } : {}) },
         body: src.body as any,
-        // @ts-expect-error Node's undici needs duplex for a streaming body
         duplex: "half",
-      });
+      } as any);
       const data: any = await put.json().catch(() => ({}));
       if (!put.ok) return { ok: false, actionRequired: false, message: `YouTube upload ${put.status}: ${JSON.stringify(data).slice(0, 300)}` };
       if (!data.id) return { ok: false, actionRequired: false, message: "YouTube upload returned no video id" };
