@@ -36,6 +36,8 @@ const API = (() => {
     platforms: () => req("GET", "/accounts/platforms", null, false),
     accounts: () => req("GET", "/accounts"),
     connectManual: (b) => req("POST", "/accounts/connect", b),
+    blueskyConnect: (b) => req("POST", "/accounts/bluesky/connect", b),
+    accountDelete: (id) => req("DELETE", `/accounts/${id}`),
     oauthStart: (platform) => req("GET", `/oauth/${platform}/start`),
     aiCredits: () => req("GET", "/ai/credits"),
     aiText: (b) => req("POST", "/ai/text", b),

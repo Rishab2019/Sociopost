@@ -117,13 +117,24 @@ async function main() {
   // ---- AI providers & models (provider-independent; real rates editable in admin) ----
   const mock = await db.aIProvider.upsert({ where: { key: "mock" }, update: { name: "Mock (no key)" }, create: { key: "mock", name: "Mock (no key)" } });
   const openai = await db.aIProvider.upsert({ where: { key: "openai" }, update: { name: "OpenAI" }, create: { key: "openai", name: "OpenAI" } });
+  const anthropic = await db.aIProvider.upsert({ where: { key: "anthropic" }, update: { name: "Anthropic" }, create: { key: "anthropic", name: "Anthropic" } });
+  // Live text = Claude Haiku (economy) / Claude Sonnet (premium). Live images = gpt-image-1.
+  // The mock + legacy OpenAI-text rows are disabled so the router always selects the real
+  // model; with no API key set, each provider degrades to mock output at runtime (app still runs).
   const models = [
-    { providerId: mock.id, key: "mock-economy", kind: "text", tier: "economy", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6 },
-    { providerId: mock.id, key: "mock-premium", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10 },
-    { providerId: mock.id, key: "mock-image-eco", kind: "image", tier: "economy", perImageUsd: 0.03 },
-    { providerId: mock.id, key: "mock-image-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.06 },
-    { providerId: openai.id, key: "gpt-4o-mini", kind: "text", tier: "economy", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6 },
-    { providerId: openai.id, key: "gpt-premium", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10 },
+    // Mock + legacy rows kept but disabled (fallback only).
+    { providerId: mock.id, key: "mock-economy", kind: "text", tier: "economy", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6, enabled: false },
+    { providerId: mock.id, key: "mock-premium", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10, enabled: false },
+    { providerId: mock.id, key: "mock-image-eco", kind: "image", tier: "economy", perImageUsd: 0.03, enabled: false },
+    { providerId: mock.id, key: "mock-image-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.06, enabled: false },
+    { providerId: openai.id, key: "gpt-4o-mini", kind: "text", tier: "economy", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6, enabled: false },
+    { providerId: openai.id, key: "gpt-premium", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10, enabled: false },
+    // Live text models (Anthropic Claude).
+    { providerId: anthropic.id, key: "claude-3-5-haiku-latest", kind: "text", tier: "economy", inPerMTokUsd: 0.8, outPerMTokUsd: 4, enabled: true },
+    { providerId: anthropic.id, key: "claude-3-5-sonnet-latest", kind: "text", tier: "premium", inPerMTokUsd: 3, outPerMTokUsd: 15, enabled: true },
+    // Live image model (OpenAI gpt-image-1), split by plan tier via render quality.
+    { providerId: openai.id, key: "gpt-image-1-eco", kind: "image", tier: "economy", perImageUsd: 0.011, enabled: true },
+    { providerId: openai.id, key: "gpt-image-1-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.04, enabled: true },
   ];
   for (const m of models) {
     await db.aIModel.upsert({ where: { key: m.key }, update: m, create: m });

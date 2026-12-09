@@ -20,6 +20,7 @@ export const env = {
     economyModel: process.env.AI_ECONOMY_MODEL ?? "mock-economy",
     premiumModel: process.env.AI_PREMIUM_MODEL ?? "mock-premium",
     openaiKey: process.env.OPENAI_API_KEY ?? "",
+    anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
   },
   infraCostPerUser: parseFloat(process.env.INFRA_COST_PER_USER ?? "0.08"),
   isProd: process.env.NODE_ENV === "production",

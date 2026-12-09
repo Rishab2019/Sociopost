@@ -1,7 +1,9 @@
 import { env } from "../../../config/env";
 import { prisma } from "../../../lib/prisma";
+import { AnthropicTextProvider } from "./anthropic";
 import { MockImageProvider, MockTextProvider } from "./mock";
 import { OpenAITextProvider } from "./openai";
+import { OpenAIImageProvider } from "./openaiImage";
 import { ImageProvider, TextProvider } from "./types";
 
 /**
@@ -33,7 +35,8 @@ export async function resolveTextModel(tier: "economy" | "premium", premiumAllow
     : { modelKey: env.ai.economyModel, providerKey: "mock", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6, perImageUsd: 0 };
 
   let provider: TextProvider;
-  if (model.providerKey === "openai" && env.ai.openaiKey) provider = new OpenAITextProvider(model.modelKey);
+  if (model.providerKey === "anthropic" && env.ai.anthropicKey) provider = new AnthropicTextProvider(model.modelKey);
+  else if (model.providerKey === "openai" && env.ai.openaiKey) provider = new OpenAITextProvider(model.modelKey);
   else provider = new MockTextProvider();
   return { provider, model };
 }
@@ -47,6 +50,10 @@ export async function resolveImageModel(tier: "economy" | "advanced"): Promise<{
   const model: ResolvedModel = row
     ? { modelKey: row.key, providerKey: row.provider.key, inPerMTokUsd: 0, outPerMTokUsd: 0, perImageUsd: row.perImageUsd }
     : { modelKey: "mock-image", providerKey: "mock", inPerMTokUsd: 0, outPerMTokUsd: 0, perImageUsd: tier === "advanced" ? 0.06 : 0.03 };
-  // Only the mock image provider ships here; real ones (FLUX/Ideogram/Imagen) slot in the same way.
-  return { provider: new MockImageProvider(), model };
+  // Advanced plans render at higher quality; economy plans at low cost.
+  const quality: "low" | "medium" | "high" = tier === "advanced" ? "high" : "low";
+  let provider: ImageProvider;
+  if (model.providerKey === "openai" && env.ai.openaiKey) provider = new OpenAIImageProvider(model.modelKey, quality);
+  else provider = new MockImageProvider();
+  return { provider, model };
 }

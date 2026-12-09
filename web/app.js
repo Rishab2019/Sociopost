@@ -345,34 +345,87 @@ async function doPublish(action) {
 }
 
 // ---------- Accounts ----------
+// Networks that post for real with NO platform approval and no central API key —
+// each user supplies their own credential. These work today.
+const READY_NOW = ["bs", "ms", "tg", "dc"];
+// Per-network connect form: the fields to collect and how to send them.
+const CONNECT_SPECS = {
+  bs: {
+    help: "In the Bluesky app: Settings → App Passwords → Add App Password. Paste that here (not your main password).",
+    fields: [
+      { id: "bs_id", label: "Handle", placeholder: "name.bsky.social" },
+      { id: "bs_pw", label: "App password", placeholder: "xxxx-xxxx-xxxx-xxxx", type: "password" },
+    ],
+    submit: () => API.blueskyConnect({ identifier: val("bs_id"), appPassword: val("bs_pw") }),
+  },
+  ms: {
+    help: "In Mastodon (web): Preferences → Development → New application → give it write scope → copy 'Your access token'.",
+    fields: [
+      { id: "ms_inst", label: "Instance", placeholder: "mastodon.social" },
+      { id: "ms_tok", label: "Access token", placeholder: "paste token", type: "password" },
+      { id: "ms_handle", label: "Handle (display)", placeholder: "@you@mastodon.social" },
+    ],
+    submit: () => API.connectManual({ platformKey: "ms", handle: val("ms_handle") || val("ms_inst"), externalId: val("ms_inst").replace(/^https?:\/\//, ""), accessToken: val("ms_tok") }),
+  },
+  tg: {
+    help: "Create a bot with @BotFather to get a bot token. Add the bot to your channel as an admin, then enter the channel as @name (or a numeric chat id).",
+    fields: [
+      { id: "tg_tok", label: "Bot token", placeholder: "123456:ABC-DEF…", type: "password" },
+      { id: "tg_chat", label: "Channel / chat", placeholder: "@mychannel" },
+    ],
+    submit: () => API.connectManual({ platformKey: "tg", handle: val("tg_chat"), externalId: val("tg_chat"), accessToken: val("tg_tok") }),
+  },
+  dc: {
+    help: "In Discord: Server/Channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL. Paste it here.",
+    fields: [
+      { id: "dc_hook", label: "Webhook URL", placeholder: "https://discord.com/api/webhooks/…", type: "password" },
+      { id: "dc_handle", label: "Name (display)", placeholder: "My Discord channel" },
+    ],
+    submit: () => API.connectManual({ platformKey: "dc", handle: val("dc_handle") || "Discord channel", accessToken: val("dc_hook") }),
+  },
+};
+const val = (id) => ($(id)?.value || "").trim();
+
 function renderAccounts(v) {
+  const ready = S.platforms.filter((p) => READY_NOW.includes(p.key));
+  const approval = S.platforms.filter((p) => !READY_NOW.includes(p.key));
   v.innerHTML = `<div class="card">
     <h2 style="font-size:16px;margin-bottom:10px">Connected accounts</h2>
-    <div class="list">${S.accounts.length ? S.accounts.map((a) => `<div class="between"><div><span class="fb tsm">${esc(a.handle)}</span> <span class="txs muted3">${esc(a.platform.name)}</span></div><span class="badge ${a.status === "connected" ? "b-pos" : "b-warn"}">${esc(a.status)}</span></div>`).join("") : `<p class="muted tsm">None yet.</p>`}</div>
+    <div class="list">${S.accounts.length ? S.accounts.map((a) => `<div class="between"><div><span class="fb tsm">${esc(a.handle)}</span> <span class="txs muted3">${esc(a.platform.name)}</span></div><div class="row"><span class="badge ${a.status === "connected" ? "b-pos" : "b-warn"}">${esc(a.status)}</span><button class="btn-ghost btn-sm" onclick="removeAccount('${a.id}')">Remove</button></div></div>`).join("") : `<p class="muted tsm">None yet — connect one below.</p>`}</div>
   </div>
   <div class="card">
-    <h2 style="font-size:16px;margin-bottom:10px">Connect a network</h2>
-    <p class="muted tsm" style="margin-bottom:10px">OAuth needs a configured developer app. For local testing, use manual connect with a token.</p>
-    <div class="grid2">
-      <div class="fg"><label class="fl">Network</label><select id="plat">${S.platforms.map((p) => `<option value="${p.key}">${esc(p.name)}</option>`).join("")}</select></div>
-      <div class="fg"><label class="fl">Handle</label><input id="handle" value="@mybrand"></div>
-    </div>
-    <div class="fg"><label class="fl">Access token (demo)</label><input id="tok" value="demo-token"></div>
-    <div class="row"><button class="btn-primary" onclick="connectManual()">Connect (manual)</button><button class="btn-sec" onclick="connectOAuth()">Start OAuth</button></div>
+    <div class="between" style="margin-bottom:6px"><h2 style="font-size:16px">Connect a network — ready now</h2><span class="badge b-pos">no approval needed</span></div>
+    <p class="muted tsm" style="margin-bottom:10px">These publish for real right away using your own account credential. Nothing is shared with other users.</p>
+    <div class="fg"><label class="fl">Network</label><select id="rnplat" onchange="renderConnectFields()">${ready.map((p) => `<option value="${p.key}">${esc(p.name)}</option>`).join("")}</select></div>
+    <div id="connectFields"></div>
+    <div id="connectHelp" class="txs muted3" style="margin:4px 0 10px"></div>
+    <div class="row"><button class="btn-primary" onclick="doReadyConnect()">Connect</button></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:16px;margin-bottom:8px">Other networks</h2>
+    <p class="muted tsm">${approval.map((p) => esc(p.name)).join(", ")} need an approved developer app (platform review) before they can post. They switch on here automatically once approval is in place.</p>
   </div>`;
+  renderConnectFields();
 }
-async function connectManual() {
+function renderConnectFields() {
+  const key = $("rnplat")?.value || READY_NOW[0];
+  const spec = CONNECT_SPECS[key]; if (!spec) return;
+  $("connectFields").innerHTML = spec.fields.map((f) => `<div class="fg"><label class="fl">${esc(f.label)}</label><input id="${f.id}" type="${f.type || "text"}" placeholder="${esc(f.placeholder || "")}"></div>`).join("");
+  $("connectHelp").innerHTML = "ℹ " + esc(spec.help);
+}
+async function doReadyConnect() {
+  const key = $("rnplat")?.value; const spec = CONNECT_SPECS[key]; if (!spec) return;
+  const missing = spec.fields.find((f) => !val(f.id));
+  if (missing) return toast(`Enter ${missing.label}`);
   await guard(async () => {
-    await API.connectManual({ platformKey: $("plat").value, handle: $("handle").value, accessToken: $("tok").value });
+    await spec.submit();
     S.accounts = await API.accounts();
-    toast("Account connected"); renderTab();
+    toast("Connected — you can post to it from Compose");
+    renderTab();
   });
 }
-async function connectOAuth() {
-  await guard(async () => {
-    const r = await API.oauthStart($("plat").value);
-    window.open(r.authorizeUrl, "_blank");
-  });
+async function removeAccount(id) {
+  await guard(async () => { await API.accountDelete(id); S.accounts = await API.accounts(); toast("Removed"); renderTab(); });
 }
 
 // ---------- AI ----------
@@ -450,8 +503,9 @@ async function doRedeem() {
 
 // ---------- boot ----------
 window.go = go; window.logout = logout; window.doLogin = doLogin; window.doRegister = doRegister;
-window.doValidate = doValidate; window.doPublish = doPublish; window.connectManual = connectManual;
-window.connectOAuth = connectOAuth; window.genText = genText; window.genImage = genImage;
+window.doValidate = doValidate; window.doPublish = doPublish;
+window.renderConnectFields = renderConnectFields; window.doReadyConnect = doReadyConnect; window.removeAccount = removeAccount;
+window.genText = genText; window.genImage = genImage;
 window.doRedeem = doRedeem; window.doCheckout = doCheckout;
 window.onPickFiles = onPickFiles; window.removeMedia = removeMedia; window.refreshMediaHint = refreshMediaHint;
 window.saveToLibrary = saveToLibrary; window.attachFromLibrary = attachFromLibrary; window.deleteLibrary = deleteLibrary;
