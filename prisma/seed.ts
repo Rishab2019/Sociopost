@@ -5,10 +5,21 @@ const db = new PrismaClient();
 const M = 1_000_000; // token million helper
 
 async function main() {
-  // Idempotency guard: the deploy runs this on every build. If the DB is already
-  // seeded (plans exist), skip so re-deploys don't error on duplicate inserts.
+  // Admin credentials come from env so the real password is never in the (public)
+  // repo. Set ADMIN_PASSWORD in the host's environment; the fallback is for local
+  // dev only. This runs on every deploy, so it also rotates the password to match.
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@sociopostai.com").toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD || "admin1234";
+  const adminHash = await bcrypt.hash(adminPassword, 10);
+  const admin = await db.user.upsert({
+    where: { email: adminEmail },
+    update: { passwordHash: adminHash, role: Role.ADMIN },
+    create: { email: adminEmail, passwordHash: adminHash, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
+  });
+
+  // Idempotency guard: skip the rest if already seeded (admin above is always synced).
   if ((await db.plan.count()) > 0) {
-    console.log("Database already seeded — skipping.");
+    console.log("Database already seeded — admin credentials synced from env.");
     return;
   }
   // ---- Social platforms (free-first registry) ----
@@ -93,14 +104,7 @@ async function main() {
     await db.aIModel.upsert({ where: { key: m.key }, update: m, create: m });
   }
 
-  // ---- Admin user + demo workspace on the Creator plan ----
-  const adminPass = await bcrypt.hash("admin1234", 10);
-  const admin = await db.user.upsert({
-    where: { email: "admin@sociopostai.com" },
-    update: {},
-    create: { email: "admin@sociopostai.com", passwordHash: adminPass, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
-  });
-
+  // ---- Demo workspace on the Creator plan (uses the admin user created above) ----
   const creator = await db.plan.findUniqueOrThrow({ where: { key: "creator" } });
   const existing = await db.workspace.findFirst({ where: { name: "Demo Brand" } });
   if (!existing) {
@@ -140,7 +144,7 @@ async function main() {
     await db.appSumoCode.upsert({ where: { code: c.code }, update: {}, create: c });
   }
 
-  console.log("Seed complete. Admin login: admin@sociopostai.com / admin1234");
+  console.log("Seed complete. Admin:", adminEmail);
 }
 
 main()
