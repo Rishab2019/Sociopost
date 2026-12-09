@@ -66,7 +66,7 @@ export async function reserveText(workspaceId: string, est: TextResources, actor
   const F = textFields(tier);
   return prisma.$transaction(async (tx) => {
     const w = await walletFor(workspaceId, tx);
-    if (w[F.inRem] < est.textIn || w[F.outRem] < est.textOut) {
+    if ((w as any)[F.inRem] < est.textIn || (w as any)[F.outRem] < est.textOut) {
       throw new AppError(402, F.msg); // triggers the upgrade flow client-side
     }
     const updated = await tx.creditWallet.update({
@@ -78,8 +78,8 @@ export async function reserveText(workspaceId: string, est: TextResources, actor
     });
     await tx.creditLedger.createMany({
       data: [
-        { walletId: w.id, kind: "reserve", resource: F.resIn, amount: -est.textIn, balanceAfter: updated[F.inRem], actor, reason: `reservation:${reservation.id}` },
-        { walletId: w.id, kind: "reserve", resource: F.resOut, amount: -est.textOut, balanceAfter: updated[F.outRem], actor, reason: `reservation:${reservation.id}` },
+        { walletId: w.id, kind: "reserve", resource: F.resIn, amount: -est.textIn, balanceAfter: (updated as any)[F.inRem], actor, reason: `reservation:${reservation.id}` },
+        { walletId: w.id, kind: "reserve", resource: F.resOut, amount: -est.textOut, balanceAfter: (updated as any)[F.outRem], actor, reason: `reservation:${reservation.id}` },
       ],
     });
     return { reservationId: reservation.id, walletId: w.id };
@@ -106,8 +106,8 @@ export async function finalizeText(
     await tx.creditReservation.update({ where: { id: r.id }, data: { status: "finalized", resolvedAt: new Date() } });
     await tx.creditLedger.createMany({
       data: [
-        { walletId: r.walletId, kind: "finalize", resource: F.resIn, amount: refundIn, balanceAfter: w[F.inRem], actor, reason: `reservation:${r.id}` },
-        { walletId: r.walletId, kind: "finalize", resource: F.resOut, amount: refundOut, balanceAfter: w[F.outRem], actor, reason: `reservation:${r.id}` },
+        { walletId: r.walletId, kind: "finalize", resource: F.resIn, amount: refundIn, balanceAfter: (w as any)[F.inRem], actor, reason: `reservation:${r.id}` },
+        { walletId: r.walletId, kind: "finalize", resource: F.resOut, amount: refundOut, balanceAfter: (w as any)[F.outRem], actor, reason: `reservation:${r.id}` },
       ],
     });
   });
@@ -126,8 +126,8 @@ export async function releaseText(reservationId: string, est: TextResources, act
     await tx.creditReservation.update({ where: { id: r.id }, data: { status: "released", resolvedAt: new Date() } });
     await tx.creditLedger.createMany({
       data: [
-        { walletId: r.walletId, kind: "refund", resource: F.resIn, amount: est.textIn, balanceAfter: w[F.inRem], actor, reason: `released:${r.id}` },
-        { walletId: r.walletId, kind: "refund", resource: F.resOut, amount: est.textOut, balanceAfter: w[F.outRem], actor, reason: `released:${r.id}` },
+        { walletId: r.walletId, kind: "refund", resource: F.resIn, amount: est.textIn, balanceAfter: (w as any)[F.inRem], actor, reason: `released:${r.id}` },
+        { walletId: r.walletId, kind: "refund", resource: F.resOut, amount: est.textOut, balanceAfter: (w as any)[F.outRem], actor, reason: `released:${r.id}` },
       ],
     });
   });
