@@ -79,9 +79,20 @@ app.use("/api/admin", adminRouter);
 // Marketing landing page at "/", the signed-in app at "/app". Shared static
 // assets (css/js) are served from the same web/ folder.
 const webDir = path.join(__dirname, "..", "web");
-app.get("/", (_req, res) => res.sendFile(path.join(webDir, "landing.html")));
-app.get("/app", (_req, res) => res.sendFile(path.join(webDir, "index.html")));
-app.use(express.static(webDir));
+// Always revalidate the HTML shell so a new deploy is picked up immediately
+// (no stale cached page serving an old app.js).
+const HTML_NO_CACHE = "no-cache, no-store, must-revalidate";
+app.get("/", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "landing.html")); });
+app.get("/app", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "index.html")); });
+// Static JS/CSS: force the browser to revalidate (fast 304 when unchanged, fresh
+// bytes the moment a deploy changes them) instead of silently serving a stale copy.
+app.use(express.static(webDir, {
+  etag: true,
+  lastModified: true,
+  setHeaders: (res, filePath) => {
+    if (/\.(js|css|html)$/.test(filePath)) res.setHeader("Cache-Control", "no-cache, must-revalidate");
+  },
+}));
 
 app.use("/api", notFound);
 app.use(errorHandler);
