@@ -39,6 +39,9 @@ app.use(
         // 'unsafe-inline' is needed for the served pages' inline event handlers
         // and the landing page's inline script/styles; plus Razorpay + Google Fonts.
         "script-src": ["'self'", "'unsafe-inline'", "https://checkout.razorpay.com"],
+        // Allow inline event handlers (onclick=...) used throughout the SPA.
+        // Without this, helmet's default script-src-attr 'none' blocks every button.
+        "script-src-attr": ["'unsafe-inline'"],
         "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         "font-src": ["'self'", "https://fonts.gstatic.com"],
         "frame-src": ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"],

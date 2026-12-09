@@ -17,9 +17,34 @@ async function main() {
     create: { email: adminEmail, passwordHash: adminHash, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
   });
 
+  // Admin = unlimited: bump every workspace the admin owns to huge allowances so
+  // nothing is ever gated or charged for them. Runs each deploy (idempotent).
+  const BIG = 1_000_000;
+  const adminWs = await db.workspaceMember.findMany({ where: { userId: admin.id }, select: { workspaceId: true } });
+  for (const m of adminWs) {
+    await db.entitlement.updateMany({
+      where: { workspaceId: m.workspaceId },
+      data: {
+        maxAccounts: 100000, maxWorkspaces: 100000, maxUsers: 100000, monthlyUnits: BIG,
+        textInTokens: BigInt(1000 * M), textOutTokens: BigInt(1000 * M),
+        premiumTextInTokens: BigInt(1000 * M), premiumTextOutTokens: BigInt(1000 * M),
+        economyImages: BIG, advancedImages: BIG, adaptivePosts: BIG, storedMedia: BIG,
+        premiumModels: true, storageMb: BIG,
+      },
+    });
+    await db.creditWallet.updateMany({
+      where: { workspaceId: m.workspaceId },
+      data: {
+        unitsRemaining: BIG, adaptiveRemaining: BIG, economyImages: BIG, advancedImages: BIG,
+        textInRemaining: BigInt(1000 * M), textOutRemaining: BigInt(1000 * M),
+        premiumTextInRemaining: BigInt(1000 * M), premiumTextOutRemaining: BigInt(1000 * M),
+      },
+    });
+  }
+
   // Idempotency guard: skip the rest if already seeded (admin above is always synced).
   if ((await db.plan.count()) > 0) {
-    console.log("Database already seeded — admin credentials synced from env.");
+    console.log("Database already seeded — admin synced, admin workspaces set to unlimited.");
     return;
   }
   // ---- Social platforms (free-first registry) ----
