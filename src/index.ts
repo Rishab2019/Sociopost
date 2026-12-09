@@ -26,6 +26,9 @@ import { billingRouter, razorpayWebhook } from "./modules/billing/billing.routes
 };
 
 const app = express();
+// Render (and most hosts) sit behind a reverse proxy that sets X-Forwarded-For.
+// Trust it so express-rate-limit can read the real client IP instead of throwing.
+app.set("trust proxy", 1);
 // Allow the Razorpay Checkout script/frame on the served web app; everything else
 // stays same-origin. API-only deployments are unaffected.
 app.use(

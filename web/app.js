@@ -68,28 +68,57 @@ async function doCheckout(kind, key) {
 }
 
 // ---------- Auth ----------
+let authMode = "login";
+const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+function authError(msg) { const el = $("authErr"); if (el) el.textContent = msg || ""; }
 function renderAuth() {
+  const isReg = authMode === "register";
   document.body.innerHTML = `<div class="auth"><div class="card">
     <h1 style="font-size:22px;margin-bottom:4px">✦ SocioPost</h1>
-    <p class="muted tsm" style="margin-bottom:16px">Sign in or create an account.</p>
-    <div class="fg"><label class="fl">Email</label><input id="email" type="email" placeholder="you@email.com" autocomplete="email"></div>
-    <div class="fg"><label class="fl">Password</label><input id="pw" type="password" placeholder="Your password" autocomplete="current-password"></div>
-    <div class="row"><button class="btn-primary" onclick="doLogin()">Log in</button><button class="btn-sec" onclick="doRegister()">Register new</button></div>
+    <p class="muted tsm" style="margin-bottom:16px">${isReg ? "Create your free account." : "Welcome back — sign in to continue."}</p>
+    <form id="authForm" novalidate>
+      ${isReg ? `<div class="fg"><label class="fl">Name</label><input id="name" type="text" placeholder="Your name" autocomplete="name"></div>` : ""}
+      <div class="fg"><label class="fl">Email</label><input id="email" type="email" placeholder="you@email.com" autocomplete="email"></div>
+      <div class="fg"><label class="fl">Password</label><input id="pw" type="password" placeholder="${isReg ? "At least 8 characters" : "Your password"}" autocomplete="${isReg ? "new-password" : "current-password"}"></div>
+      ${isReg ? `<div class="fg"><label class="fl">Workspace name <span class="muted3">(optional)</span></label><input id="wsname" type="text" placeholder="My workspace"></div>` : ""}
+      <div id="authErr" class="txs" style="color:#c0392b;min-height:18px;margin:2px 0 8px"></div>
+      <button class="btn-primary" type="submit" style="width:100%">${isReg ? "Create account" : "Log in"}</button>
+    </form>
+    <p class="txs muted3" style="margin-top:14px">${isReg ? "Already have an account?" : "New to SocioPost?"} <a href="#" id="authToggle" style="color:var(--accent);font-weight:600">${isReg ? "Sign in" : "Create one"}</a></p>
   </div></div>`;
+  $("authToggle").addEventListener("click", (e) => { e.preventDefault(); authMode = isReg ? "login" : "register"; renderAuth(); });
+  $("authForm").addEventListener("submit", (e) => { e.preventDefault(); isReg ? doRegister() : doLogin(); });
 }
 async function doLogin() {
-  await guard(async () => {
-    const r = await API.login({ email: $("email").value, password: $("pw").value });
+  const email = ($("email").value || "").trim();
+  const pw = $("pw").value || "";
+  if (!validEmail(email)) return authError("Enter a valid email address.");
+  if (!pw) return authError("Enter your password.");
+  authError("");
+  try {
+    const r = await API.login({ email, password: pw });
     API.setToken(r.token); API.setWs(r.workspaces[0]?.id);
     await loadApp();
-  });
+  } catch (e) {
+    authError(e.status === 401 ? "Wrong email or password." : (e.message || "Couldn't sign in — please try again."));
+  }
 }
 async function doRegister() {
-  await guard(async () => {
-    const r = await API.register({ email: $("email").value, password: $("pw").value, workspaceName: "My workspace" });
+  const name = ($("name").value || "").trim();
+  const email = ($("email").value || "").trim();
+  const pw = $("pw").value || "";
+  const ws = ($("wsname").value || "").trim();
+  if (!name) return authError("Please enter your name.");
+  if (!validEmail(email)) return authError("Enter a valid email address.");
+  if (pw.length < 8) return authError("Password must be at least 8 characters.");
+  authError("");
+  try {
+    const r = await API.register({ email, password: pw, name, workspaceName: ws || "My workspace" });
     API.setToken(r.token); API.setWs(r.workspaces[0]?.id);
     await loadApp();
-  });
+  } catch (e) {
+    authError(e.status === 409 ? "That email is already registered — try signing in." : (e.message || "Couldn't create account — please try again."));
+  }
 }
 function logout() { API.setToken(""); API.setWs(""); renderAuth(); }
 
