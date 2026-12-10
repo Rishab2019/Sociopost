@@ -204,6 +204,7 @@ async function renderDashboard(v) {
   ];
   const recent = posts.slice(0, 6);
   v.innerHTML = `
+    <div class="card" style="background:var(--accent-wash);border-color:#c9d0ff;margin-bottom:16px"><div class="between"><div><span class="fb tsm">🚀 More social networks coming soon</span><div class="txs muted" style="margin-top:2px">Reddit, Pinterest, Tumblr & VK are next — with Instagram, X, LinkedIn, TikTok, Facebook & YouTube in platform review. Live today: Bluesky, Mastodon, Telegram, Discord, WordPress, LINE.</div></div><button class="btn-sec btn-sm" onclick="go('accounts')">See networks</button></div></div>
     <div class="between" style="margin-bottom:14px"><h2 style="font-size:19px">Welcome back${S.user.name ? ", " + esc(S.user.name.split(" ")[0]) : ""}</h2>
       <div class="row"><button class="btn-sec" onclick="go('ai')">✨ Generate with AI</button><button class="btn-primary" onclick="go('compose')">+ Create post</button></div></div>
     <div class="statgrid">${stats.map(([l, n, t]) => `<button class="stat" onclick="go('${t}')"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></button>`).join("")}</div>
@@ -457,6 +458,8 @@ async function doPublish(action) {
 // Networks that post for real with NO platform approval and no central API key —
 // each user supplies their own credential. These work today.
 const READY_NOW = ["bs", "ms", "tg", "dc", "wp", "ln"];
+// Built, flip on once a developer app is registered + keys are set (no formal review).
+const OAUTH_SOON = ["rd", "tu", "vk", "pi"];
 // Per-network connect form: the fields to collect and how to send them.
 const CONNECT_SPECS = {
   bs: {
@@ -519,7 +522,8 @@ const val = (id) => ($(id)?.value || "").trim();
 
 function renderAccounts(v) {
   const ready = S.platforms.filter((p) => READY_NOW.includes(p.key));
-  const approval = S.platforms.filter((p) => !READY_NOW.includes(p.key));
+  const soon = S.platforms.filter((p) => OAUTH_SOON.includes(p.key));
+  const approval = S.platforms.filter((p) => !READY_NOW.includes(p.key) && !OAUTH_SOON.includes(p.key));
   v.innerHTML = `<div class="card">
     <h2 style="font-size:16px;margin-bottom:10px">Connected accounts</h2>
     <div class="list">${S.accounts.length ? S.accounts.map((a) => `<div class="between"><div><span class="fb tsm">${esc(a.handle)}</span> <span class="txs muted3">${esc(a.platform.name)}</span></div><div class="row"><span class="badge ${a.status === "connected" ? "b-pos" : "b-warn"}">${esc(a.status)}</span><button class="btn-ghost btn-sm" onclick="removeAccount('${a.id}')">Remove</button></div></div>`).join("") : `<p class="muted tsm">None yet — connect one below.</p>`}</div>
@@ -533,8 +537,11 @@ function renderAccounts(v) {
     <div class="row"><button class="btn-primary" onclick="doReadyConnect()">Connect</button></div>
   </div>
   <div class="card">
-    <h2 style="font-size:16px;margin-bottom:8px">Other networks</h2>
-    <p class="muted tsm">${approval.map((p) => esc(p.name)).join(", ")} need an approved developer app (platform review) before they can post. They switch on here automatically once approval is in place.</p>
+    <div class="between" style="margin-bottom:8px"><h2 style="font-size:16px">Coming soon</h2><span class="badge b-warn">more networks</span></div>
+    <p class="muted tsm" style="margin-bottom:8px">Already built — these switch on here automatically as we finish connecting them.</p>
+    <div class="row" style="margin-bottom:10px">${soon.map((p) => `<span class="pill">${esc(p.name)} <span class="txs muted3">soon</span></span>`).join("")}</div>
+    <p class="muted txs" style="margin-bottom:6px">In platform review:</p>
+    <div class="row">${approval.map((p) => `<span class="pill">${esc(p.name)} <span class="txs muted3">in review</span></span>`).join("")}</div>
   </div>`;
   renderConnectFields();
 }

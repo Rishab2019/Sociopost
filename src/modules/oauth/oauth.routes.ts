@@ -29,6 +29,7 @@ oauthRouter.get("/:platform/start", authGuard, workspaceGuard, async (req, res) 
     redirect_uri: redirectUri(platform),
     scope: conf.scopes.join(" "),
     state,
+    ...(conf.authExtra || {}),
   });
   res.json({ authorizeUrl: `${conf.authUrl}?${params.toString()}` });
 });
@@ -51,14 +52,16 @@ oauthRouter.get("/:platform/callback", async (req, res) => {
     grant_type: "authorization_code",
     code,
     redirect_uri: redirectUri(platform),
-    client_id: conf.clientId,
-    client_secret: conf.clientSecret,
   });
-  const tokenRes = await fetch(conf.tokenUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body,
-  });
+  const headers: Record<string, string> = { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", "User-Agent": "SocioPost/1.0" };
+  if (conf.basicAuth) {
+    // Reddit (and similar) require client credentials via HTTP Basic auth, not in the body.
+    headers.Authorization = `Basic ${Buffer.from(`${conf.clientId}:${conf.clientSecret}`).toString("base64")}`;
+  } else {
+    body.set("client_id", conf.clientId);
+    body.set("client_secret", conf.clientSecret);
+  }
+  const tokenRes = await fetch(conf.tokenUrl, { method: "POST", headers, body });
   if (!tokenRes.ok) return res.status(502).send(`Token exchange failed: ${tokenRes.status}`);
   const token: any = await tokenRes.json();
 
