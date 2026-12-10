@@ -327,10 +327,11 @@ function Accounts(){
     :tab==='add'?`
       <div class="section-row">${ic('checkCircle','ico-sm')}<span class="card-title">Ready now — no approval needed</span><span class="badge b-pos ml-auto"><span class="dot"></span>live</span></div>
       <div class="g-auto mb3">${ready.map(p=>{const c=state.accounts.find(a=>a.p===p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">your own credential</div></div>${c?badge('connected'):`<button class="btn btn-secondary btn-sm" onclick="showConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>
-      <div class="section-row">${ic('clock','ico-sm')}<span class="card-title">Coming soon</span></div>
-      <div class="g-auto mb3">${soon.map(p=>`<div class="conn"${''}>${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">OAuth — switching on soon</div></div><span class="badge b-warn"><span class="dot"></span>soon</span></div>`).join('')}</div>
+      <div class="section-row">${ic('clock','ico-sm')}<span class="card-title">Connect via OAuth</span></div>
+      <div class="g-auto mb3">${soon.map(p=>{const c=state.accounts.find(a=>a.p===p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">sign in with ${platName(p.key)}</div></div>${c?badge('connected'):`<button class="btn btn-secondary btn-sm" onclick="oauthConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>
       <div class="section-row">${ic('shield','ico-sm')}<span class="card-title">In platform review</span></div>
-      <div class="g-auto">${review.map(p=>`<div class="conn">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">needs app review</div></div><span class="badge b-gray"><span class="dot"></span>in review</span></div>`).join('')}</div>`
+      <p class="muted tsm mb2">These connect the same way; the button activates once each network approves our app.</p>
+      <div class="g-auto">${review.map(p=>{const c=state.accounts.find(a=>a.p===p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">needs app review</div></div>${c?badge('connected'):`<button class="btn btn-secondary btn-sm" onclick="oauthConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>`
     :`<div class="note mb3">${ic('info')}<span>What each network supports and how it's approved. "Live" networks publish today; the rest switch on as approvals land.</span></div>
       <div class="tw"><table><thead><tr><th>Network</th><th style="text-align:center">Post</th><th style="text-align:center">Image</th><th style="text-align:center">Video</th><th style="text-align:center">Schedule</th><th>Access</th><th>Status</th></tr></thead><tbody>
         ${PLATS.map(p=>{const c=cap[p]||{};const y=x=>x?`<span class="mx-y">${ic('check','ico-sm')}</span>`:`<span class="mx-n">${ic('x','ico-sm')}</span>`;const st=READY_NOW.includes(p)?'<span class="badge b-pos"><span class="dot"></span>Live</span>':OAUTH_SOON.includes(p)?'<span class="badge b-warn"><span class="dot"></span>Soon</span>':'<span class="badge b-gray"><span class="dot"></span>Review</span>';
@@ -345,6 +346,7 @@ function setConnectPlat(k){ state.connectPlat=k; renderModal(); }
 async function doConnect(){ const spec=CONNECT_SPECS[state.connectPlat]; if(!spec)return; const miss=spec.fields.find(f=>!v(f.id)); if(miss)return toast('Missing field','Enter '+miss.label,'warning');
   await guard(async()=>{ await spec.submit(); state.accounts=(await API.accounts()).map(mapAccount); closeModal(); toast('Connected','You can now publish to it.','success'); render(); }); }
 async function removeAccount(id){ await guard(async()=>{ await API.accountDelete(id); state.accounts=(await API.accounts()).map(mapAccount); toast('Removed',''); render(); }); }
+async function oauthConnect(key){ try{ const r=await API.oauthStart(key); if(r&&r.authorizeUrl&&!r.authorizeUrl.startsWith('#')){ toast('Opening '+platName(key),'Redirecting to sign in…','info'); window.location.href=r.authorizeUrl; } else { toast(platName(key)+' not ready','Its developer app needs to be configured first.','info'); } }catch(e){ if(e.status===402)showUpgrade(e.message); else toast(platName(key)+' needs setup', e.message||'This network isn\'t configured yet.','info'); } }
 
 // ---------- compose ----------
 function connAccts(){ return state.accounts.filter(a=>a.status==='connected'); }
@@ -420,12 +422,14 @@ function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
       </div>
       <div class="card"><div class="card-head"><span class="card-title">Draft</span>${state.aiText?`<span class="badge b-pos"><span class="dot"></span>Ready</span>`:''}</div>
         ${state.aiText?`<div class="ai-out">${esc(state.aiText)}</div>
+          <div class="chips mt3">${[['refresh','Regenerate','genAI()'],['arrowDown','Shorten',"rewriteAI('short')"],['arrowUp','Expand',"rewriteAI('long')"],['wand','Improve',"rewriteAI('improve')"],['hash','Hashtags',"rewriteAI('tags')"]].map(([i,l,f])=>`<button class="btn btn-secondary btn-sm" onclick="${f}">${ic(i,'ico-sm')} ${l}</button>`).join('')}</div>
           <div class="flex gap2 mt3" style="padding-top:15px;border-top:1px solid var(--line)"><button class="btn btn-primary" onclick="sendToCompose()">${ic('send','ico-sm')} Use in composer</button><button class="btn btn-ghost" onclick="copyText()">${ic('copy','ico-sm')} Copy</button></div>`
         :comingSoon('spark','No draft yet','Fill in the brief and generate. You can edit before posting.')}
       </div>
     </div>
   </div></div>`; }
 async function genAI(){ if(state.aiBusy)return; state.aiBusy=true; render(); await guard(async()=>{ const prompt=(document.getElementById('ai_topic').value||'').trim(); const net=document.getElementById('ai_net').value; const tone=document.getElementById('ai_tone').value; const prem=document.getElementById('ai_prem')&&document.getElementById('ai_prem').checked; const r=await API.aiText({prompt:`Write a ${tone.toLowerCase()} ${platName(net)} post. ${prompt}`, tier:prem?'premium':'economy'}); state.aiText=r.text||''; state.credits=await API.aiCredits(); }); state.aiBusy=false; render(); }
+async function rewriteAI(action){ if(!state.aiText)return; await guard(async()=>{ const map={short:'Rewrite this social post shorter while keeping the key message. Return only the post:',long:'Expand this social post with a bit more detail and a stronger hook. Return only the post:',improve:'Improve the clarity and impact of this social post. Return only the post:',tags:'Add 4-6 relevant hashtags to the end of this social post, keeping the rest unchanged. Return only the post:'}; const r=await API.aiText({prompt:`${map[action]||map.improve}\n\n${state.aiText}`,tier:'economy'}); state.aiText=r.text||state.aiText; state.credits=await API.aiCredits(); render(); }); }
 function sendToCompose(){ state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
 function copyText(){ try{navigator.clipboard&&navigator.clipboard.writeText(state.aiText);}catch(e){} toast('Copied',''); }
 function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
@@ -553,9 +557,9 @@ function render(){ const root=document.getElementById('root'); if(!root||!state.
 async function boot(){ try{ await loadData(); render(); }catch(e){ if(e.status===401){ API.setToken(''); renderAuth('login'); } else { renderAuth('login'); } } }
 window.renderAuth=renderAuth; window.doLogin=doLogin; window.doSignup=doSignup; window.doRedeem=doRedeem;
 window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=toggleSidebar; window.logout=logout;
-window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.removeAccount=removeAccount; window.closeModal=closeModal;
+window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost;
-window.genAI=genAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
+window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
 window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade;
 
 if(API.isAuthed()) boot(); else renderAuth('login');
