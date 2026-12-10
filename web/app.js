@@ -1,656 +1,561 @@
-// SocioPost web app — vanilla SPA wired to the API. Served by Express at the same origin.
-const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "dashboard", specs: {}, media: [], library: null, calMonth: null };
-const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// ============================================================
+// SocioPost — premium SPA (Postly design) wired to the live API.
+// ============================================================
+const I = {
+  grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/>',
+  at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  checkCircle:'<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
+  spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/><circle cx="12" cy="12" r="2.4"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M7 15l3-4 3 3 4-6"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4.6 15H4.5a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V4.5a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.1a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.4 1z"/>',
+  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  dots:'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  trash:'<path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  refresh:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+  heart:'<path d="M20.8 5.6a5 5 0 0 0-7-.4l-.8.8-.8-.8a5 5 0 1 0-7 7l.8.8L12 21l6.9-7 .8-.8a5 5 0 0 0 .1-6.6z"/>',
+  message:'<path d="M21 11.5a8 8 0 0 1-11.6 7.1L3 21l2.4-6.4A8 8 0 1 1 21 11.5z"/>',
+  send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+  arrowR:'<path d="M5 12h14M13 5l7 7-7 7"/>',
+  arrowUp:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+  arrowDown:'<path d="M12 5v14M18 13l-6 6-6-6"/>',
+  layers:'<path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>',
+  key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.5 12.5 8-8M17 7l2 2M15 9l2 2"/>',
+  link:'<path d="M9 15l6-6M10.5 5.5 12 4a5 5 0 0 1 7 7l-1.5 1.5M13.5 18.5 12 20a5 5 0 0 1-7-7l1.5-1.5"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  gift:'<path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+  menu:'<path d="M3 12h18M3 6h18M3 18h18"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  wand:'<path d="m15 4 1 1M20 9l1 1M3 21l9-9M14 7l3 3M12.5 5.5 6 12l-3-3 6.5-6.5a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2z"/><path d="M18 2.5 19.5 4M22 6l-1.5 1.5M18 11l1.5 1.5"/>',
+};
+function ic(n, cls='ico'){ return `<svg class="${cls}" viewBox="0 0 24 24">${I[n]||''}</svg>`; }
 
-function toast(msg, kind = "info") {
-  const t = document.createElement("div");
-  t.className = "toast";
-  t.innerHTML = `<b class="${kind === "err" ? "" : ""}">${esc(msg)}</b>`;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3200);
+const BRAND = {
+  ig:{name:'Instagram',bg:'radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%)',svg:'<path fill="#fff" d="M12 2.2c3.2 0 3.6 0 4.8.07 1.2.05 1.8.25 2.2.42.56.22.96.48 1.38.9.42.42.68.82.9 1.38.17.4.37 1 .42 2.2.06 1.2.07 1.6.07 4.8s0 3.6-.07 4.8c-.05 1.2-.25 1.8-.42 2.2-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.4.17-1 .37-2.2.42-1.2.06-1.6.07-4.8.07s-3.6 0-4.8-.07c-1.2-.05-1.8-.25-2.2-.42a3.7 3.7 0 0 1-1.38-.9 3.7 3.7 0 0 1-.9-1.38c-.17-.4-.37-1-.42-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.07-4.8c.05-1.2.25-1.8.42-2.2.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.4-.17 1-.37 2.2-.42C8.4 2.2 8.8 2.2 12 2.2m0 1.98c-3.14 0-3.5.01-4.74.07-.9.04-1.38.2-1.7.32-.43.17-.74.37-1.06.69-.32.32-.52.63-.69 1.06-.12.32-.28.8-.32 1.7-.06 1.24-.07 1.6-.07 4.74s.01 3.5.07 4.74c.04.9.2 1.38.32 1.7.17.43.37.74.69 1.06.32.32.63.52 1.06.69.32.12.8.28 1.7.32 1.24.06 1.6.07 4.74.07s3.5-.01 4.74-.07c.9-.04 1.38-.2 1.7-.32.43-.17.74-.37 1.06-.69.32-.32.52-.63.69-1.06.12-.32.28-.8.32-1.7.06-1.24.07-1.6.07-4.74s-.01-3.5-.07-4.74c-.04-.9-.2-1.38-.32-1.7a2.85 2.85 0 0 0-.69-1.06 2.85 2.85 0 0 0-1.06-.69c-.32-.12-.8-.28-1.7-.32-1.24-.06-1.6-.07-4.74-.07m0 3.37a4.45 4.45 0 1 1 0 8.9 4.45 4.45 0 0 1 0-8.9m0 7.34a2.89 2.89 0 1 0 0-5.78 2.89 2.89 0 0 0 0 5.78m5.66-7.56a1.04 1.04 0 1 1-2.08 0 1.04 1.04 0 0 1 2.08 0"/>'},
+  fb:{name:'Facebook',bg:'#1877F2',svg:'<path fill="#fff" d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.1 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12"/>'},
+  li:{name:'LinkedIn',bg:'#0A66C2',svg:'<path fill="#fff" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46zM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14M7.12 20.45H3.56V9h3.56zM22.22 0H1.77C.8 0 0 .77 0 1.73v20.54C0 23.22.8 24 1.77 24h20.45c.98 0 1.78-.78 1.78-1.73V1.73C24 .77 23.2 0 22.22 0"/>'},
+  tw:{name:'X',bg:'#000',svg:'<path fill="#fff" d="M18.24 2.25h3.3l-7.22 8.26L23 21.75h-6.64l-5.2-6.8-5.96 6.8H1.9l7.73-8.84L1.25 2.25h6.82l4.7 6.22zm-1.16 17.52h1.83L7.01 4.13H5.04z"/>'},
+  tk:{name:'TikTok',bg:'#000',svg:'<path fill="#fff" d="M16.6 5.82a4.28 4.28 0 0 1-1.06-2.82h-3.3v12.9a2.6 2.6 0 1 1-2.6-2.6c.27 0 .53.04.78.12v-3.36a6 6 0 0 0-.78-.05 5.95 5.95 0 1 0 5.95 5.95V9.4a7.56 7.56 0 0 0 4.4 1.4V7.5a4.28 4.28 0 0 1-3.4-1.68z"/>'},
+  yt:{name:'YouTube',bg:'#FF0000',svg:'<path fill="#fff" d="M23.5 6.5a3 3 0 0 0-2.1-2.12C19.5 3.88 12 3.88 12 3.88s-7.5 0-9.4.5A3 3 0 0 0 .5 6.5 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.5 3 3 0 0 0 2.1 2.12c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.12A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.5M9.6 15.6V8.4l6.2 3.6z"/>'},
+  pi:{name:'Pinterest',bg:'#E60023',svg:'<path fill="#fff" d="M12 2a10 10 0 0 0-3.65 19.31c-.08-.78-.15-1.98.03-2.83.17-.77 1.1-4.9 1.1-4.9s-.28-.56-.28-1.4c0-1.3.76-2.28 1.7-2.28.8 0 1.19.6 1.19 1.32 0 .8-.51 2-.78 3.11-.22.93.47 1.69 1.38 1.69 1.66 0 2.94-1.75 2.94-4.28 0-2.24-1.61-3.8-3.9-3.8a4.05 4.05 0 0 0-4.23 4.06c0 .8.31 1.67.7 2.14a.28.28 0 0 1 .06.27l-.26 1.06c-.04.17-.14.21-.32.13-1.2-.56-1.94-2.3-1.94-3.7 0-3.02 2.19-5.79 6.32-5.79 3.32 0 5.9 2.37 5.9 5.53 0 3.3-2.08 5.96-4.97 5.96-.97 0-1.88-.5-2.19-1.1l-.6 2.27c-.21.83-.78 1.87-1.17 2.5A10 10 0 1 0 12 2"/>'},
+  th:{name:'Threads',bg:'#000',svg:'<path fill="#fff" d="M16.3 11.2c-.09-.04-.18-.08-.28-.12-.16-3-1.8-4.72-4.57-4.74h-.04c-1.65 0-3.03.7-3.87 1.99l1.52 1.04c.63-.95 1.6-1.15 2.35-1.15h.03c.93 0 1.64.27 2.1.8.33.4.56.94.67 1.63a12 12 0 0 0-2.65-.13c-2.67.15-4.39 1.71-4.27 3.87.06 1.1.6 2.04 1.54 2.65.78.5 1.8.75 2.86.69 1.4-.08 2.5-.61 3.26-1.59.58-.74.95-1.7 1.11-2.9.68.4 1.17.94 1.45 1.58.47 1.09.5 2.87-.96 4.32-1.27 1.27-2.8 1.82-5.11 1.84-2.56-.02-4.5-.84-5.75-2.44C4.27 16.3 3.66 14.2 3.64 12c.02-2.2.63-4.3 1.78-5.8C6.67 4.6 8.6 3.78 11.17 3.76c2.58.02 4.54.84 5.83 2.45.63.79 1.1 1.78 1.42 2.93l1.78-.48c-.38-1.42-.98-2.65-1.8-3.67C17.56 2.88 15.08 1.8 11.9 1.78h-.01C8.73 1.8 6.28 2.88 4.64 5c-1.46 1.9-2.22 4.44-2.24 7v.01c.02 2.56.78 5.1 2.24 7 1.64 2.12 4.1 3.2 7.26 3.22h.01c2.81-.02 4.79-.75 6.42-2.38 2.14-2.13 2.07-4.8 1.37-6.44-.5-1.17-1.47-2.13-2.8-2.76M11.73 15.7c-1.17.07-2.38-.46-2.44-1.6-.05-.84.6-1.78 2.52-1.9l.52-.01c.63 0 1.22.06 1.76.18-.2 2.52-1.38 3.27-2.36 3.33"/>'},
+  rd:{name:'Reddit',bg:'#FF4500',svg:'<path fill="#fff" d="M22 11.8c0-1.2-1-2.17-2.17-2.17-.57 0-1.1.23-1.48.6a7.3 7.3 0 0 0-3.9-1.23l.66-3.12 2.17.46a1.55 1.55 0 1 0 .16-1.03l-2.42-.51a.5.5 0 0 0-.6.39l-.74 3.47a7.4 7.4 0 0 0-3.96 1.2 2.17 2.17 0 1 0-2.4 3.55 4.2 4.2 0 0 0-.05.63c0 3.17 3.69 5.74 8.23 5.74s8.23-2.57 8.23-5.74c0-.2-.02-.4-.05-.6.52-.4.86-1.01.86-1.7M7.3 13.35a1.55 1.55 0 1 1 3.1 0 1.55 1.55 0 0 1-3.1 0m8.68 4.1c-1.06 1.06-3.1 1.14-3.7 1.14-.6 0-2.64-.08-3.7-1.14a.4.4 0 0 1 .57-.57c.67.67 2.1.9 3.13.9 1.03 0 2.46-.23 3.13-.9a.4.4 0 1 1 .57.57zm-.3-2.55a1.55 1.55 0 1 1 0-3.1 1.55 1.55 0 0 1 0 3.1"/>'},
+  tg:{name:'Telegram',bg:'#26A5E4',svg:'<path fill="#fff" d="M21.9 4.3 18.6 19.9c-.25 1.1-.9 1.37-1.83.85l-5.05-3.72-2.44 2.35c-.27.27-.5.5-1.02.5l.36-5.14 9.36-8.46c.4-.36-.09-.56-.63-.2L5.12 13.2.14 11.64c-1.08-.34-1.1-1.08.23-1.6L20.5 2.72c.9-.34 1.69.2 1.4 1.58"/>'},
+  bs:{name:'Bluesky',bg:'#0085FF',svg:'<path fill="#fff" d="M12 10.8C10.9 8.7 7.9 4.7 5.1 2.8 2.4.9 1.4 1.2.7 1.5 0 1.9 0 3 0 3.6c0 .7.4 5.5.6 6.3.8 2.6 3.5 3.5 6 3.2-3.7.5-7 1.9-2.7 6.7 4.8 5 6.5-1 7.4-4.1.9 3.1 1.9 8.9 7.2 4.1 4-4.1 1.1-6.2-2.6-6.7 2.5.3 5.2-.6 6-3.2.2-.8.6-5.6.6-6.3 0-.6 0-1.7-.7-2.1-.7-.3-1.7-.6-4.4 1.3-2.8 1.9-5.8 5.9-6.9 8z"/>'},
+  ms:{name:'Mastodon',bg:'#6364FF',svg:'<path fill="#fff" d="M21.3 5.3c-.3-2.4-2.4-4.3-4.9-4.7-.4-.06-2-.3-5.6-.3h-.03c-3.6 0-4.4.24-4.8.3-2.4.38-4.6 2.1-5.1 4.5-.26 1.2-.28 2.5-.24 3.7.07 1.7.08 3.4.24 5.1.1 1.1.3 2.2.57 3.3.5 2 2.5 3.6 4.4 4.3 2.1.73 4.3.85 6.4.35.24-.06.47-.13.7-.2.5-.17 1.1-.35 1.6-.66a.07.07 0 0 0 .03-.05v-1.6a.07.07 0 0 0-.08-.06c-1.3.3-2.7.46-4 .46-2.3 0-2.9-1.1-3.1-1.5-.14-.4-.23-.8-.26-1.2a.07.07 0 0 1 .08-.07c1.3.3 2.6.46 3.9.46.3 0 .6 0 .92-.01 1.3-.04 2.7-.1 4-.35l.1-.02c2-.4 3.9-1.6 4.1-4.6.01-.12.03-1.25.03-1.37 0-.42.14-3-.02-4.54M18 13.6h-2.1v-5c0-1-.45-1.6-1.35-1.6-1 0-1.5.63-1.5 1.9v2.7h-2V8.9c0-1.26-.5-1.9-1.5-1.9-.9 0-1.35.5-1.35 1.6v5H4.7V8.4c0-1 .26-1.84.8-2.44.55-.6 1.26-.9 2.15-.9 1 0 1.8.4 2.3 1.17l.5.86.52-.86c.5-.77 1.3-1.17 2.3-1.17.9 0 1.6.3 2.15.9.54.6.8 1.4.8 2.44z"/>'},
+  gb:{name:'Google Business',bg:'#4285F4',svg:'<path fill="#fff" d="M12 11v2.5h4.1c-.17 1-1.26 3-4.1 3a4.5 4.5 0 0 1 0-9c1.28 0 2.14.55 2.64 1.02l1.8-1.73C15.26 5.73 13.8 5 12 5a7 7 0 1 0 0 14c4.04 0 6.7-2.84 6.7-6.84 0-.46-.05-.8-.11-1.16z"/>'},
+  tu:{name:'Tumblr',bg:'#36465D',svg:'<path fill="#fff" d="M14.6 21.6c-3.3 0-5.8-1.7-5.8-5.8V9.5H6.3V6.7c2.6-.67 3.7-2.9 3.9-4.7h2.7v4.3h3.1v3.2h-3.1v5.6c0 1.3.65 1.8 1.7 1.8h1.5v3.6c-.4.06-1.9.1-1.5.1z"/>'},
+  sn:{name:'Snapchat',bg:'#FFFC00',svg:'<path fill="#000" d="M12 2c2.4 0 4.3 1.9 4.4 4.3l.1 2c0 .3.3.5.6.4l.9-.3c.5-.2 1 .5.6.9-.3.3-1.2.7-1.3 1.2-.1.4.5 1.3 1 2 .7 1 1.7 1.6 2.9 1.9.3.1.4.5.1.7-.6.4-1.7.5-2 1-.2.4.1 1 0 1.1-.2.2-1 0-1.7.1-.6.1-1 .9-1.6 1.2-.6.3-1.5-.1-2.4-.1-.9 0-1.4.6-2.3.6s-1.4-.6-2.3-.6c-.9 0-1.8.4-2.4.1-.6-.3-1-1.1-1.6-1.2-.7-.1-1.5.1-1.7-.1-.1-.1.2-.7 0-1.1-.3-.5-1.4-.6-2-1-.3-.2-.2-.6.1-.7a4.9 4.9 0 0 0 2.9-1.9c.5-.7 1.1-1.6 1-2-.1-.5-1-.9-1.3-1.2-.4-.4.1-1.1.6-.9l.9.3c.3.1.6-.1.6-.4l.1-2C7.7 3.9 9.6 2 12 2"/>'},
+  dc:{name:'Discord',bg:'#5865F2',svg:'<path fill="#fff" d="M19.3 5.4A17 17 0 0 0 15.1 4l-.2.4a15 15 0 0 1 3.7 1.2 14 14 0 0 0-12.3 0A15 15 0 0 1 10 4.4L9.8 4a17 17 0 0 0-4.2 1.4C2.9 9.4 2.2 13.3 2.5 17.1a17 17 0 0 0 5.2 2.6l.4-.6a11 11 0 0 1-1.9-.9l.46-.36a12 12 0 0 0 10.3 0l.47.36c-.6.36-1.24.66-1.9.9l.4.6a17 17 0 0 0 5.2-2.6c.4-4.4-.67-8.26-2.8-11.7M8.9 14.8c-1 0-1.86-.93-1.86-2.08S7.87 10.64 8.9 10.64s1.88.94 1.86 2.08c0 1.15-.84 2.08-1.86 2.08m6.2 0c-1.02 0-1.86-.93-1.86-2.08s.83-2.08 1.86-2.08 1.88.94 1.86 2.08c0 1.15-.83 2.08-1.86 2.08"/>'},
+  vk:{name:'VK',bg:'#0077FF',svg:'<path fill="#fff" d="M13 17c-5.4 0-8.5-3.7-8.6-9.8h2.7c.1 4.5 2 6.4 3.6 6.8V7.2h2.5v3.9c1.5-.16 3.2-1.9 3.7-3.9h2.5a7.4 7.4 0 0 1-3.4 4.9c1.8 1 3 2.6 3.6 4.9h-2.8c-.4-1.4-1.4-2.9-3.2-3.1V17z"/>'},
+  ln:{name:'LINE',bg:'#06C755',svg:'<path fill="#fff" d="M22 10.3C22 5.9 17.5 2.3 12 2.3S2 5.9 2 10.3c0 3.95 3.6 7.26 8.46 7.9.33.07.78.22.9.5.1.26.06.66.03.92l-.14.88c-.05.26-.2 1.02.9.55 1.1-.46 5.9-3.48 8.06-5.95 1.48-1.63 2.2-3.28 2.2-5.2zM8.1 12.9h-2a.5.5 0 0 1-.53-.52V8.4a.53.53 0 0 1 1.06 0v3.45h1.47a.53.53 0 0 1 0 1.05m2.07-.52a.53.53 0 0 1-1.05 0V8.4a.53.53 0 0 1 1.05 0zm4.76 0a.53.53 0 0 1-.95.32l-2.04-2.78v2.46a.53.53 0 0 1-1.06 0V8.4a.53.53 0 0 1 .95-.32l2.05 2.78V8.4a.53.53 0 0 1 1.05 0zm3.35-2.5a.53.53 0 0 1 0 1.05h-1.47v.92h1.47a.53.53 0 0 1 0 1.05h-2a.53.53 0 0 1-.52-.52V8.4a.53.53 0 0 1 .53-.53h2a.53.53 0 0 1 0 1.06h-1.48v.92z"/>'},
+  md:{name:'Medium',bg:'#000',svg:'<path fill="#fff" d="M4.4 7.5a.9.9 0 0 0-.3-.76L2 4.2v-.3h6.3l4.9 10.7L17.5 3.9H23v.3l-1.8 1.7a.5.5 0 0 0-.2.5v12.9a.5.5 0 0 0 .2.5l1.8 1.7v.3h-8.8v-.3l1.8-1.8c.2-.18.2-.23.2-.5V8.3l-5 12.6h-.68L4.7 8.3v8.44c-.05.36.07.72.33.98l2.4 2.9v.3H.6v-.3l2.4-2.9a1.1 1.1 0 0 0 .3-.98z"/>'},
+  wp:{name:'WordPress',bg:'#21759B',svg:'<path fill="#fff" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M3 12c0-1.3.28-2.54.78-3.66l4.3 11.78A9 9 0 0 1 3 12m9 9c-.88 0-1.74-.13-2.55-.37l2.7-7.87 2.77 7.6.06.14A9 9 0 0 1 12 21m1.24-13.23c.54-.03 1.03-.09 1.03-.09.48-.06.43-.77-.06-.74 0 0-1.46.11-2.4.11-.88 0-2.37-.11-2.37-.11-.49-.03-.55.7-.06.74 0 0 .46.06.95.09l1.4 3.85-1.97 5.9L6.9 7.77c.55-.03 1.04-.09 1.04-.09.48-.06.43-.77-.06-.74 0 0-1.46.11-2.4.11l-.42-.01A9 9 0 0 1 12 3a9 9 0 0 1 6.78 3.08l-.17-.01c-.88 0-1.5.77-1.5 1.59 0 .74.42 1.36.88 2.1.35.6.76 1.36.76 2.46 0 .77-.3 1.65-.68 2.9l-.9 2.98zM19.5 8.3A9 9 0 0 1 16.4 20l2.76-7.98c.52-1.3.68-2.33.68-3.26 0-.16 0-.3-.03-.46z"/>'},
+};
+const PLATS = ['ig','fb','li','tw','pi','tk','yt','th','rd','tg','bs','ms','gb','tu','sn','dc','vk','ln','md','wp'];
+function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span class="${cls}" title="${b.name}" style="background:${b.bg}">${b.svg}</span>`; }
+function platName(id){ return BRAND[id]?.name || id; }
+const cap = {
+  ig:{oauth:1,text:1,image:1,video:1,reels:1,sched:1,analytics:1,approval:'App Review'},
+  fb:{oauth:1,text:1,image:1,video:1,reels:1,sched:1,analytics:1,approval:'App Review'},
+  li:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'Marketing API'},
+  tw:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'Paid API'},
+  pi:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'Standard review'},
+  tk:{oauth:1,text:1,image:0,video:1,reels:1,sched:1,analytics:1,approval:'Content API audit'},
+  yt:{oauth:1,text:1,image:1,video:1,reels:1,sched:1,analytics:1,approval:'Google verify'},
+  th:{oauth:1,text:1,image:1,video:1,reels:0,sched:0,analytics:0,approval:'Meta Review'},
+  rd:{oauth:1,text:1,image:1,video:0,reels:0,sched:1,analytics:0,approval:'API approval'},
+  tg:{oauth:0,text:1,image:1,video:1,reels:0,sched:1,analytics:0,approval:'Bot token'},
+  bs:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:0,approval:'App password'},
+  ms:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:0,approval:'Access token'},
+  gb:{oauth:1,text:1,image:1,video:0,reels:0,sched:0,analytics:1,approval:'Google Dev'},
+  tu:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:0,approval:'OAuth app'},
+  sn:{oauth:1,text:0,image:1,video:1,reels:0,sched:0,analytics:0,approval:'Marketing API'},
+  dc:{oauth:0,text:1,image:1,video:1,reels:0,sched:0,analytics:0,approval:'Webhook'},
+  vk:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'OAuth app'},
+  ln:{oauth:0,text:1,image:1,video:0,reels:0,sched:0,analytics:0,approval:'Channel token'},
+  md:{oauth:1,text:1,image:1,video:0,reels:0,sched:0,analytics:0,approval:'Token (closed)'},
+  wp:{oauth:0,text:1,image:1,video:1,reels:0,sched:1,analytics:0,approval:'App Password'},
+};
+// Networks that publish for real today with the user's own credential (no approval).
+const READY_NOW = ['bs','ms','tg','dc','wp','ln'];
+const OAUTH_SOON = ['rd','tu','vk','pi'];
+const LIMITS = {ig:2200,fb:63206,li:3000,tw:280,pi:500,tk:4000,yt:5000,th:500,rd:40000,tg:4096,bs:300,ms:500,dc:2000,wp:100000,ln:5000,vk:16000,tu:4000,md:100000,gb:1500,sn:250};
+
+// ---------- helpers ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fmt(n){ n=Number(n)||0; if(n>=1e6)return (n/1e6).toFixed(1).replace('.0','')+'M'; if(n>=1e3)return (n/1e3).toFixed(1).replace('.0','')+'K'; return ''+n; }
+function cap1(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function toast(title,msg='',type='success'){
+  const c=document.getElementById('toasts'); if(!c)return;
+  const map={success:['check','var(--pos-wash)','var(--pos)'],error:['alert','var(--neg-wash)','var(--neg)'],info:['info','var(--info-wash)','var(--info)'],warning:['alert','var(--warn-wash)','var(--warn)']};
+  const [i,bg,fg]=map[type]||map.info;
+  const el=document.createElement('div'); el.className='toast';
+  el.innerHTML=`<span class="ic" style="background:${bg};color:${fg}">${ic(i)}</span><div><div class="toast-t">${esc(title)}</div>${msg?`<div class="toast-m">${esc(msg)}</div>`:''}</div>`;
+  c.appendChild(el); setTimeout(()=>el.remove(),3600);
 }
-
-// Any 402 from the API means an allowance is spent -> show the upgrade options.
-async function guard(fn) {
-  try {
-    await fn();
-  } catch (e) {
-    if (e.status === 402) upgradeModal(e.message);
-    else toast(e.message || "Something went wrong", "err");
-  }
+function badge(status){
+  const map={published:['b-pos','Published'],scheduled:['b-accent','Scheduled'],draft:['b-gray','Draft'],failed:['b-neg','Failed'],publishing:['b-warn','Publishing'],active:['b-pos','Active'],suspended:['b-neg','Suspended'],available:['b-info','Available'],redeemed:['b-pos','Redeemed'],revoked:['b-warn','Revoked'],expired:['b-warn','Expired'],connected:['b-pos','Connected']};
+  const [c,l]=map[status]||['b-gray',status]; return `<span class="badge ${c}"><span class="dot"></span>${esc(l)}</span>`;
 }
+async function guard(fn){ try{ await fn(); }catch(e){ if(e.status===402) showUpgrade(e.message); else if(e.status===401){ toast('Session expired','Please log in again.','warning'); logout(); } else toast('Something went wrong', e.message||'', 'error'); } }
 
-async function upgradeModal(reason) {
-  if (!S.plans) S.plans = await API.plans();
-  const plans = S.plans.plans.filter((p) => p.monthlyPrice > 0);
-  const addons = S.plans.addons.slice(0, 3);
-  const o = document.createElement("div");
-  o.className = "overlay";
-  o.onclick = (e) => { if (e.target === o) o.remove(); };
-  o.innerHTML = `<div class="modal">
-    <div class="between" style="margin-bottom:6px"><h3 style="font-size:17px">${esc(reason || "Upgrade to continue")}</h3><button class="btn-ghost" onclick="this.closest('.overlay').remove()">✕</button></div>
-    <p class="muted tsm" style="margin-bottom:14px">Upgrade your plan or add a bundle to keep going. Manual posting and imports stay free.</p>
-    <div class="fl">Move up a plan</div>
-    <div class="list" style="margin-bottom:14px">
-      ${plans.map((p) => `<div class="between"><div><div class="fb tsm">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts} adaptive posts · ${(Number(p.textInTokens) / 1e6).toFixed(1)}M text tokens</div></div><div class="row"><span class="mono fb">$${(p.monthlyPrice / 100).toFixed(0)}/mo</span><button class="btn-primary btn-sm" onclick="doCheckout('subscription','${p.key}')">Upgrade</button></div></div>`).join("")}
+// ---------- state ----------
+const state = {
+  page:'dashboard', dark:localStorage.getItem('sp_dark')==='1', user:null, sidebarOpen:false,
+  accounts:[], credits:{}, platforms:[], plans:[], addons:[], posts:[],
+  calView:'month', scheduledTab:'upcoming', socialTab:'connected', profileTab:'profile', adminTab:'overview',
+  modal:null, connectPlat:'bs',
+  composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, aiText:'', aiBusy:false, genImg:null,
+  admin:{users:[],codes:[],usage:[],enquiries:[]},
+};
+if(state.dark) document.documentElement.classList.add('dark');
+
+function mapAccount(a){ return {id:a.id, p:(a.platform&&a.platform.key)||a.platformKey, name:a.handle, status:a.status, raw:a}; }
+function fmtDT(d){ const z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+function mapPost(p){
+  const dz=(p.destinations||[]);
+  const plats=[...new Set(dz.map(d=>d.socialAccount&&d.socialAccount.platform&&d.socialAccount.platform.key).filter(Boolean))];
+  const sm={done:'published',scheduled:'scheduled',draft:'draft',failed:'failed',publishing:'publishing',queued:'scheduled'};
+  const sched=dz.map(d=>d.scheduledAt).filter(Boolean).map(s=>new Date(s));
+  const when = sched.length? new Date(Math.min(...sched.map(d=>d.getTime()))) : (p.createdAt?new Date(p.createdAt):null);
+  return {id:p.id, text:p.sharedText||'', plat:plats.length?plats:['ig'], status:sm[p.status]||p.status, at:when?fmtDT(when):null, when};
+}
+async function loadData(){
+  const [me,accounts,credits,platforms,plansResp,posts]=await Promise.all([
+    API.me(), API.accounts(), API.aiCredits(), API.platforms(), API.plans(), API.posts(),
+  ]);
+  state.user=me.user; if(me.workspaces&&me.workspaces[0]&&!API.getWs()) API.setWs(me.workspaces[0].id);
+  state.accounts=accounts.map(mapAccount);
+  state.credits=credits||{};
+  state.platforms=platforms||[];
+  state.plans=(plansResp&&plansResp.plans)||[]; state.addons=(plansResp&&plansResp.addons)||[];
+  state.posts=(posts||[]).map(mapPost);
+  const conn=state.accounts.filter(a=>a.status==='connected').map(a=>a.id);
+  state.composeAccounts=conn.length?conn:[];
+}
+function creditVals(){ const c=state.credits||{}; return {
+  adaptive: c.adaptiveRemaining!=null?c.adaptiveRemaining:'–',
+  textK: Math.round(Number(c.textOutRemaining||0)/1000),
+  prem: Number(c.premiumTextOutRemaining||0),
+  eco: c.economyImages!=null?c.economyImages:0,
+  adv: c.advancedImages!=null?c.advancedImages:0,
+};}
+
+// ---------- navigation ----------
+function navigate(p){ state.page=p; state.sidebarOpen=false; render(); const c=document.querySelector('.content'); if(c)c.scrollTop=0; }
+function toggleDark(){ state.dark=!state.dark; localStorage.setItem('sp_dark',state.dark?'1':'0'); document.documentElement.classList.toggle('dark',state.dark); render(); }
+function toggleSidebar(){ state.sidebarOpen=!state.sidebarOpen; render(); }
+function logout(){ API.setToken(''); API.setWs(''); state.user=null; renderAuth('login'); }
+
+// ---------- auth ----------
+let authMode='login';
+const validEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+function brandLogo(){ return `<span class="logo-mark">${ic('send')}</span><span class="logo-word">SocioPost</span>`; }
+function renderAuth(mode){ authMode=mode||authMode; const root=document.getElementById('root');
+  const reg=authMode==='register', red=authMode==='redeem';
+  root.innerHTML=`<div class="auth"><div class="auth-box">
+    <div class="auth-head"><div class="brand">${brandLogo()}</div>
+      <h1>${red?'Redeem your code':reg?'Create your account':'Welcome back'}</h1>
+      <p>${red?'Enter your AppSumo code to unlock lifetime access.':reg?'Free to start. No card needed.':'Log in to your publishing desk.'}</p></div>
+    <div class="card">
+      ${red?`
+        <div class="fg"><label class="fl">AppSumo code</label><input id="a_code" placeholder="AS-SOCIOPOST-XXXXXX" style="font-family:var(--mono);text-transform:uppercase"></div>
+        <div class="fg"><label class="fl">Email</label><input id="a_email" type="email" placeholder="you@email.com"></div>
+        <div class="fg"><label class="fl">Password</label><input id="a_pw" type="password" placeholder="At least 8 characters"></div>
+        <div id="a_err" class="txs" style="color:var(--neg);min-height:16px;margin-bottom:6px"></div>
+        <button class="btn btn-primary btn-full btn-lg" onclick="doRedeem()">Activate lifetime access</button>
+      `:`
+        ${reg?`<div class="fg"><label class="fl">Name</label><input id="a_name" placeholder="Your name"></div>`:''}
+        <div class="fg"><label class="fl">Email</label><input id="a_email" type="email" placeholder="you@email.com"></div>
+        <div class="fg"><label class="fl">Password</label><input id="a_pw" type="password" placeholder="${reg?'At least 8 characters':'Your password'}"></div>
+        ${reg?`<div class="fg"><label class="fl">Workspace <span class="muted3">(optional)</span></label><input id="a_ws" placeholder="My workspace"></div>`:''}
+        <div id="a_err" class="txs" style="color:var(--neg);min-height:16px;margin-bottom:6px"></div>
+        <button class="btn btn-primary btn-full btn-lg" onclick="${reg?'doSignup()':'doLogin()'}">${reg?'Create account':'Log in'}</button>
+      `}
     </div>
-    <div class="fl">Or top up with an add-on</div>
-    <div class="list">
-      ${addons.map((a) => `<div class="between"><div><div class="fb tsm">${esc(a.name)}</div><div class="txs muted3">+${a.adaptivePosts} adaptive · +${(Number(a.textInTokens) / 1e6).toFixed(2)}M tokens</div></div><div class="row"><span class="mono fb">$${(a.price / 100).toFixed(2)}</span><button class="btn-sec btn-sm" onclick="doCheckout('addon','${a.key}')">Buy</button></div></div>`).join("")}
-    </div>
-  </div>`;
-  document.body.appendChild(o);
-}
-
-async function doCheckout(kind, key) {
-  await guard(async () => {
-    const r = await API.checkout(kind === "subscription" ? { kind, planKey: key } : { kind, bundleKey: key });
-    document.querySelector(".overlay")?.remove();
-    if (r.simulated) { toast("Checkout is simulated (no Razorpay keys). In production the webhook grants access."); return; }
-    if (r.provider === "razorpay" && r.orderId && window.Razorpay) {
-      // Open Razorpay Checkout. We do NOT grant access here — the signed webhook does.
-      const rz = new window.Razorpay({
-        key: r.keyId, order_id: r.orderId, amount: r.amount, currency: r.currency,
-        name: "SocioPost", description: r.name,
-        prefill: { email: S.user?.email || "" },
-        handler: async () => {
-          toast("Payment received — your access updates in a moment.");
-          setTimeout(async () => { try { S.credits = await API.aiCredits(); S.library = await API.library(); renderShell(); } catch {} }, 4000);
-        },
-      });
-      rz.on("payment.failed", () => toast("Payment failed or cancelled", "err"));
-      rz.open();
-    } else if (r.orderId) {
-      toast("Payment is initialized but the checkout script didn't load.", "err");
-    }
-  });
-}
-
-// ---------- Auth ----------
-let authMode = "login";
-const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-function authError(msg) { const el = $("authErr"); if (el) el.textContent = msg || ""; }
-function renderAuth() {
-  const isReg = authMode === "register";
-  document.body.innerHTML = `<div class="auth"><div class="card">
-    <h1 style="font-size:22px;margin-bottom:4px">✦ SocioPost</h1>
-    <p class="muted tsm" style="margin-bottom:16px">${isReg ? "Create your free account." : "Welcome back — sign in to continue."}</p>
-    <form id="authForm" novalidate>
-      ${isReg ? `<div class="fg"><label class="fl">Name</label><input id="name" type="text" placeholder="Your name" autocomplete="name"></div>` : ""}
-      <div class="fg"><label class="fl">Email</label><input id="email" type="email" placeholder="you@email.com" autocomplete="email"></div>
-      <div class="fg"><label class="fl">Password</label><input id="pw" type="password" placeholder="${isReg ? "At least 8 characters" : "Your password"}" autocomplete="${isReg ? "new-password" : "current-password"}"></div>
-      ${isReg ? `<div class="fg"><label class="fl">Workspace name <span class="muted3">(optional)</span></label><input id="wsname" type="text" placeholder="My workspace"></div>` : ""}
-      <div id="authErr" class="txs" style="color:#c0392b;min-height:18px;margin:2px 0 8px"></div>
-      <button class="btn-primary" type="submit" style="width:100%">${isReg ? "Create account" : "Log in"}</button>
-    </form>
-    <p class="txs muted3" style="margin-top:14px">${isReg ? "Already have an account?" : "New to SocioPost?"} <a href="#" id="authToggle" style="color:var(--accent);font-weight:600">${isReg ? "Sign in" : "Create one"}</a></p>
+    <p class="tsm muted" style="text-align:center;margin-top:16px">
+      ${red?`<a onclick="renderAuth('login')" style="color:var(--accent-ink);font-weight:600">Back to log in</a>`
+        :reg?`Already have an account? <a onclick="renderAuth('login')" style="color:var(--accent-ink);font-weight:600">Log in</a>`
+        :`New here? <a onclick="renderAuth('register')" style="color:var(--accent-ink);font-weight:600">Create an account</a>`}
+    </p>
+    ${!red?`<p class="tsm" style="text-align:center;margin-top:8px"><a class="muted3" onclick="renderAuth('redeem')">${ic('gift','ico-sm')} Redeem an AppSumo code</a></p>`:''}
   </div></div>`;
-  $("authToggle").addEventListener("click", (e) => { e.preventDefault(); authMode = isReg ? "login" : "register"; renderAuth(); });
-  $("authForm").addEventListener("submit", (e) => { e.preventDefault(); isReg ? doRegister() : doLogin(); });
 }
-async function doLogin() {
-  const email = ($("email").value || "").trim();
-  const pw = $("pw").value || "";
-  if (!validEmail(email)) return authError("Enter a valid email address.");
-  if (!pw) return authError("Enter your password.");
-  authError("");
-  try {
-    const r = await API.login({ email, password: pw });
-    API.setToken(r.token); API.setWs(r.workspaces[0]?.id);
-    await loadApp();
-  } catch (e) {
-    authError(e.status === 401 ? "Wrong email or password." : (e.message || "Couldn't sign in — please try again."));
-  }
+async function doLogin(){ const email=(document.getElementById('a_email').value||'').trim(),pw=document.getElementById('a_pw').value||''; const err=document.getElementById('a_err');
+  if(!validEmail(email)){err.textContent='Enter a valid email address.';return;} if(!pw){err.textContent='Enter your password.';return;} err.textContent='';
+  try{ const r=await API.login({email,password:pw}); API.setToken(r.token); if(r.workspaces&&r.workspaces[0])API.setWs(r.workspaces[0].id); await boot(); }
+  catch(e){ err.textContent=e.status===401?'Wrong email or password.':(e.message||'Could not sign in.'); }
 }
-async function doRegister() {
-  const name = ($("name").value || "").trim();
-  const email = ($("email").value || "").trim();
-  const pw = $("pw").value || "";
-  const ws = ($("wsname").value || "").trim();
-  if (!name) return authError("Please enter your name.");
-  if (!validEmail(email)) return authError("Enter a valid email address.");
-  if (pw.length < 8) return authError("Password must be at least 8 characters.");
-  authError("");
-  try {
-    const r = await API.register({ email, password: pw, name, workspaceName: ws || "My workspace" });
-    API.setToken(r.token); API.setWs(r.workspaces[0]?.id);
-    await loadApp();
-  } catch (e) {
-    authError(e.status === 409 ? "That email is already registered — try signing in." : (e.message || "Couldn't create account — please try again."));
-  }
+async function doSignup(){ const name=(document.getElementById('a_name').value||'').trim(),email=(document.getElementById('a_email').value||'').trim(),pw=document.getElementById('a_pw').value||'',ws=(document.getElementById('a_ws').value||'').trim(); const err=document.getElementById('a_err');
+  if(!name){err.textContent='Please enter your name.';return;} if(!validEmail(email)){err.textContent='Enter a valid email.';return;} if(pw.length<8){err.textContent='Password must be at least 8 characters.';return;} err.textContent='';
+  try{ const r=await API.register({name,email,password:pw,workspaceName:ws||'My workspace'}); API.setToken(r.token); if(r.workspaces&&r.workspaces[0])API.setWs(r.workspaces[0].id); await boot(); }
+  catch(e){ err.textContent=e.status===409?'That email is already registered.':(e.message||'Could not create account.'); }
 }
-function logout() { API.setToken(""); API.setWs(""); renderAuth(); }
+async function doRedeem(){ const code=(document.getElementById('a_code').value||'').trim(),email=(document.getElementById('a_email').value||'').trim(),pw=document.getElementById('a_pw').value||''; const err=document.getElementById('a_err');
+  if(!code){err.textContent='Enter your code.';return;} if(!validEmail(email)){err.textContent='Enter a valid email.';return;} if(pw.length<8){err.textContent='Password must be at least 8 characters.';return;} err.textContent='';
+  try{ // ensure an account first (register if new), then redeem
+    try{ const r=await API.register({name:email.split('@')[0],email,password:pw,workspaceName:'My workspace'}); API.setToken(r.token); if(r.workspaces&&r.workspaces[0])API.setWs(r.workspaces[0].id); }
+    catch(_){ const r=await API.login({email,password:pw}); API.setToken(r.token); if(r.workspaces&&r.workspaces[0])API.setWs(r.workspaces[0].id); }
+    const res=await API.redeem(code); toast('Activated', (res.tier||'Lifetime')+' unlocked.','success'); await boot();
+  }catch(e){ err.textContent=e.message||'Could not redeem that code.'; }
+}
 
-// ---------- App shell ----------
-async function loadApp() {
-  const me = await API.me();
-  S.user = me.user;
-  if (!API.getWs() && me.workspaces[0]) API.setWs(me.workspaces[0].id);
-  await refreshData();
-  renderShell();
-}
-async function refreshData() {
-  const [accounts, credits, platforms] = await Promise.all([API.accounts(), API.aiCredits(), API.platforms()]);
-  S.accounts = accounts; S.credits = credits; S.platforms = platforms;
-  if (!Object.keys(S.specs).length) { try { S.specs = (await API.specs()).specs || {}; } catch { S.specs = {}; } }
-  try { S.library = await API.library(); } catch { S.library = { items: [], quota: { limit: 0, used: 0, remaining: 0 } }; }
-}
-function creditsPill() {
-  const c = S.credits || {};
-  const prem = Number(c.premiumTextOutRemaining || 0);
-  return `<span class="pill">adaptive <b>${c.adaptiveRemaining ?? "–"}</b></span>
-    <span class="pill">text <b>${Math.round(Number(c.textOutRemaining || 0) / 1000)}k</b></span>
-    ${prem > 0 ? `<span class="pill">premium <b>${Math.round(prem / 1000)}k</b></span>` : ""}
-    <span class="pill">images <b>${c.economyImages ?? 0}+${c.advancedImages ?? 0}</b></span>`;
-}
-function renderShell() {
-  document.body.innerHTML = `
-    <div class="topbar">
-      <span class="brand">✦ SocioPost</span>
-      <div class="row" style="margin-left:auto">${creditsPill()}
-        <span class="muted tsm">${esc(S.user.email)}</span>
-        <button class="btn-ghost btn-sm" onclick="logout()">Log out</button>
+// ---------- chrome ----------
+const NAV=[
+  {s:'Workspace'},
+  {ic:'grid',label:'Dashboard',page:'dashboard'},
+  {ic:'edit',label:'Compose',page:'compose'},
+  {ic:'calendar',label:'Calendar',page:'calendar'},
+  {ic:'clock',label:'Queue',page:'scheduled',count:()=>state.posts.filter(p=>p.status==='scheduled').length},
+  {ic:'at',label:'Accounts',page:'accounts',count:()=>state.accounts.length},
+  {s:'Create'},
+  {ic:'spark',label:'AI Content',page:'ai-text'},
+  {ic:'image',label:'AI Images',page:'ai-image'},
+  {ic:'folder',label:'Media',page:'media'},
+  {ic:'refresh',label:'Automations',page:'automations',soon:true},
+  {ic:'link',label:'Link in bio',page:'linkbio',soon:true},
+  {s:'Measure'},
+  {ic:'chart',label:'Analytics',page:'analytics'},
+  {s:'Manage'},
+  {ic:'settings',label:'Settings',page:'profile'},
+];
+function Sidebar(){
+  const admin = state.user && state.user.role==='admin';
+  const items = NAV.slice(); if(admin) items.push({ic:'shield',label:'Admin',page:'admin'});
+  const cv=creditVals();
+  return `<nav class="sidebar ${state.sidebarOpen?'open':''}">
+    <div class="sidebar-logo">${brandLogo()}</div>
+    <div class="nav">${items.map(n=>{ if(n.s)return `<div class="nav-label">${n.s}</div>`;
+      const count=n.count?n.count():null;
+      return `<div class="nav-item ${state.page===n.page?'active':''}" onclick="navigate('${n.page}')">${ic(n.ic)}<span>${n.label}</span>${n.soon?`<span class="nav-soon">soon</span>`:count?`<span class="nav-count">${count}</span>`:''}</div>`;
+    }).join('')}</div>
+    <div class="sidebar-foot">
+      <div style="padding:9px 10px 11px;border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:8px">
+        <div class="flex ac" style="justify-content:space-between;margin-bottom:4px"><span class="txs fsb muted" style="display:flex;align-items:center;gap:6px">${ic('bolt','ico-sm')} AI posts left</span><span class="txs mono fb">${cv.adaptive}</span></div>
+        <div class="txs muted3">${cv.textK}k text tokens · ${cv.eco+cv.adv} image credits</div>
+      </div>
+      <div class="user-chip" onclick="navigate('profile')">
+        <span class="avatar">${esc((state.user&&state.user.name||'U')[0]).toUpperCase()}</span>
+        <div style="flex:1;min-width:0"><div class="tsm fsb trunc">${esc(state.user&&state.user.name||'User')}</div><div class="txs muted3 trunc">${esc(state.user&&state.user.email||'')}</div></div>
+        ${ic('settings','ico-sm')}
       </div>
     </div>
-    <div class="wrap">
-      <div class="nav" id="nav"></div>
-      <div id="view"></div>
-    </div>`;
-  renderNav();
-  renderTab();
+  </nav>`;
 }
-function renderNav() {
-  const tabs = [["dashboard", "Dashboard"], ["compose", "Compose"], ["calendar", "Calendar"], ["accounts", "Accounts"], ["library", "Library"], ["ai", "AI Studio"], ["posts", "Posts"], ["analytics", "Analytics"], ["billing", "Plans"]];
-  if (S.user && S.user.role === "admin") tabs.push(["admin", "Admin"]);
-  $("nav").innerHTML = tabs.map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" onclick="go('${k}')">${l}</button>`).join("");
-}
-function go(tab) { S.tab = tab; renderNav(); renderTab(); }
+function Topbar(title,actions=''){ return `<div class="topbar">
+  <button class="iconbtn m-hide" onclick="toggleSidebar()">${ic('menu')}</button>
+  <span class="tb-title">${esc(title)}</span>
+  <div class="tb-actions">${actions}
+    <button class="iconbtn" onclick="toggleDark()">${ic(state.dark?'sun':'moon')}</button>
+  </div></div>`; }
+function PageHead(h1,p,right=''){ return `<div class="ph"><div><h1>${esc(h1)}</h1>${p?`<p>${esc(p)}</p>`:''}</div>${right?`<div class="flex ac gap2 wrap-f">${right}</div>`:''}</div>`; }
+function comingSoon(icon,title,desc){ return `<div class="empty"><div class="ei">${ic(icon)}</div><h3>${esc(title)}</h3><p>${esc(desc)}</p></div>`; }
 
-function renderTab() {
-  const v = $("view");
-  if (S.tab === "dashboard") return renderDashboard(v);
-  if (S.tab === "compose") return renderCompose(v);
-  if (S.tab === "calendar") return renderCalendar(v);
-  if (S.tab === "accounts") return renderAccounts(v);
-  if (S.tab === "library") return renderLibrary(v);
-  if (S.tab === "ai") return renderAI(v);
-  if (S.tab === "posts") return renderPosts(v);
-  if (S.tab === "analytics") return renderAnalytics(v);
-  if (S.tab === "billing") return renderBilling(v);
-  if (S.tab === "admin") return renderAdmin(v);
-}
-
-// ---------- Dashboard ----------
-const POST_BADGE = { done: "b-pos", scheduled: "b-accent", publishing: "b-warn", failed: "b-neg", draft: "b-gray" };
-const POST_LABEL = { done: "Published", scheduled: "Scheduled", publishing: "Publishing", failed: "Failed", draft: "Draft" };
-function postDate(p) {
-  const sched = (p.destinations || []).map((d) => d.scheduledAt).filter(Boolean).map((s) => new Date(s));
-  if (sched.length) return new Date(Math.min(...sched.map((d) => d.getTime())));
-  return new Date(p.createdAt);
-}
-async function renderDashboard(v) {
-  v.innerHTML = `<div class="card"><p class="muted tsm">Loading…</p></div>`;
-  let posts = []; try { posts = await API.posts(); } catch {}
-  S.posts = posts;
-  const by = (s) => posts.filter((p) => p.status === s).length;
-  const c = S.credits || {};
-  const stats = [
-    ["Connected accounts", S.accounts.length, "accounts"],
-    ["Scheduled", by("scheduled"), "calendar"],
-    ["Published", by("done"), "posts"],
-    ["Failed", by("failed"), "posts"],
-    ["AI posts left", c.adaptiveRemaining ?? "–", "ai"],
-  ];
-  const recent = posts.slice(0, 6);
-  v.innerHTML = `
-    <div class="card" style="background:var(--accent-wash);border-color:#c9d0ff;margin-bottom:16px"><div class="between"><div><span class="fb tsm">🚀 More social networks coming soon</span><div class="txs muted" style="margin-top:2px">Tumblr, VK & Reddit are next — with Instagram, X, LinkedIn, TikTok, Facebook, YouTube & Pinterest in platform review. Live today: Bluesky, Mastodon, Telegram, Discord, WordPress, LINE.</div></div><button class="btn-sec btn-sm" onclick="go('accounts')">See networks</button></div></div>
-    <div class="between" style="margin-bottom:14px"><h2 style="font-size:19px">Welcome back${S.user.name ? ", " + esc(S.user.name.split(" ")[0]) : ""}</h2>
-      <div class="row"><button class="btn-sec" onclick="go('ai')">✨ Generate with AI</button><button class="btn-primary" onclick="go('compose')">+ Create post</button></div></div>
-    <div class="statgrid">${stats.map(([l, n, t]) => `<button class="stat" onclick="go('${t}')"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></button>`).join("")}</div>
-    <div class="grid2" style="margin-top:4px">
-      <div class="card"><div class="between" style="margin-bottom:8px"><h3 style="font-size:15px">Recent activity</h3><a onclick="go('posts')" class="tsm">View all</a></div>
-        <div class="list">${recent.length ? recent.map((p) => `<div><div class="between"><span class="tsm">${esc((p.sharedText || "(no caption)").slice(0, 60))}</span><span class="badge ${POST_BADGE[p.status] || "b-gray"}">${POST_LABEL[p.status] || esc(p.status)}</span></div><div class="row" style="margin-top:3px"><span class="txs muted3">${postDate(p).toLocaleDateString()}</span>${(p.destinations || []).slice(0, 5).map((d) => `<span class="badge b-gray txs">${esc(d.socialAccount?.platform?.key || "")}</span>`).join("")}</div></div>`).join("") : `<p class="muted tsm">No posts yet. Hit <b>Create post</b> to start.</p>`}</div></div>
-      <div class="card"><h3 style="font-size:15px;margin-bottom:8px">Your workspace</h3>
-        <div class="list">
-          <div class="between"><span class="tsm muted">Connected networks</span><span class="fb tsm">${S.accounts.length}</span></div>
-          <div class="between"><span class="tsm muted">AI text budget</span><span class="fb tsm">${Math.round(Number(c.textOutRemaining || 0) / 1000)}k tokens</span></div>
-          <div class="between"><span class="tsm muted">Image credits</span><span class="fb tsm">${(c.economyImages ?? 0)} eco · ${(c.advancedImages ?? 0)} adv</span></div>
+// ---------- dashboard ----------
+const PBADGE={published:'b-pos',scheduled:'b-accent',publishing:'b-warn',failed:'b-neg',draft:'b-gray'};
+function Dashboard(){
+  const sched=state.posts.filter(p=>p.status==='scheduled'),pub=state.posts.filter(p=>p.status==='published'),fail=state.posts.filter(p=>p.status==='failed');
+  const hr=new Date().getHours(),cv=creditVals(),name=(state.user&&state.user.name||'there').split(' ')[0];
+  const conn=state.accounts.filter(a=>a.status==='connected');
+  return Topbar('Dashboard',`<button class="btn btn-primary btn-sm" onclick="navigate('compose')">${ic('edit','ico-sm')} New post</button>`)+`
+  <div class="content"><div class="wrap">
+    <div class="note mb3">${ic('globe')}<span><b>Live now:</b> Bluesky, Mastodon, Telegram, Discord, WordPress & LINE post for real. More networks are coming — connect under Accounts.</span></div>
+    ${PageHead(`Good ${hr<12?'morning':hr<18?'afternoon':'evening'}, ${name}`,`${sched.length} scheduled · ${fail.length?fail.length+' need a look':'nothing stuck'}.`)}
+    <div class="stat-row">
+      ${[['at','Accounts',conn.length,'accounts'],['clock','Scheduled',sched.length,'scheduled'],['checkCircle','Published',pub.length,'scheduled'],['alert','Failed',fail.length,'scheduled'],['bolt','AI posts left',cv.adaptive,'ai-text']].map(([i,l,v,pg])=>`<div class="stat" style="cursor:pointer" onclick="navigate('${pg}')"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${v}</div></div>`).join('')}
+    </div>
+    <div class="g-7-5">
+      <div class="card">
+        <div class="card-head"><span class="card-title">Up next</span><button class="btn btn-ghost btn-sm" onclick="navigate('calendar')">Calendar ${ic('arrowR','ico-sm')}</button></div>
+        ${sched.length?sched.slice(0,5).map(p=>`<div class="q" onclick="navigate('scheduled')"><div class="q-when"><div class="q-date">${p.at?p.at.slice(5,10):'—'}</div><div class="q-time">${p.at?p.at.slice(11):''}</div></div><div class="q-body"><div class="q-text">${esc(p.text||'(no caption)')}</div><div class="q-meta">${p.plat.map(x=>plat(x,'pl-sm')).join('')}</div></div></div>`).join(''):comingSoon('clock','Nothing scheduled','Compose a post and schedule it to see it here.')}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="card"><div class="card-head"><span class="card-title">Accounts</span><button class="btn btn-ghost btn-sm" onclick="navigate('accounts')">Manage</button></div>
+          ${conn.length?conn.map(a=>`<div class="flex ac gap3" style="padding:8px 0;border-top:1px solid var(--line)">${plat(a.p,'pl')}<div style="flex:1;min-width:0"><div class="tsm fsb trunc">${esc(a.name)}</div><div class="txs muted3">${platName(a.p)}</div></div>${badge(a.status)}</div>`).join(''):`<p class="muted tsm" style="padding:6px 0">No accounts yet. <a onclick="navigate('accounts')" style="color:var(--accent-ink)">Connect one →</a></p>`}
         </div>
-        <div class="row" style="margin-top:12px"><button class="btn-sec btn-sm" onclick="go('accounts')">Connect a network</button><button class="btn-sec btn-sm" onclick="go('billing')">Upgrade</button></div></div>
-    </div>`;
-}
-
-// ---------- Content Calendar ----------
-function renderCalendar(v) {
-  if (!S.calMonth) { const n = new Date(); S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); }
-  v.innerHTML = `<div class="card"><p class="muted tsm">Loading…</p></div>`;
-  API.posts().then((posts) => {
-    S.posts = posts;
-    const first = S.calMonth; const y = first.getFullYear(), m = first.getMonth();
-    const monthName = first.toLocaleString(undefined, { month: "long", year: "numeric" });
-    const startDay = new Date(y, m, 1).getDay(); const days = new Date(y, m + 1, 0).getDate();
-    const todayKey = new Date().toDateString();
-    const byDay = {};
-    posts.forEach((p) => { const d = postDate(p); if (d.getFullYear() === y && d.getMonth() === m) { (byDay[d.getDate()] ||= []).push(p); } });
-    const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const cells = [];
-    for (let i = 0; i < startDay; i++) cells.push(`<div class="cal-cell empty"></div>`);
-    for (let d = 1; d <= days; d++) {
-      const ps = byDay[d] || []; const isToday = new Date(y, m, d).toDateString() === todayKey;
-      cells.push(`<div class="cal-cell${isToday ? " today" : ""}"><span class="cal-d">${d}</span>${ps.slice(0, 3).map((p) => `<span class="cal-chip ${POST_BADGE[p.status] || "b-gray"}" title="${esc((p.sharedText || "").slice(0, 50))}">${esc((p.destinations?.[0]?.socialAccount?.platform?.key || "post"))}</span>`).join("")}${ps.length > 3 ? `<span class="txs muted3">+${ps.length - 3}</span>` : ""}</div>`);
-    }
-    v.innerHTML = `<div class="card"><div class="between" style="margin-bottom:12px"><h2 style="font-size:17px">${esc(monthName)}</h2>
-      <div class="row"><button class="btn-sec btn-sm" onclick="calShift(-1)">‹ Prev</button><button class="btn-sec btn-sm" onclick="calToday()">Today</button><button class="btn-sec btn-sm" onclick="calShift(1)">Next ›</button><button class="btn-primary btn-sm" onclick="go('compose')">+ Schedule</button></div></div>
-      <div class="cal-head">${dow.map((d) => `<span>${d}</span>`).join("")}</div>
-      <div class="cal-grid">${cells.join("")}</div>
-      <div class="row" style="margin-top:12px">${Object.entries(POST_LABEL).map(([k, l]) => `<span class="badge ${POST_BADGE[k]} txs">${l}</span>`).join("")}</div>
-    </div>`;
-  }).catch(() => { v.innerHTML = `<div class="card"><p class="muted tsm">Couldn't load the calendar.</p></div>`; });
-}
-function calShift(n) { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + n, 1); renderCalendar($("view")); }
-function calToday() { const n = new Date(); S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); renderCalendar($("view")); }
-
-// ---------- Admin ----------
-async function renderAdmin(v) {
-  v.innerHTML = `<div class="card"><p class="muted tsm">Loading admin…</p></div>`;
-  const [usage, users, codes, enquiries] = await Promise.all([
-    API.adminUsage().catch(() => []), API.adminUsers().catch(() => []),
-    API.adminCodes().catch(() => []), API.adminEnquiries().catch(() => []),
-  ]);
-  const aiCost = usage.reduce((s, u) => s + Number(u._sum?.providerCostUsd || 0), 0);
-  const redeemed = codes.filter((c) => c.status === "redeemed").length;
-  const available = codes.filter((c) => c.status === "available").length;
-  const stats = [["Users", users.length], ["Codes issued", codes.length], ["Redeemed", redeemed], ["Available", available], ["AI cost", "$" + aiCost.toFixed(2)]];
-  v.innerHTML = `
-    <div class="statgrid">${stats.map(([l, n]) => `<div class="stat" style="cursor:default"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></div>`).join("")}</div>
-    <div class="card"><h3 style="font-size:15px;margin-bottom:10px">Generate AppSumo codes</h3>
-      <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:160px"><label class="fl">Tier</label><select id="adm_tier"><option value="ltd_starter">LTD Starter</option><option value="ltd_pro">LTD Professional</option><option value="ltd_agency">LTD Agency</option></select></div>
-      <div style="width:120px"><label class="fl">Count</label><input id="adm_count" type="number" value="10" min="1" max="1000"></div>
-      <button class="btn-primary" onclick="doGenCodes()">Generate</button></div>
-      <div id="adm_gen" class="txs muted3" style="margin-top:8px"></div></div>
-    <div class="card"><h3 style="font-size:15px;margin-bottom:10px">Recent codes</h3>
-      <div class="list" style="max-height:260px;overflow:auto">${codes.length ? codes.slice(0, 40).map((c) => `<div class="between"><div><span class="mono tsm">${esc(c.code)}</span> <span class="txs muted3">${esc(c.ltdTier?.name || "")}</span></div><div class="row"><span class="badge ${c.status === "redeemed" ? "b-pos" : c.status === "revoked" ? "b-neg" : "b-gray"}">${esc(c.status)}</span>${c.status === "available" ? `<button class="btn-ghost btn-sm" onclick="doRevokeCode('${c.id}')">Revoke</button>` : ""}</div></div>`).join("") : `<p class="muted tsm">No codes yet.</p>`}</div></div>
-    <div class="grid2">
-      <div class="card"><h3 style="font-size:15px;margin-bottom:10px">Users</h3>
-        <div class="list" style="max-height:300px;overflow:auto">${users.length ? users.slice(0, 60).map((u) => `<div class="between"><div><span class="tsm fb">${esc(u.email)}</span> ${u.role === "admin" ? `<span class="badge b-accent txs">admin</span>` : ""}<div class="txs muted3">${new Date(u.createdAt).toLocaleDateString()}</div></div></div>`).join("") : `<p class="muted tsm">No users.</p>`}</div></div>
-      <div class="card"><h3 style="font-size:15px;margin-bottom:10px">Business enquiries</h3>
-        <div class="list" style="max-height:300px;overflow:auto">${enquiries.length ? enquiries.slice(0, 40).map((e) => `<div><div class="between"><span class="tsm fb">${esc(e.name || e.email || "Enquiry")}</span>${e.handled ? `<span class="badge b-pos txs">handled</span>` : `<span class="badge b-warn txs">new</span>`}</div><div class="txs muted3">${esc(e.email || "")} · ${new Date(e.createdAt).toLocaleDateString()}</div>${e.message ? `<div class="txs" style="margin-top:3px">${esc(String(e.message).slice(0, 120))}</div>` : ""}</div>`).join("") : `<p class="muted tsm">No enquiries yet.</p>`}</div></div>
-    </div>`;
-}
-async function doGenCodes() {
-  await guard(async () => {
-    const r = await API.adminGenCodes({ tierKey: $("adm_tier").value, count: Number($("adm_count").value) || 1 });
-    $("adm_gen").innerHTML = `✓ Generated ${r.created}. Sample: ${(r.sample || []).map((s) => `<span class="mono">${esc(s)}</span>`).join(", ")}`;
-    renderTab();
-  });
-}
-async function doRevokeCode(id) { await guard(async () => { await API.adminRevokeCode(id); toast("Code revoked"); renderTab(); }); }
-
-// ---------- Compose ----------
-function renderCompose(v) {
-  const connected = S.accounts.filter((a) => a.status === "connected");
-  v.innerHTML = `<div class="card">
-    <div class="between" style="margin-bottom:10px"><h2 style="font-size:16px">Compose</h2><span class="badge b-accent">1 adaptive post per publish</span></div>
-    <div class="fg"><label class="fl">Destinations</label>
-      ${connected.length ? connected.map((a) => `<label class="chk"><input type="checkbox" class="dest" value="${a.id}" checked onchange="refreshMediaHint()"><span class="fb tsm">${esc(a.handle)}</span><span class="txs muted3">${esc(a.platform.name)}</span></label>`).join("") : `<p class="muted tsm">No connected accounts yet — add one under Accounts.</p>`}
+        <div class="card" style="background:var(--surface-2)"><div class="flex ac gap2 mb2">${ic('spark')}<span class="card-title">Start from AI</span></div>
+          <div class="chips">${['Instagram caption','LinkedIn post','X thread','Announcement'].map(l=>`<button class="btn btn-secondary btn-sm" onclick="navigate('ai-text')">${l}</button>`).join('')}</div></div>
+      </div>
     </div>
-    <div class="fg"><label class="fl">Content (shared caption)</label><textarea id="ctext" placeholder="What do you want to say?"></textarea></div>
-    <div class="fg"><label class="fl">Media</label>
-      <div id="mstrip" class="mstrip"></div>
-      <input type="file" id="mfile" accept="image/*,video/*" multiple hidden onchange="onPickFiles(this.files)">
-      <div class="row"><button class="btn-sec btn-sm" onclick="document.getElementById('mfile').click()">+ Add image / video</button></div>
-      <div id="mhint" class="txs muted3" style="margin-top:6px"></div>
-    </div>
-    <div id="vres"></div>
-    <div class="row" style="margin-top:10px">
-      <button class="btn-sec" onclick="doValidate()">Preflight check</button>
-      <button class="btn-sec" onclick="doPublish('draft')">Save draft</button>
-      <button class="btn-sec" onclick="doPublish('schedule')">Schedule</button>
-      <button class="btn-primary" onclick="doPublish('publish')">Publish now</button>
-    </div>
-  </div>`;
-  renderMediaStrip();
-  refreshMediaHint();
-}
-function selectedDests() { return [...document.querySelectorAll(".dest:checked")].map((c) => c.value); }
-function selectedPlatformKeys() {
-  const ids = new Set(selectedDests());
-  return S.accounts.filter((a) => ids.has(a.id)).map((a) => a.platform.key);
-}
-function renderMediaStrip() {
-  const el = $("mstrip"); if (!el) return;
-  if (!S.media.length) { el.innerHTML = `<span class="txs muted3">No media attached — text-only post. Files aren't stored; they're kept only until the post publishes.</span>`; return; }
-  const canSave = (S.library?.quota?.limit ?? 0) > 0;
-  el.innerHTML = S.media.map((m, i) => `<div class="mthumb">${m.kind === "image"
-    ? `<img src="${m.url}" alt="">`
-    : `<div class="mvid">▶ video</div>`}<button class="mx" title="Remove" onclick="removeMedia(${i})">✕</button>${
-    canSave && m.id ? `<button class="msave ${m.saved ? "on" : ""}" title="${m.saved ? "Saved to library" : "Save to library"}" onclick="saveToLibrary(${i})">${m.saved ? "★" : "☆"}</button>` : ""
-  }</div>`).join("");
-}
-async function saveToLibrary(i) {
-  const m = S.media[i];
-  if (!m || !m.id || m.saved) return;
-  await guard(async () => {
-    await API.mediaSave(m.id); // 402 here -> upgrade modal via guard()
-    m.saved = true;
-    try { S.library = await API.library(); } catch {}
-    toast("Saved to library");
-    renderMediaStrip();
-  });
-}
-// Advisory, per selected platform: media requirement + image cap, from the backend specs.
-function refreshMediaHint() {
-  const el = $("mhint"); if (!el) return;
-  const keys = selectedPlatformKeys();
-  const imgs = S.media.filter((m) => m.kind === "image").length;
-  const hasVideo = S.media.some((m) => m.kind === "video");
-  const lines = [];
-  for (const k of keys) {
-    const s = S.specs[k]; if (!s) continue;
-    if (s.mediaRequired && !S.media.length) lines.push(`${k}: needs ${s.mediaTypes.join("/")} — add media to publish here.`);
-    if (hasVideo && !s.mediaTypes.includes("video")) lines.push(`${k}: won't accept video.`);
-    if (s.maxImages > 0 && imgs > s.maxImages) lines.push(`${k}: allows ${s.maxImages} image(s); extras are dropped.`);
-    if (s.maxImages === 0 && imgs > 0 && !s.mediaTypes.includes("image")) lines.push(`${k}: is video-only.`);
-  }
-  el.innerHTML = lines.length
-    ? lines.map((l) => `⚠ ${esc(l)}`).join("<br>")
-    : (S.media.length ? `${imgs} image(s)${hasVideo ? " + video" : ""} attached.` : "");
-}
-async function onPickFiles(fileList) {
-  const files = [...(fileList || [])];
-  if (!files.length) return;
-  for (const f of files) {
-    const kind = f.type.startsWith("video") ? "video" : "image";
-    if (f.size > 25 * 1024 * 1024) { toast(`${f.name} is over 25 MB`, "err"); continue; }
-    try {
-      // 1) ask the API for a presigned PUT; 2) upload bytes straight to storage; 3) register the asset.
-      const { uploadUrl, key } = await API.mediaSign({ filename: f.name.replace(/[^\w.\-]/g, "_"), contentType: f.type || "application/octet-stream", kind });
-      const put = await fetch(uploadUrl, { method: "PUT", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
-      if (!put.ok) throw new Error(`upload failed (${put.status})`);
-      let dims = {};
-      if (kind === "image") dims = await imageDims(f).catch(() => ({}));
-      const asset = await API.mediaRegister({ key, kind, bytes: f.size, ...dims, transient: true });
-      S.media.push({ key, id: asset.id, kind, url: URL.createObjectURL(f), bytes: f.size, saved: false });
-    } catch (e) {
-      if (e.status === 503) toast("Object storage isn't configured on this server — set S3/R2 env vars to upload.", "err");
-      else toast(`Couldn't upload ${f.name}: ${e.message}`, "err");
-    }
-  }
-  $("mfile").value = "";
-  renderMediaStrip();
-  refreshMediaHint();
-}
-function removeMedia(i) { S.media.splice(i, 1); renderMediaStrip(); refreshMediaHint(); }
-
-// ---------- Library (saved, reusable media — plan-gated) ----------
-async function renderLibrary(v) {
-  const q = S.library?.quota || { limit: 0, used: 0, remaining: 0 };
-  const items = S.library?.items || [];
-  if (q.limit === 0) {
-    v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:6px">Media library</h2>
-      <p class="muted tsm">Your plan doesn't include saved media. Images attached to a post are used once and then deleted. Upgrade to keep a reusable library.</p>
-      <div class="row" style="margin-top:12px"><button class="btn-primary" onclick="go('billing')">See plans</button></div></div>`;
-    return;
-  }
-  v.innerHTML = `<div class="card">
-    <div class="between" style="margin-bottom:10px"><h2 style="font-size:16px">Media library</h2>
-      <div class="row"><span class="badge ${q.remaining ? "b-accent" : "b-warn"}">${q.used} / ${q.limit} saved</span>${
-        q.mbLimit ? `<span class="badge b-gray">${q.mbUsed ?? 0} / ${q.mbLimit} MB</span>` : ""}</div></div>
-    <p class="muted tsm" style="margin-bottom:12px">Reusable images and videos. Attach them to any post — they aren't deleted after publishing. Delete one to free a slot.</p>
-    ${items.length ? `<div class="lib-grid">${items.map((a) => `<div class="lib-card">
-      ${a.kind === "image" && a.url ? `<img src="${esc(a.url)}" alt="">` : `<div class="mvid">▶ ${esc(a.kind)}</div>`}
-      <div class="lib-act"><button class="btn-sec btn-sm" onclick="attachFromLibrary('${a.id}')">Attach</button>
-      <button class="btn-ghost btn-sm" onclick="deleteLibrary('${a.id}')">Delete</button></div></div>`).join("")}</div>`
-      : `<p class="muted tsm">Nothing saved yet. In Compose, upload an image and tap ☆ to keep it here.</p>`}
-  </div>`;
-}
-async function attachFromLibrary(id) {
-  const a = (S.library?.items || []).find((x) => x.id === id);
-  if (!a) return;
-  if (S.media.some((m) => m.id === id)) { toast("Already attached"); return; }
-  S.media.push({ key: a.storageKey, id: a.id, kind: a.kind, url: a.url, saved: true });
-  toast("Attached to composer");
-  go("compose");
-}
-async function deleteLibrary(id) {
-  await guard(async () => {
-    await API.mediaDelete(id);
-    S.media = S.media.filter((m) => m.id !== id);
-    S.library = await API.library();
-    renderTab();
-  });
-}
-function imageDims(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-    img.onerror = reject;
-    img.src = URL.createObjectURL(file);
-  });
-}
-async function doValidate() {
-  await guard(async () => {
-    const ids = selectedDests();
-    if (!ids.length) return toast("Select at least one account");
-    const mediaCount = S.media.length;
-    const r = await API.validatePost({ sharedText: $("ctext").value, destinations: ids.map((id) => ({ accountId: id, mediaCount })) });
-    $("vres").innerHTML = `<div class="list" style="margin-top:8px">${r.results.map((x) => `<div><div class="between"><span class="fb tsm">${esc(x.platform || "")} ${esc(x.handle || "")}</span><span class="badge ${x.ok ? "b-pos" : "b-neg"}">${x.ok ? "OK" : "Blocked"}</span></div>
-      ${(x.errors || []).map((e) => `<div class="err-line">✕ ${esc(e)}</div>`).join("")}
-      ${(x.warnings || []).map((w) => `<div class="warn-line">⚠ ${esc(w)}</div>`).join("")}
-      ${x.adaptedText && x.adaptedText !== $("ctext").value ? `<div class="txs muted3" style="margin-top:3px">Adapted: ${esc(x.adaptedText.slice(0, 120))}${x.adaptedText.length > 120 ? "…" : ""}</div>` : ""}</div>`).join("")}</div>`;
-  });
-}
-async function doPublish(action) {
-  await guard(async () => {
-    const ids = selectedDests();
-    if (!ids.length) return toast("Select at least one account");
-    const mediaKeys = S.media.map((m) => m.key);
-    await API.createPost({ sharedText: $("ctext").value, action, destinations: ids.map((id) => ({ accountId: id, mediaKeys })) });
-    toast(action === "publish" ? "Publishing…" : action === "schedule" ? "Scheduled" : "Draft saved");
-    if (action !== "draft") S.media = [];
-    S.credits = await API.aiCredits();
-    renderShell();
-  });
+  </div></div>`;
 }
 
-// ---------- Accounts ----------
-// Networks that post for real with NO platform approval and no central API key —
-// each user supplies their own credential. These work today.
-const READY_NOW = ["bs", "ms", "tg", "dc", "wp", "ln"];
-// Built, flip on once a developer app is registered + keys are set.
-// Tumblr/VK are self-serve; Reddit needs a light API-access approval first.
-const OAUTH_SOON = ["tu", "vk", "rd"];
-// Per-network connect form: the fields to collect and how to send them.
-const CONNECT_SPECS = {
-  bs: {
-    help: "In the Bluesky app: Settings → App Passwords → Add App Password. Paste that here (not your main password).",
-    fields: [
-      { id: "bs_id", label: "Handle", placeholder: "name.bsky.social" },
-      { id: "bs_pw", label: "App password", placeholder: "xxxx-xxxx-xxxx-xxxx", type: "password" },
-    ],
-    submit: () => API.blueskyConnect({ identifier: val("bs_id"), appPassword: val("bs_pw") }),
-  },
-  ms: {
-    help: "In Mastodon (web): Preferences → Development → New application → give it write scope → copy 'Your access token'.",
-    fields: [
-      { id: "ms_inst", label: "Instance", placeholder: "mastodon.social" },
-      { id: "ms_tok", label: "Access token", placeholder: "paste token", type: "password" },
-      { id: "ms_handle", label: "Handle (display)", placeholder: "@you@mastodon.social" },
-    ],
-    submit: () => API.connectManual({ platformKey: "ms", handle: val("ms_handle") || val("ms_inst"), externalId: val("ms_inst").replace(/^https?:\/\//, ""), accessToken: val("ms_tok") }),
-  },
-  tg: {
-    help: "Create a bot with @BotFather to get a bot token. Add the bot to your channel as an admin, then enter the channel as @name (or a numeric chat id).",
-    fields: [
-      { id: "tg_tok", label: "Bot token", placeholder: "123456:ABC-DEF…", type: "password" },
-      { id: "tg_chat", label: "Channel / chat", placeholder: "@mychannel" },
-    ],
-    submit: () => API.connectManual({ platformKey: "tg", handle: val("tg_chat"), externalId: val("tg_chat"), accessToken: val("tg_tok") }),
-  },
-  dc: {
-    help: "In Discord: Server/Channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL. Paste it here.",
-    fields: [
-      { id: "dc_hook", label: "Webhook URL", placeholder: "https://discord.com/api/webhooks/…", type: "password" },
-      { id: "dc_handle", label: "Name (display)", placeholder: "My Discord channel" },
-    ],
-    submit: () => API.connectManual({ platformKey: "dc", handle: val("dc_handle") || "Discord channel", accessToken: val("dc_hook") }),
-  },
-  wp: {
-    help: "In WordPress: Users → Profile → Application Passwords → add one (this is a revocable app password, NOT your login password). Enter your site URL, username, and that app password.",
-    fields: [
-      { id: "wp_site", label: "Site URL", placeholder: "https://yourblog.com" },
-      { id: "wp_user", label: "Username", placeholder: "your-wp-username" },
-      { id: "wp_pass", label: "Application password", placeholder: "xxxx xxxx xxxx xxxx", type: "password" },
-    ],
-    submit: () => {
-      const site = val("wp_site").replace(/\/$/, "");
-      const cred = btoa(`${val("wp_user")}:${val("wp_pass").replace(/\s+/g, "")}`);
-      let host = site; try { host = new URL(site).host; } catch {}
-      return API.connectManual({ platformKey: "wp", handle: host, externalId: site, accessToken: cred });
-    },
-  },
-  ln: {
-    help: "In the LINE Developers console: create a Messaging API channel → Messaging API tab → issue a long-lived Channel access token. Posts broadcast to your channel's followers.",
-    fields: [
-      { id: "ln_tok", label: "Channel access token", placeholder: "paste long-lived token", type: "password" },
-      { id: "ln_handle", label: "Name (display)", placeholder: "My LINE channel" },
-    ],
-    submit: () => API.connectManual({ platformKey: "ln", handle: val("ln_handle") || "LINE channel", accessToken: val("ln_tok") }),
-  },
+// ---------- accounts ----------
+const CONNECT_SPECS={
+  bs:{help:'In the Bluesky app: Settings → App Passwords → Add. Use that app password (not your main password).',fields:[{id:'bs_id',label:'Handle',ph:'name.bsky.social'},{id:'bs_pw',label:'App password',ph:'xxxx-xxxx-xxxx-xxxx',type:'password'}],submit:()=>API.blueskyConnect({identifier:v('bs_id'),appPassword:v('bs_pw')})},
+  ms:{help:'In Mastodon (web): Preferences → Development → New application (write scope) → copy the access token.',fields:[{id:'ms_inst',label:'Instance',ph:'mastodon.social'},{id:'ms_tok',label:'Access token',ph:'paste token',type:'password'},{id:'ms_h',label:'Display handle',ph:'@you@mastodon.social'}],submit:()=>API.connectManual({platformKey:'ms',handle:v('ms_h')||v('ms_inst'),externalId:v('ms_inst').replace(/^https?:\/\//,''),accessToken:v('ms_tok')})},
+  tg:{help:'Create a bot with @BotFather for a bot token. Add it to your channel as admin, then enter the channel @name.',fields:[{id:'tg_tok',label:'Bot token',ph:'123456:ABC-DEF…',type:'password'},{id:'tg_chat',label:'Channel / chat',ph:'@mychannel'}],submit:()=>API.connectManual({platformKey:'tg',handle:v('tg_chat'),externalId:v('tg_chat'),accessToken:v('tg_tok')})},
+  dc:{help:'In Discord: Channel settings → Integrations → Webhooks → New Webhook → Copy URL.',fields:[{id:'dc_hook',label:'Webhook URL',ph:'https://discord.com/api/webhooks/…',type:'password'},{id:'dc_h',label:'Name',ph:'My Discord channel'}],submit:()=>API.connectManual({platformKey:'dc',handle:v('dc_h')||'Discord channel',accessToken:v('dc_hook')})},
+  wp:{help:'In WordPress: Users → Profile → Application Passwords → add one (not your login password).',fields:[{id:'wp_site',label:'Site URL',ph:'https://yourblog.com'},{id:'wp_user',label:'Username',ph:'your-wp-username'},{id:'wp_pass',label:'Application password',ph:'xxxx xxxx xxxx xxxx',type:'password'}],submit:()=>{const site=v('wp_site').replace(/\/$/,'');let host=site;try{host=new URL(site).host;}catch(_){}return API.connectManual({platformKey:'wp',handle:host,externalId:site,accessToken:btoa(`${v('wp_user')}:${v('wp_pass').replace(/\s+/g,'')}`)});}},
+  ln:{help:'In the LINE Developers console: create a Messaging API channel → issue a long-lived channel access token.',fields:[{id:'ln_tok',label:'Channel access token',ph:'paste token',type:'password'},{id:'ln_h',label:'Name',ph:'My LINE channel'}],submit:()=>API.connectManual({platformKey:'ln',handle:v('ln_h')||'LINE channel',accessToken:v('ln_tok')})},
 };
-const val = (id) => ($(id)?.value || "").trim();
+const v=id=>{const e=document.getElementById(id);return e?(e.value||'').trim():'';};
+function Accounts(){
+  const tab=state.socialTab, ready=state.platforms.filter(p=>READY_NOW.includes(p.key)), soon=state.platforms.filter(p=>OAUTH_SOON.includes(p.key)), review=state.platforms.filter(p=>!READY_NOW.includes(p.key)&&!OAUTH_SOON.includes(p.key));
+  return Topbar('Accounts',`<button class="btn btn-primary btn-sm" onclick="showConnect()">${ic('plus','ico-sm')} Connect</button>`)+`
+  <div class="content"><div class="wrap">
+    ${PageHead('Accounts','Connect the networks you publish to. Tokens are encrypted — we never store passwords.')}
+    <div class="tabs">${[['connected','Connected'],['add','Add a network'],['matrix','Capabilities']].map(([t,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.socialTab='${t}';render()">${l}</div>`).join('')}</div>
+    ${tab==='connected'?`<div class="g-auto">
+        ${state.accounts.map(a=>`<div class="conn on">${plat(a.p,'pl-lg')}<div class="conn-main"><div class="conn-name">${esc(a.name)}</div><div class="conn-sub">${platName(a.p)}</div><div class="mt1">${badge(a.status)}</div></div><button class="btn btn-ghost btn-sm" onclick="removeAccount('${a.id}')">${ic('x','ico-sm')}</button></div>`).join('')}
+        <div class="conn" style="border-style:dashed;cursor:pointer;justify-content:center;color:var(--ink-3)" onclick="showConnect()">${ic('plus','ico-sm')} Connect a network</div>
+      </div>${!state.accounts.length?comingSoon('at','No accounts yet','Connect Bluesky, Mastodon, Telegram, Discord, WordPress or LINE to publish for real.'):''}`
+    :tab==='add'?`
+      <div class="section-row">${ic('checkCircle','ico-sm')}<span class="card-title">Ready now — no approval needed</span><span class="badge b-pos ml-auto"><span class="dot"></span>live</span></div>
+      <div class="g-auto mb3">${ready.map(p=>{const c=state.accounts.find(a=>a.p===p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">your own credential</div></div>${c?badge('connected'):`<button class="btn btn-secondary btn-sm" onclick="showConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>
+      <div class="section-row">${ic('clock','ico-sm')}<span class="card-title">Coming soon</span></div>
+      <div class="g-auto mb3">${soon.map(p=>`<div class="conn"${''}>${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">OAuth — switching on soon</div></div><span class="badge b-warn"><span class="dot"></span>soon</span></div>`).join('')}</div>
+      <div class="section-row">${ic('shield','ico-sm')}<span class="card-title">In platform review</span></div>
+      <div class="g-auto">${review.map(p=>`<div class="conn">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">needs app review</div></div><span class="badge b-gray"><span class="dot"></span>in review</span></div>`).join('')}</div>`
+    :`<div class="note mb3">${ic('info')}<span>What each network supports and how it's approved. "Live" networks publish today; the rest switch on as approvals land.</span></div>
+      <div class="tw"><table><thead><tr><th>Network</th><th style="text-align:center">Post</th><th style="text-align:center">Image</th><th style="text-align:center">Video</th><th style="text-align:center">Schedule</th><th>Access</th><th>Status</th></tr></thead><tbody>
+        ${PLATS.map(p=>{const c=cap[p]||{};const y=x=>x?`<span class="mx-y">${ic('check','ico-sm')}</span>`:`<span class="mx-n">${ic('x','ico-sm')}</span>`;const st=READY_NOW.includes(p)?'<span class="badge b-pos"><span class="dot"></span>Live</span>':OAUTH_SOON.includes(p)?'<span class="badge b-warn"><span class="dot"></span>Soon</span>':'<span class="badge b-gray"><span class="dot"></span>Review</span>';
+          return `<tr><td><div class="flex ac gap2">${plat(p,'pl-sm')}<span class="fsb">${platName(p)}</span></div></td><td class="mx">${y(c.text)}</td><td class="mx">${y(c.image)}</td><td class="mx">${y(c.video)}</td><td class="mx">${y(c.sched)}</td><td><span class="badge b-gray">${c.approval||''}</span></td><td>${st}</td></tr>`;}).join('')}
+      </tbody></table></div>`}
+  </div></div>`;
+}
+function showConnect(p){ state.connectPlat=p||(state.platforms.find(x=>READY_NOW.includes(x.key))||{key:'bs'}).key; state.modal='connect'; renderModal(); }
+function renderConnectFields(){ const spec=CONNECT_SPECS[state.connectPlat]; const box=document.getElementById('c_fields'); if(!spec||!box)return;
+  box.innerHTML=spec.fields.map(f=>`<div class="fg"><label class="fl">${f.label}</label><input id="${f.id}" type="${f.type||'text'}" placeholder="${esc(f.ph||'')}"></div>`).join('')+`<div class="note">${ic('info')}<span>${esc(spec.help)}</span></div>`; }
+function setConnectPlat(k){ state.connectPlat=k; renderModal(); }
+async function doConnect(){ const spec=CONNECT_SPECS[state.connectPlat]; if(!spec)return; const miss=spec.fields.find(f=>!v(f.id)); if(miss)return toast('Missing field','Enter '+miss.label,'warning');
+  await guard(async()=>{ await spec.submit(); state.accounts=(await API.accounts()).map(mapAccount); closeModal(); toast('Connected','You can now publish to it.','success'); render(); }); }
+async function removeAccount(id){ await guard(async()=>{ await API.accountDelete(id); state.accounts=(await API.accounts()).map(mapAccount); toast('Removed',''); render(); }); }
 
-function renderAccounts(v) {
-  const ready = S.platforms.filter((p) => READY_NOW.includes(p.key));
-  const soon = S.platforms.filter((p) => OAUTH_SOON.includes(p.key));
-  const approval = S.platforms.filter((p) => !READY_NOW.includes(p.key) && !OAUTH_SOON.includes(p.key));
-  v.innerHTML = `<div class="card">
-    <h2 style="font-size:16px;margin-bottom:10px">Connected accounts</h2>
-    <div class="list">${S.accounts.length ? S.accounts.map((a) => `<div class="between"><div><span class="fb tsm">${esc(a.handle)}</span> <span class="txs muted3">${esc(a.platform.name)}</span></div><div class="row"><span class="badge ${a.status === "connected" ? "b-pos" : "b-warn"}">${esc(a.status)}</span><button class="btn-ghost btn-sm" onclick="removeAccount('${a.id}')">Remove</button></div></div>`).join("") : `<p class="muted tsm">None yet — connect one below.</p>`}</div>
-  </div>
-  <div class="card">
-    <div class="between" style="margin-bottom:6px"><h2 style="font-size:16px">Connect a network — ready now</h2><span class="badge b-pos">no approval needed</span></div>
-    <p class="muted tsm" style="margin-bottom:10px">These publish for real right away using your own account credential. Nothing is shared with other users.</p>
-    <div class="fg"><label class="fl">Network</label><select id="rnplat" onchange="renderConnectFields()">${ready.map((p) => `<option value="${p.key}">${esc(p.name)}</option>`).join("")}</select></div>
-    <div id="connectFields"></div>
-    <div id="connectHelp" class="txs muted3" style="margin:4px 0 10px"></div>
-    <div class="row"><button class="btn-primary" onclick="doReadyConnect()">Connect</button></div>
-  </div>
-  <div class="card">
-    <div class="between" style="margin-bottom:8px"><h2 style="font-size:16px">Coming soon</h2><span class="badge b-warn">more networks</span></div>
-    <p class="muted tsm" style="margin-bottom:8px">Already built — these switch on here automatically as we finish connecting them.</p>
-    <div class="row" style="margin-bottom:10px">${soon.map((p) => `<span class="pill">${esc(p.name)} <span class="txs muted3">soon</span></span>`).join("")}</div>
-    <p class="muted txs" style="margin-bottom:6px">In platform review:</p>
-    <div class="row">${approval.map((p) => `<span class="pill">${esc(p.name)} <span class="txs muted3">in review</span></span>`).join("")}</div>
-  </div>`;
-  renderConnectFields();
+// ---------- compose ----------
+function connAccts(){ return state.accounts.filter(a=>a.status==='connected'); }
+function accById(id){ return state.accounts.find(a=>String(a.id)===String(id)); }
+function variantText(id){ return state.variants[id]!=null?state.variants[id]:(state.composeText||''); }
+function setComposeTarget(t){ state.composeTarget=t; render(); }
+function Compose(){
+  const sel=state.composeAccounts, target=state.composeTarget||'all';
+  const t=target==='all'?(state.composeText||''):variantText(target);
+  const pvAcc=target==='all'?null:accById(target), pvPlat=pvAcc?pvAcc.p:(connAccts()[0]?connAccts()[0].p:'ig'), pvName=pvAcc?pvAcc.name:(connAccts()[0]?connAccts()[0].name:'yourbrand');
+  return Topbar('Compose')+`
+  <div class="content"><div class="wrap">
+    ${PageHead('Compose','Write once, tailor per network, publish for real to your connected accounts.')}
+    ${!connAccts().length?`<div class="note mb3">${ic('alert')}<span>No connected accounts yet. <a onclick="navigate('accounts')" style="color:var(--accent-ink);font-weight:600">Connect a network →</a></span></div>`:''}
+    <div class="g-7-5">
+      <div>
+        <div class="card mb3"><div class="card-head"><span class="card-title">Post to accounts</span><button class="btn btn-ghost btn-sm" onclick="toggleAllAccounts()">Select all</button></div>
+          ${connAccts().length?acctSelector():`<p class="muted tsm">Connect an account under Accounts first.</p>`}
+          <div class="txs muted3 mt2">${sel.length} destination${sel.length!==1?'s':''} · one publishing job per account.</div></div>
+        <div class="card mb3"><div class="card-head"><span class="card-title">Content</span><button class="btn btn-ghost btn-sm" onclick="navigate('ai-text')">${ic('spark','ico-sm')} Write with AI</button></div>
+          <div class="chips mb3" style="gap:6px">
+            <button class="ptoggle ${target==='all'?'on':''}" onclick="setComposeTarget('all')">${ic('layers','ico-sm')} All accounts</button>
+            ${sel.map(id=>{const a=accById(id);return a?`<button class="ptoggle ${String(target)===String(id)?'on':''}" onclick="setComposeTarget('${id}')">${plat(a.p,'pl-xs')} <span class="trunc" style="max-width:90px">${esc(a.name)}</span>${state.variants[id]!=null?' <span style="color:var(--accent)">•</span>':''}</button>`:'';}).join('')}
+          </div>
+          ${target==='all'?`<div class="txs muted3 mb2">Shared caption — used everywhere unless customized per account.</div>`:`<div class="flex ac gap2 mb2 wrap-f"><span class="badge ${state.variants[target]!=null?'b-accent':'b-gray'}"><span class="dot"></span>${state.variants[target]!=null?'Customized':'Using shared caption'}</span>${state.variants[target]!=null?`<button class="btn btn-ghost btn-sm" onclick="resetVariant('${target}')">${ic('refresh','ico-sm')} Reset</button>`:''}</div>`}
+          <textarea id="c_text" placeholder="What do you want to say?" style="min-height:140px" oninput="editContent(this)">${esc(t)}</textarea>
+          <div class="cc" id="cc">${ccText(target,t)}</div></div>
+        <div class="card"><div class="section-row">${ic('clock','ico-sm')}<span class="card-title">When</span></div>
+          <div class="fr"><div class="fg"><label class="fl">Date</label><input type="date" id="c_date"></div><div class="fg"><label class="fl">Time</label><input type="time" id="c_time" value="09:00"></div></div>
+          <div id="c_vres"></div>
+          <div class="flex gap2 wrap-f mt2">
+            <button class="btn btn-secondary" onclick="doValidate()">Preflight check</button>
+            <button class="btn btn-secondary" onclick="doPost('draft')">Save draft</button>
+            <button class="btn btn-secondary" onclick="doPost('schedule')">${ic('clock','ico-sm')} Schedule</button>
+            <button class="btn btn-primary" onclick="doPost('publish')">${ic('send','ico-sm')} Publish now</button>
+          </div></div>
+      </div>
+      <div class="card"><div class="card-head"><span class="card-title">Preview</span><span class="txs muted3">${target==='all'?'Shared':platName(pvPlat)}</span></div>
+        <div style="border:1px solid var(--line);border-radius:var(--r);overflow:hidden">
+          <div class="flex ac gap2" style="padding:11px;border-bottom:1px solid var(--line)">${plat(pvPlat,'pl')}<div><div class="tsm fb">${esc(pvName)}</div><div class="txs muted3">${platName(pvPlat)}</div></div><span class="ml-auto muted3">${ic('dots','ico-sm')}</span></div>
+          <div style="padding:12px"><div class="flex gap3 mb2">${ic('heart')}${ic('message')}${ic('send')}</div><div class="tsm" style="line-height:1.5"><b>${esc(pvName)}</b> ${esc((t||'Your caption will appear here.').slice(0,200))}${t.length>200?'…':''}</div></div>
+        </div></div>
+    </div>
+  </div></div>`;
 }
-function renderConnectFields() {
-  const key = $("rnplat")?.value || READY_NOW[0];
-  const spec = CONNECT_SPECS[key]; if (!spec) return;
-  $("connectFields").innerHTML = spec.fields.map((f) => `<div class="fg"><label class="fl">${esc(f.label)}</label><input id="${f.id}" type="${f.type || "text"}" placeholder="${esc(f.placeholder || "")}"></div>`).join("");
-  $("connectHelp").innerHTML = "ℹ " + esc(spec.help);
-}
-async function doReadyConnect() {
-  const key = $("rnplat")?.value; const spec = CONNECT_SPECS[key]; if (!spec) return;
-  const missing = spec.fields.find((f) => !val(f.id));
-  if (missing) return toast(`Enter ${missing.label}`);
-  await guard(async () => {
-    await spec.submit();
-    S.accounts = await API.accounts();
-    toast("Connected — you can post to it from Compose");
-    renderTab();
-  });
-}
-async function removeAccount(id) {
-  await guard(async () => { await API.accountDelete(id); S.accounts = await API.accounts(); toast("Removed"); renderTab(); });
-}
+function ccText(target,t){ const n=(t||'').length; if(target==='all'){ const ps=[...new Set(state.composeAccounts.map(id=>{const a=accById(id);return a&&a.p;}).filter(Boolean))]; return ps.map(p=>{const L=LIMITS[p]||3000,cls=n>L?'danger':n>L*0.9?'warn':'';return `<span class="${cls}">${platName(p)} ${n}/${L}</span>`;}).join('  ·  '); } const a=accById(target); const L=LIMITS[a?a.p:'ig']||3000,cls=n>L?'danger':n>L*0.9?'warn':''; return `<span class="${cls}">${a?esc(a.name):''} ${n}/${L}</span>`; }
+function editContent(el){ const tg=state.composeTarget||'all'; if(tg==='all')state.composeText=el.value; else state.variants[tg]=el.value; const c=document.getElementById('cc'); if(c)c.innerHTML=ccText(tg,el.value); }
+function resetVariant(id){ delete state.variants[id]; toast('Reset','Back to shared caption.','info'); render(); }
+function acctSelector(){ const sel=state.composeAccounts; return connAccts().map(a=>`<label class="flex ac gap3" style="padding:9px 2px;border-top:1px solid var(--line);cursor:pointer"><input type="checkbox" ${sel.includes(a.id)?'checked':''} onchange="toggleComposeAccount('${a.id}')" style="width:auto;margin:0">${plat(a.p,'pl')}<div style="flex:1;min-width:0"><div class="tsm fsb trunc">${esc(a.name)}</div><div class="txs muted3">${platName(a.p)}</div></div>${sel.includes(a.id)?`<span class="badge b-accent"><span class="dot"></span>Selected</span>`:''}</label>`).join(''); }
+function toggleComposeAccount(id){ id=idOf(id); const i=state.composeAccounts.findIndex(x=>String(x)===String(id)); if(i>=0){ if(state.composeAccounts.length>1){state.composeAccounts.splice(i,1); delete state.variants[id]; if(String(state.composeTarget)===String(id))state.composeTarget='all';} } else state.composeAccounts.push(id); render(); }
+function idOf(id){ const a=accById(id); return a?a.id:id; }
+function toggleAllAccounts(){ const all=connAccts().map(a=>a.id); state.composeAccounts=state.composeAccounts.length===all.length?(all.length?[all[0]]:[]):all; render(); }
+function destList(){ return state.composeAccounts.map(id=>{ const vt=state.variants[id]; const d={accountId:String(id)}; if(vt!=null&&vt!==state.composeText)d.text=vt; return d; }); }
+async function doValidate(){ if(!state.composeAccounts.length)return toast('Pick an account','',''); await guard(async()=>{ const r=await API.validatePost({sharedText:state.composeText||'', destinations:state.composeAccounts.map(id=>({accountId:String(id),text:state.variants[id]!=null?state.variants[id]:undefined,mediaCount:0}))});
+  const box=document.getElementById('c_vres'); box.innerHTML=`<div style="margin:10px 0">${r.results.map(x=>`<div class="flex ac gap2" style="padding:6px 0;border-top:1px solid var(--line)"><span class="badge ${x.ok?'b-pos':'b-neg'}"><span class="dot"></span>${x.ok?'OK':'Blocked'}</span><span class="tsm">${esc(x.platform||'')} ${esc(x.handle||'')}</span></div>${(x.errors||[]).map(e=>`<div class="txs" style="color:var(--neg);padding-left:2px">✕ ${esc(e)}</div>`).join('')}${(x.warnings||[]).map(w=>`<div class="txs" style="color:var(--warn);padding-left:2px">⚠ ${esc(w)}</div>`).join('')}`).join('')}</div>`; }); }
+async function doPost(action){ if(!state.composeAccounts.length)return toast('Pick an account','','');
+  const dests=destList();
+  if(action==='schedule'){ const d=document.getElementById('c_date').value,ti=document.getElementById('c_time').value||'09:00'; if(!d)return toast('Pick a date','Choose a date to schedule.','warning'); const iso=new Date(`${d}T${ti}`).toISOString(); dests.forEach(x=>x.scheduledAt=iso); }
+  await guard(async()=>{ await API.createPost({sharedText:state.composeText||'', action, destinations:dests}); toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':'', 'success');
+    state.composeText=''; state.variants={}; state.composeTarget='all'; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); navigate('scheduled'); }); }
 
 // ---------- AI ----------
-function renderAI(v) {
-  v.innerHTML = `<div class="grid2">
-    <div class="card"><h2 style="font-size:16px;margin-bottom:10px">AI text</h2>
-      <div class="fg"><textarea id="aiprompt" placeholder="Brief…">New scheduling feature that saves 10 hours a week</textarea></div>
-      ${(S.credits?.premiumTextOutRemaining && Number(S.credits.premiumTextOutRemaining) > 0)
-        ? `<label class="chk" style="margin-bottom:8px"><input type="checkbox" id="aiprem"><span class="fb tsm">Use premium model</span><span class="txs muted3">higher quality · separate budget</span></label>` : ""}
-      <button class="btn-primary" onclick="genText()">Generate</button>
-      <div id="aiout" class="txs" style="white-space:pre-wrap;margin-top:12px"></div>
+function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
+  <div class="content"><div class="wrap">
+    ${PageHead('AI Content','Draft with Claude for a network and tone, then send it to the composer.',`<span class="badge b-accent"><span class="dot"></span>${cv.textK}k tokens left</span>`)}
+    <div class="g-5-7">
+      <div class="card"><div class="section-row">${ic('wand','ico-sm')}<span class="card-title">Brief</span></div>
+        <div class="fg"><label class="fl">What's it about?</label><textarea id="ai_topic" placeholder="e.g. New scheduling feature that saves 10 hours a week">New scheduling feature that suggests the best time to post from your own audience data.</textarea></div>
+        <div class="fr"><div class="fg"><label class="fl">Network</label><select id="ai_net">${PLATS.map(p=>`<option value="${p}">${platName(p)}</option>`).join('')}</select></div>
+          <div class="fg"><label class="fl">Tone</label><select id="ai_tone"><option>Professional</option><option>Friendly</option><option>Bold</option><option>Educational</option><option>Playful</option></select></div></div>
+        ${cv.prem>0?`<label class="flex ac gap2 tsm muted" style="margin-bottom:14px;cursor:pointer"><input type="checkbox" id="ai_prem" style="width:auto;margin:0"> Use premium model (Claude Sonnet)</label>`:''}
+        <button class="btn btn-primary btn-full btn-lg" id="ai_btn" onclick="genAI()">${state.aiBusy?'<span class="spin"></span> Writing…':`${ic('spark','ico-sm')} Generate`}</button>
+      </div>
+      <div class="card"><div class="card-head"><span class="card-title">Draft</span>${state.aiText?`<span class="badge b-pos"><span class="dot"></span>Ready</span>`:''}</div>
+        ${state.aiText?`<div class="ai-out">${esc(state.aiText)}</div>
+          <div class="flex gap2 mt3" style="padding-top:15px;border-top:1px solid var(--line)"><button class="btn btn-primary" onclick="sendToCompose()">${ic('send','ico-sm')} Use in composer</button><button class="btn btn-ghost" onclick="copyText()">${ic('copy','ico-sm')} Copy</button></div>`
+        :comingSoon('spark','No draft yet','Fill in the brief and generate. You can edit before posting.')}
+      </div>
     </div>
-    <div class="card"><h2 style="font-size:16px;margin-bottom:10px">AI image</h2>
-      <div class="fg"><textarea id="imgprompt" placeholder="Describe the image…">Minimal flat-lay of a desk in morning light</textarea></div>
-      <button class="btn-primary" onclick="genImage()">Generate (3 credits)</button>
-      <div id="imgout" style="margin-top:12px"></div>
+  </div></div>`; }
+async function genAI(){ if(state.aiBusy)return; state.aiBusy=true; render(); await guard(async()=>{ const prompt=(document.getElementById('ai_topic').value||'').trim(); const net=document.getElementById('ai_net').value; const tone=document.getElementById('ai_tone').value; const prem=document.getElementById('ai_prem')&&document.getElementById('ai_prem').checked; const r=await API.aiText({prompt:`Write a ${tone.toLowerCase()} ${platName(net)} post. ${prompt}`, tier:prem?'premium':'economy'}); state.aiText=r.text||''; state.credits=await API.aiCredits(); }); state.aiBusy=false; render(); }
+function sendToCompose(){ state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
+function copyText(){ try{navigator.clipboard&&navigator.clipboard.writeText(state.aiText);}catch(e){} toast('Copied',''); }
+function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
+  <div class="content"><div class="wrap">
+    ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge b-accent"><span class="dot"></span>${cv.eco+cv.adv} image credits</span>`)}
+    <div class="g-5-7">
+      <div class="card"><div class="section-row">${ic('image','ico-sm')}<span class="card-title">Describe it</span></div>
+        <div class="fg"><label class="fl">Prompt</label><textarea id="img_prompt" style="min-height:92px" placeholder="A minimal editorial flat-lay on a warm desk in morning light">A minimal editorial flat-lay: laptop and notebook on a warm desk in soft morning light.</textarea></div>
+        <button class="btn btn-primary btn-full btn-lg" onclick="genImage()">${ic('wand','ico-sm')} Generate</button></div>
+      <div class="card">${state.genImg?`<img src="${state.genImg}" style="width:100%;border-radius:var(--r-sm);border:1px solid var(--line)"><div class="chips mt3"><button class="btn btn-secondary btn-sm" onclick="genImage()">${ic('refresh','ico-sm')} Regenerate</button></div>`:comingSoon('image','Your image appears here','Describe what you want and generate.')}</div>
     </div>
-  </div>`;
+  </div></div>`; }
+async function genImage(){ await guard(async()=>{ toast('Generating','Creating your image…','info'); const r=await API.aiImage({prompt:(document.getElementById('img_prompt').value||'').trim()}); state.genImg=r.url; state.credits=await API.aiCredits(); render(); }); }
+
+// ---------- calendar / queue ----------
+function Calendar(){
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],today=new Date(),y=today.getFullYear(),m=today.getMonth();
+  let first=new Date(y,m,1).getDay(); first=(first+6)%7; const dim=new Date(y,m+1,0).getDate();
+  const byDay={}; state.posts.forEach(p=>{ if(p.when&&p.when.getFullYear()===y&&p.when.getMonth()===m){ const d=p.when.getDate(); (byDay[d]=byDay[d]||[]).push(p);} });
+  const evCls={scheduled:'ev-sched',published:'ev-pub',draft:'ev-draft',failed:'ev-fail',publishing:'ev-sched'};
+  return Topbar('Calendar',`<button class="btn btn-primary btn-sm" onclick="navigate('compose')">${ic('plus','ico-sm')} New post</button>`)+`
+  <div class="content"><div class="wrap">
+    ${PageHead(`${today.toLocaleString('default',{month:'long'})} ${y}`,'Your posts by scheduled or created date.')}
+    <div class="flex ac gap2 mb3 wrap-f">${[['ev-sched','b-accent','Scheduled'],['ev-pub','b-pos','Published'],['ev-draft','b-gray','Draft'],['ev-fail','b-neg','Failed']].map(([c,b,l])=>`<span class="badge ${b}"><span class="dot"></span>${l}</span>`).join('')}</div>
+    <div class="cal"><div class="cal-grid">${days.map(d=>`<div class="cal-hc">${d}</div>`).join('')}</div>
+      <div class="cal-grid">${Array(first).fill(0).map(()=>`<div class="cal-c" style="background:var(--surface-2)"></div>`).join('')}
+        ${Array(dim).fill(0).map((_,i)=>{const d=i+1,isT=d===today.getDate(),ev=byDay[d]||[];return `<div class="cal-c"><div class="cal-dn ${isT?'today':''}">${d}</div>${ev.slice(0,3).map(p=>`<div class="cal-ev ${evCls[p.status]||'ev-draft'}" title="${esc(p.text)}" onclick="navigate('scheduled')">${p.plat.slice(0,2).map(x=>plat(x,'pl-xs')).join('')}<span class="trunc">${esc((p.text||'post').slice(0,18))}</span></div>`).join('')}${ev.length>3?`<div class="txs muted3" style="padding-left:5px">+${ev.length-3}</div>`:''}</div>`;}).join('')}
+      </div></div>
+  </div></div>`;
 }
-async function genText() {
-  await guard(async () => {
-    const tier = $("aiprem") && $("aiprem").checked ? "premium" : "economy";
-    const r = await API.aiText({ prompt: $("aiprompt").value, tier });
-    S.credits = await API.aiCredits(); renderShell(); S.tab = "ai"; renderTab();
-    $("aiout").textContent = r.text;
-  });
-}
-async function genImage() {
-  await guard(async () => {
-    const r = await API.aiImage({ prompt: $("imgprompt").value });
-    $("imgout").innerHTML = `<img src="${r.url}" style="width:100%;border-radius:8px;border:1px solid var(--line)">`;
-    S.credits = await API.aiCredits();
-  });
+function Scheduled(){
+  const tab=state.scheduledTab, fmap={upcoming:'scheduled',past:'published',failed:'failed',drafts:'draft'};
+  const list=state.posts.filter(p=>p.status===fmap[tab]||(tab==='upcoming'&&p.status==='publishing'));
+  return Topbar('Queue',`<button class="btn btn-primary btn-sm" onclick="navigate('compose')">${ic('plus','ico-sm')} New post</button>`)+`
+  <div class="content"><div class="wrap">
+    ${PageHead('Queue','Everything scheduled, published, stuck, or still a draft.')}
+    <div class="tabs">${[['upcoming','clock','Upcoming'],['past','checkCircle','Published'],['failed','alert','Failed'],['drafts','file','Drafts']].map(([t,i,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.scheduledTab='${t}';render()">${ic(i)} ${l}</div>`).join('')}</div>
+    ${list.length?list.map(p=>`<div class="q"><div class="q-when">${p.at?`<div class="q-date">${p.at.slice(5,10)}</div><div class="q-time">${p.at.slice(11)}</div>`:`<div class="q-time">No date</div>`}</div>
+      <div class="q-body"><div class="q-text" style="-webkit-line-clamp:3">${esc(p.text||'(no caption)')}</div><div class="q-meta">${p.plat.map(x=>plat(x,'pl-sm')).join('')}</div></div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">${badge(p.status)}</div></div>`).join('')
+    :comingSoon(tab==='upcoming'?'clock':tab==='past'?'checkCircle':tab==='failed'?'alert':'file','Nothing here yet',tab==='upcoming'?'Schedule a post to see it here.':'This list is empty.')}
+  </div></div>`;
 }
 
-// ---------- Posts ----------
-async function renderPosts(v) {
-  v.innerHTML = `<div class="card"><p class="muted tsm">Loading…</p></div>`;
-  const posts = await API.posts();
-  v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:10px">Posts</h2>
-    <div class="list">${posts.length ? posts.map((p) => `<div><div class="between"><span class="tsm">${esc((p.sharedText || "").slice(0, 80))}</span><span class="badge b-gray">${esc(p.status)}</span></div>
-      <div class="row" style="margin-top:4px">${p.destinations.map((d) => `<span class="badge ${d.status === "PUBLISHED" ? "b-pos" : d.status === "FAILED" ? "b-neg" : d.status === "ACTION_REQUIRED" ? "b-warn" : "b-gray"}">${esc(d.socialAccount?.platform?.key || "")}: ${esc(d.status)}</span>`).join("")}</div>
-      ${p.destinations.some((d) => d.lastError) ? `<div class="warn-line">${esc(p.destinations.find((d) => d.lastError)?.lastError || "")}</div>` : ""}</div>`).join("") : `<p class="muted tsm">No posts yet.</p>`}</div>
-  </div>`;
+// ---------- analytics ----------
+async function Analytics(){ return Topbar('Analytics')+`<div class="content"><div class="wrap">${PageHead('Analytics','Audience metrics from your connected networks.')}<div id="an_body">${comingSoon('chart','Loading…','')}</div></div></div>`; }
+async function loadAnalytics(){ const box=document.getElementById('an_body'); if(!box)return; try{ const a=await API.analytics(); const r=(a&&a.rollup)||{}; const has=state.accounts.length>0;
+  box.innerHTML=`<div class="stat-row">${[['eye','Followers',r.followers],['layers','Reach',r.reach],['message','Engagements',r.engagements],['target','Clicks',r.clicks]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${fmt(n||0)}</div></div>`).join('')}</div>
+    <div class="note">${ic('info')}<span>${has?'Figures roll up across your connected accounts. Per-post and per-network breakdowns arrive as each network\'s insights API syncs.':'Connect an account to start collecting analytics.'}</span></div>`;
+  }catch(e){ box.innerHTML=comingSoon('chart','No analytics yet','Connect an account and publish to start collecting metrics.'); } }
+
+// ---------- settings ----------
+function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('Settings')+`
+  <div class="content"><div class="wrap">
+    ${PageHead('Settings','Your account and plan.')}
+    <div class="tabs">${[['profile','Profile'],['billing','Plan & billing']].map(([t,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.profileTab='${t}';render()">${l}</div>`).join('')}</div>
+    ${tab==='profile'?`<div class="card" style="max-width:560px"><div class="section-row">${ic('users','ico-sm')}<span class="card-title">Profile</span></div>
+      <div class="flex ac gap3 mb3"><span class="avatar avatar-lg">${esc((state.user&&state.user.name||'U')[0]).toUpperCase()}</span><div><div class="fb">${esc(state.user&&state.user.name||'')}</div><div class="muted tsm">${esc(state.user&&state.user.email||'')}</div></div></div>
+      <button class="btn btn-secondary" onclick="logout()">${ic('logout','ico-sm')} Log out</button>
+    </div>`
+    :`<div class="card mb3" style="max-width:560px"><div class="section-row">${ic('card','ico-sm')}<span class="card-title">Your allowances</span></div>
+      <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI posts left</span><span class="tsm mono fb">${cv.adaptive}</span></div>
+      <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI text tokens</span><span class="tsm mono fb">${cv.textK}k</span></div>
+      <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">Image credits</span><span class="tsm mono fb">${cv.eco} eco · ${cv.adv} adv</span></div>
+    </div>
+    <div class="card" style="max-width:560px"><div class="section-row">${ic('layers','ico-sm')}<span class="card-title">Plans</span></div>
+      ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} accounts</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
+      <div class="note mt3">${ic('info')}<span>Billing opens at launch. Redeem an AppSumo code any time from the login screen.</span></div>
+    </div>`}
+  </div></div>`;
 }
 
-// ---------- Analytics ----------
-async function renderAnalytics(v) {
-  v.innerHTML = `<div class="card"><p class="muted tsm">Loading…</p></div>`;
-  const a = await API.analytics();
-  const r = a.rollup || {};
-  v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:12px">Analytics</h2>
-    <div class="row">${[["Followers", r.followers], ["Reach", r.reach], ["Engagements", r.engagements], ["Clicks", r.clicks]].map(([l, n]) => `<div class="pill">${l} <b>${n ?? 0}</b></div>`).join("")}</div>
-    <p class="muted txs" style="margin-top:12px">Metrics are API-sourced only — zeros until a network insights fetcher is connected and a sync has run.</p>
-  </div>`;
-}
+// ---------- coming soon pages ----------
+function Media(){ return Topbar('Media')+`<div class="content"><div class="wrap">${PageHead('Media library','Reusable images and videos.')}${comingSoon('folder','Media library is coming','Attach images and video directly in Compose for now — a saved library lands soon.')}</div></div>`; }
+function Automations(){ return Topbar('Automations')+`<div class="content"><div class="wrap">${PageHead('Automations','Set a rule once and let SocioPost post for you.')}${comingSoon('refresh','Automations are coming','RSS-to-social, recurring posts, evergreen recycling and approval flows are on the roadmap.')}</div></div>`; }
+function LinkBio(){ return Topbar('Link in bio')+`<div class="content"><div class="wrap">${PageHead('Link in bio','One page for every link.')}${comingSoon('link','Link-in-bio is coming','A hosted bio page with click tracking and themes is on the way.')}</div></div>`; }
 
-// ---------- Billing ----------
-async function renderBilling(v) {
-  if (!S.plans) S.plans = await API.plans();
-  v.innerHTML = `<div class="card"><h2 style="font-size:16px;margin-bottom:12px">Plans</h2>
-    <div class="list">${S.plans.plans.map((p) => { const custom = p.features && p.features.custom; const priceLabel = custom ? "Custom" : (p.monthlyPrice ? "$" + (p.monthlyPrice / 100).toFixed(0) + "/mo" : "Free"); return `<div class="between"><div><span class="fb tsm">${esc(p.name)}</span> <span class="txs muted3">${custom ? "unlimited posting" : p.adaptivePosts + " adaptive"} · ${p.maxAccounts} accounts</span></div><div class="row"><span class="mono fb">${priceLabel}</span>${custom ? "" : (p.monthlyPrice ? `<button class="btn-sec btn-sm" onclick="doCheckout('subscription','${p.key}')">Choose</button>` : "")}</div></div>`; }).join("")}</div>
-  </div>
-  <div class="card"><h2 style="font-size:16px;margin-bottom:10px">Redeem AppSumo code</h2>
-    <div class="row"><input id="code" placeholder="AS-SOCIOPOST-DEMO01" style="max-width:240px"><button class="btn-primary" onclick="doRedeem()">Redeem</button></div>
-  </div>`;
+// ---------- admin ----------
+async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
+  <div class="anav">${[['overview','grid','Overview'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
+  <div id="adm_body">${comingSoon('shield','Loading admin…','')}</div></div></div>`; }
+async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!box)return;
+  const [usage,users,codes,enquiries]=await Promise.all([API.adminUsage().catch(()=>[]),API.adminUsers().catch(()=>[]),API.adminCodes().catch(()=>[]),API.adminEnquiries().catch(()=>[])]);
+  state.admin={usage,users,codes,enquiries};
+  const tab=state.adminTab;
+  if(tab==='overview'){ const aiCost=usage.reduce((s,u)=>s+Number(u._sum&&u._sum.providerCostUsd||0),0),redeemed=codes.filter(c=>c.status==='redeemed').length,avail=codes.filter(c=>c.status==='available').length;
+    box.innerHTML=`<div class="stat-row">${[['users','Users',users.length],['key','Codes',codes.length],['checkCircle','Redeemed',redeemed],['layers','Available',avail],['bolt','AI cost','$'+aiCost.toFixed(2)]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>`;
+  } else if(tab==='users'){ box.innerHTML=`<div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead><tbody>${users.length?users.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div></div></div></td><td>${u.role==='admin'?`<span class="badge b-accent"><span class="dot"></span>admin</span>`:'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No users.</td></tr>`}</tbody></table></div>`;
+  } else if(tab==='codes'){ box.innerHTML=`<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Generate codes</span></div><div class="flex ac gap2 wrap-f" style="align-items:flex-end"><div style="flex:1;min-width:150px"><label class="fl">Tier</label><select id="adm_tier"><option value="ltd_starter">LTD Starter</option><option value="ltd_pro">LTD Professional</option><option value="ltd_agency">LTD Agency</option></select></div><div style="width:110px"><label class="fl">Count</label><input id="adm_count" type="number" value="10" min="1" max="500"></div><button class="btn btn-primary" onclick="doGenCodes()">Generate</button></div><div id="adm_gen" class="txs muted3 mt2"></div></div>
+      <div class="tw"><table><thead><tr><th>Code</th><th>Tier</th><th>Status</th><th></th></tr></thead><tbody>${codes.length?codes.slice(0,60).map(c=>`<tr><td><code class="tsm" style="background:var(--surface-2);padding:3px 7px;border-radius:5px">${esc(c.code)}</code></td><td>${esc(c.ltdTier&&c.ltdTier.name||'')}</td><td>${badge(c.status)}</td><td>${c.status==='available'?`<button class="btn btn-danger btn-sm" onclick="doRevokeCode('${c.id}')">Revoke</button>`:''}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No codes yet.</td></tr>`}</tbody></table></div>`;
+  } else { box.innerHTML=`<div class="card">${enquiries.length?enquiries.slice(0,50).map(e=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="flex ac" style="justify-content:space-between"><span class="tsm fsb">${esc(e.name||e.email||'Enquiry')}</span>${e.handled?'<span class="badge b-pos"><span class="dot"></span>handled</span>':'<span class="badge b-warn"><span class="dot"></span>new</span>'}</div><div class="txs muted3">${esc(e.email||'')} · ${new Date(e.createdAt).toLocaleDateString()}</div>${e.message?`<div class="txs mt1">${esc(String(e.message).slice(0,160))}</div>`:''}</div>`).join(''):comingSoon('message','No enquiries yet','Business enquiries from your landing page will appear here.')}</div>`; }
 }
-async function doRedeem() {
-  await guard(async () => {
-    const r = await API.redeem($("code").value);
-    toast(r.alreadyRedeemed ? "Already redeemed" : `Redeemed: ${r.tier}`);
-    await refreshData(); renderShell();
-  });
+async function doGenCodes(){ await guard(async()=>{ const r=await API.adminGenCodes({tierKey:document.getElementById('adm_tier').value,count:Number(document.getElementById('adm_count').value)||1}); const g=document.getElementById('adm_gen'); if(g)g.textContent=`Generated ${r.created}. Sample: ${(r.sample||[]).join(', ')}`; loadAdmin(); }); }
+async function doRevokeCode(id){ await guard(async()=>{ await API.adminRevokeCode(id); toast('Revoked',''); loadAdmin(); }); }
+
+// ---------- modals ----------
+function closeModal(){ state.modal=null; const m=document.getElementById('modal-root'); if(m)m.remove(); }
+function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='upgrade'?UpgradeModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
+function ConnectModal(){ const ready=state.platforms.filter(p=>READY_NOW.includes(p.key)); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+  <div class="mh"><span class="mt">Connect a network</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
+  <div class="mb"><p class="muted tsm mb3">These publish for real with your own credential — no approval needed.</p>
+    <div class="chips mb3">${ready.map(p=>`<button class="ptoggle ${state.connectPlat===p.key?'on':''}" onclick="setConnectPlat('${p.key}')">${plat(p.key,'pl-xs')} ${platName(p.key)}</button>`).join('')}</div>
+    <div id="c_fields"></div>
+    <button class="btn btn-primary btn-full" onclick="doConnect()">${ic('check','ico-sm')} Connect</button>
+  </div></div></div>`; }
+let upgradeMsg='';
+function showUpgrade(msg){ upgradeMsg=msg||'Upgrade to continue'; state.modal='upgrade'; renderModal(); }
+function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+  <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
+  <div class="mb"><div class="note mb3">${ic('bolt')}<span>You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access.</span></div>
+    ${paid.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts} posts · ${p.maxAccounts} accounts</div></div><span class="mono fb">$${(p.monthlyPrice/100).toFixed(0)}/mo</span></div>`).join('')}
+  </div></div></div>`; }
+
+// ---------- render ----------
+const PAGES={dashboard:Dashboard,accounts:Accounts,compose:Compose,calendar:Calendar,scheduled:Scheduled,'ai-text':AIText,'ai-image':AIImage,media:Media,automations:Automations,linkbio:LinkBio,profile:Profile};
+const ASYNC_PAGES={analytics:Analytics,admin:Admin};
+function render(){ const root=document.getElementById('root'); if(!root||!state.user)return;
+  let fn=PAGES[state.page]||ASYNC_PAGES[state.page]||Dashboard;
+  const result=fn();
+  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); };
+  if(result&&typeof result.then==='function') result.then(draw); else draw(result);
 }
 
 // ---------- boot ----------
-window.go = go; window.logout = logout; window.doLogin = doLogin; window.doRegister = doRegister;
-window.calShift = calShift; window.calToday = calToday; window.doGenCodes = doGenCodes; window.doRevokeCode = doRevokeCode;
-window.doValidate = doValidate; window.doPublish = doPublish;
-window.renderConnectFields = renderConnectFields; window.doReadyConnect = doReadyConnect; window.removeAccount = removeAccount;
-window.genText = genText; window.genImage = genImage;
-window.doRedeem = doRedeem; window.doCheckout = doCheckout;
-window.onPickFiles = onPickFiles; window.removeMedia = removeMedia; window.refreshMediaHint = refreshMediaHint;
-window.saveToLibrary = saveToLibrary; window.attachFromLibrary = attachFromLibrary; window.deleteLibrary = deleteLibrary;
-(async () => {
-  if (API.isAuthed()) {
-    try { await loadApp(); } catch { renderAuth(); }
-  } else renderAuth();
-})();
+async function boot(){ try{ await loadData(); render(); }catch(e){ if(e.status===401){ API.setToken(''); renderAuth('login'); } else { renderAuth('login'); } } }
+window.renderAuth=renderAuth; window.doLogin=doLogin; window.doSignup=doSignup; window.doRedeem=doRedeem;
+window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=toggleSidebar; window.logout=logout;
+window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.removeAccount=removeAccount; window.closeModal=closeModal;
+window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost;
+window.genAI=genAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
+window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade;
+
+if(API.isAuthed()) boot(); else renderAuth('login');
