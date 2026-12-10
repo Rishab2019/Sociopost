@@ -55,5 +55,13 @@ const API = (() => {
     redeem: (code) => req("POST", "/appsumo/redeem", { code }),
     analytics: () => req("GET", "/analytics"),
     checkout: (b) => req("POST", "/billing/checkout", b),
+    // admin (role=admin only; backend enforces)
+    adminUsage: () => req("GET", "/admin/usage", null, false),
+    adminUsers: () => req("GET", "/admin/users", null, false),
+    adminCodes: () => req("GET", "/admin/codes", null, false),
+    adminGenCodes: (b) => req("POST", "/admin/codes/generate", b, false),
+    adminRevokeCode: (id) => req("POST", `/admin/codes/${id}/revoke`, {}, false),
+    adminEnquiries: () => req("GET", "/admin/enquiries", null, false),
+    adminWaitlist: () => req("GET", "/admin/waitlist", null, false),
   };
 })();

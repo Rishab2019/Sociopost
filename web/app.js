@@ -1,5 +1,5 @@
 // SocioPost web app — vanilla SPA wired to the API. Served by Express at the same origin.
-const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "compose", specs: {}, media: [], library: null };
+const S = { user: null, accounts: [], credits: null, platforms: [], plans: null, posts: [], tab: "dashboard", specs: {}, media: [], library: null, calMonth: null };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -161,21 +161,130 @@ function renderShell() {
   renderTab();
 }
 function renderNav() {
-  const tabs = [["compose", "Compose"], ["accounts", "Accounts"], ["library", "Library"], ["ai", "AI Studio"], ["posts", "Posts"], ["analytics", "Analytics"], ["billing", "Plans"]];
+  const tabs = [["dashboard", "Dashboard"], ["compose", "Compose"], ["calendar", "Calendar"], ["accounts", "Accounts"], ["library", "Library"], ["ai", "AI Studio"], ["posts", "Posts"], ["analytics", "Analytics"], ["billing", "Plans"]];
+  if (S.user && S.user.role === "admin") tabs.push(["admin", "Admin"]);
   $("nav").innerHTML = tabs.map(([k, l]) => `<button class="${S.tab === k ? "on" : ""}" onclick="go('${k}')">${l}</button>`).join("");
 }
 function go(tab) { S.tab = tab; renderNav(); renderTab(); }
 
 function renderTab() {
   const v = $("view");
+  if (S.tab === "dashboard") return renderDashboard(v);
   if (S.tab === "compose") return renderCompose(v);
+  if (S.tab === "calendar") return renderCalendar(v);
   if (S.tab === "accounts") return renderAccounts(v);
   if (S.tab === "library") return renderLibrary(v);
   if (S.tab === "ai") return renderAI(v);
   if (S.tab === "posts") return renderPosts(v);
   if (S.tab === "analytics") return renderAnalytics(v);
   if (S.tab === "billing") return renderBilling(v);
+  if (S.tab === "admin") return renderAdmin(v);
 }
+
+// ---------- Dashboard ----------
+const POST_BADGE = { done: "b-pos", scheduled: "b-accent", publishing: "b-warn", failed: "b-neg", draft: "b-gray" };
+const POST_LABEL = { done: "Published", scheduled: "Scheduled", publishing: "Publishing", failed: "Failed", draft: "Draft" };
+function postDate(p) {
+  const sched = (p.destinations || []).map((d) => d.scheduledAt).filter(Boolean).map((s) => new Date(s));
+  if (sched.length) return new Date(Math.min(...sched.map((d) => d.getTime())));
+  return new Date(p.createdAt);
+}
+async function renderDashboard(v) {
+  v.innerHTML = `<div class="card"><p class="muted tsm">Loading…</p></div>`;
+  let posts = []; try { posts = await API.posts(); } catch {}
+  S.posts = posts;
+  const by = (s) => posts.filter((p) => p.status === s).length;
+  const c = S.credits || {};
+  const stats = [
+    ["Connected accounts", S.accounts.length, "accounts"],
+    ["Scheduled", by("scheduled"), "calendar"],
+    ["Published", by("done"), "posts"],
+    ["Failed", by("failed"), "posts"],
+    ["AI posts left", c.adaptiveRemaining ?? "–", "ai"],
+  ];
+  const recent = posts.slice(0, 6);
+  v.innerHTML = `
+    <div class="between" style="margin-bottom:14px"><h2 style="font-size:19px">Welcome back${S.user.name ? ", " + esc(S.user.name.split(" ")[0]) : ""}</h2>
+      <div class="row"><button class="btn-sec" onclick="go('ai')">✨ Generate with AI</button><button class="btn-primary" onclick="go('compose')">+ Create post</button></div></div>
+    <div class="statgrid">${stats.map(([l, n, t]) => `<button class="stat" onclick="go('${t}')"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></button>`).join("")}</div>
+    <div class="grid2" style="margin-top:4px">
+      <div class="card"><div class="between" style="margin-bottom:8px"><h3 style="font-size:15px">Recent activity</h3><a onclick="go('posts')" class="tsm">View all</a></div>
+        <div class="list">${recent.length ? recent.map((p) => `<div><div class="between"><span class="tsm">${esc((p.sharedText || "(no caption)").slice(0, 60))}</span><span class="badge ${POST_BADGE[p.status] || "b-gray"}">${POST_LABEL[p.status] || esc(p.status)}</span></div><div class="row" style="margin-top:3px"><span class="txs muted3">${postDate(p).toLocaleDateString()}</span>${(p.destinations || []).slice(0, 5).map((d) => `<span class="badge b-gray txs">${esc(d.socialAccount?.platform?.key || "")}</span>`).join("")}</div></div>`).join("") : `<p class="muted tsm">No posts yet. Hit <b>Create post</b> to start.</p>`}</div></div>
+      <div class="card"><h3 style="font-size:15px;margin-bottom:8px">Your workspace</h3>
+        <div class="list">
+          <div class="between"><span class="tsm muted">Connected networks</span><span class="fb tsm">${S.accounts.length}</span></div>
+          <div class="between"><span class="tsm muted">AI text budget</span><span class="fb tsm">${Math.round(Number(c.textOutRemaining || 0) / 1000)}k tokens</span></div>
+          <div class="between"><span class="tsm muted">Image credits</span><span class="fb tsm">${(c.economyImages ?? 0)} eco · ${(c.advancedImages ?? 0)} adv</span></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn-sec btn-sm" onclick="go('accounts')">Connect a network</button><button class="btn-sec btn-sm" onclick="go('billing')">Upgrade</button></div></div>
+    </div>`;
+}
+
+// ---------- Content Calendar ----------
+function renderCalendar(v) {
+  if (!S.calMonth) { const n = new Date(); S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); }
+  v.innerHTML = `<div class="card"><p class="muted tsm">Loading…</p></div>`;
+  API.posts().then((posts) => {
+    S.posts = posts;
+    const first = S.calMonth; const y = first.getFullYear(), m = first.getMonth();
+    const monthName = first.toLocaleString(undefined, { month: "long", year: "numeric" });
+    const startDay = new Date(y, m, 1).getDay(); const days = new Date(y, m + 1, 0).getDate();
+    const todayKey = new Date().toDateString();
+    const byDay = {};
+    posts.forEach((p) => { const d = postDate(p); if (d.getFullYear() === y && d.getMonth() === m) { (byDay[d.getDate()] ||= []).push(p); } });
+    const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const cells = [];
+    for (let i = 0; i < startDay; i++) cells.push(`<div class="cal-cell empty"></div>`);
+    for (let d = 1; d <= days; d++) {
+      const ps = byDay[d] || []; const isToday = new Date(y, m, d).toDateString() === todayKey;
+      cells.push(`<div class="cal-cell${isToday ? " today" : ""}"><span class="cal-d">${d}</span>${ps.slice(0, 3).map((p) => `<span class="cal-chip ${POST_BADGE[p.status] || "b-gray"}" title="${esc((p.sharedText || "").slice(0, 50))}">${esc((p.destinations?.[0]?.socialAccount?.platform?.key || "post"))}</span>`).join("")}${ps.length > 3 ? `<span class="txs muted3">+${ps.length - 3}</span>` : ""}</div>`);
+    }
+    v.innerHTML = `<div class="card"><div class="between" style="margin-bottom:12px"><h2 style="font-size:17px">${esc(monthName)}</h2>
+      <div class="row"><button class="btn-sec btn-sm" onclick="calShift(-1)">‹ Prev</button><button class="btn-sec btn-sm" onclick="calToday()">Today</button><button class="btn-sec btn-sm" onclick="calShift(1)">Next ›</button><button class="btn-primary btn-sm" onclick="go('compose')">+ Schedule</button></div></div>
+      <div class="cal-head">${dow.map((d) => `<span>${d}</span>`).join("")}</div>
+      <div class="cal-grid">${cells.join("")}</div>
+      <div class="row" style="margin-top:12px">${Object.entries(POST_LABEL).map(([k, l]) => `<span class="badge ${POST_BADGE[k]} txs">${l}</span>`).join("")}</div>
+    </div>`;
+  }).catch(() => { v.innerHTML = `<div class="card"><p class="muted tsm">Couldn't load the calendar.</p></div>`; });
+}
+function calShift(n) { S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + n, 1); renderCalendar($("view")); }
+function calToday() { const n = new Date(); S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); renderCalendar($("view")); }
+
+// ---------- Admin ----------
+async function renderAdmin(v) {
+  v.innerHTML = `<div class="card"><p class="muted tsm">Loading admin…</p></div>`;
+  const [usage, users, codes, enquiries] = await Promise.all([
+    API.adminUsage().catch(() => []), API.adminUsers().catch(() => []),
+    API.adminCodes().catch(() => []), API.adminEnquiries().catch(() => []),
+  ]);
+  const aiCost = usage.reduce((s, u) => s + Number(u._sum?.providerCostUsd || 0), 0);
+  const redeemed = codes.filter((c) => c.status === "redeemed").length;
+  const available = codes.filter((c) => c.status === "available").length;
+  const stats = [["Users", users.length], ["Codes issued", codes.length], ["Redeemed", redeemed], ["Available", available], ["AI cost", "$" + aiCost.toFixed(2)]];
+  v.innerHTML = `
+    <div class="statgrid">${stats.map(([l, n]) => `<div class="stat" style="cursor:default"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></div>`).join("")}</div>
+    <div class="card"><h3 style="font-size:15px;margin-bottom:10px">Generate AppSumo codes</h3>
+      <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:160px"><label class="fl">Tier</label><select id="adm_tier"><option value="ltd_starter">LTD Starter</option><option value="ltd_pro">LTD Professional</option><option value="ltd_agency">LTD Agency</option></select></div>
+      <div style="width:120px"><label class="fl">Count</label><input id="adm_count" type="number" value="10" min="1" max="1000"></div>
+      <button class="btn-primary" onclick="doGenCodes()">Generate</button></div>
+      <div id="adm_gen" class="txs muted3" style="margin-top:8px"></div></div>
+    <div class="card"><h3 style="font-size:15px;margin-bottom:10px">Recent codes</h3>
+      <div class="list" style="max-height:260px;overflow:auto">${codes.length ? codes.slice(0, 40).map((c) => `<div class="between"><div><span class="mono tsm">${esc(c.code)}</span> <span class="txs muted3">${esc(c.ltdTier?.name || "")}</span></div><div class="row"><span class="badge ${c.status === "redeemed" ? "b-pos" : c.status === "revoked" ? "b-neg" : "b-gray"}">${esc(c.status)}</span>${c.status === "available" ? `<button class="btn-ghost btn-sm" onclick="doRevokeCode('${c.id}')">Revoke</button>` : ""}</div></div>`).join("") : `<p class="muted tsm">No codes yet.</p>`}</div></div>
+    <div class="grid2">
+      <div class="card"><h3 style="font-size:15px;margin-bottom:10px">Users</h3>
+        <div class="list" style="max-height:300px;overflow:auto">${users.length ? users.slice(0, 60).map((u) => `<div class="between"><div><span class="tsm fb">${esc(u.email)}</span> ${u.role === "admin" ? `<span class="badge b-accent txs">admin</span>` : ""}<div class="txs muted3">${new Date(u.createdAt).toLocaleDateString()}</div></div></div>`).join("") : `<p class="muted tsm">No users.</p>`}</div></div>
+      <div class="card"><h3 style="font-size:15px;margin-bottom:10px">Business enquiries</h3>
+        <div class="list" style="max-height:300px;overflow:auto">${enquiries.length ? enquiries.slice(0, 40).map((e) => `<div><div class="between"><span class="tsm fb">${esc(e.name || e.email || "Enquiry")}</span>${e.handled ? `<span class="badge b-pos txs">handled</span>` : `<span class="badge b-warn txs">new</span>`}</div><div class="txs muted3">${esc(e.email || "")} · ${new Date(e.createdAt).toLocaleDateString()}</div>${e.message ? `<div class="txs" style="margin-top:3px">${esc(String(e.message).slice(0, 120))}</div>` : ""}</div>`).join("") : `<p class="muted tsm">No enquiries yet.</p>`}</div></div>
+    </div>`;
+}
+async function doGenCodes() {
+  await guard(async () => {
+    const r = await API.adminGenCodes({ tierKey: $("adm_tier").value, count: Number($("adm_count").value) || 1 });
+    $("adm_gen").innerHTML = `✓ Generated ${r.created}. Sample: ${(r.sample || []).map((s) => `<span class="mono">${esc(s)}</span>`).join(", ")}`;
+    renderTab();
+  });
+}
+async function doRevokeCode(id) { await guard(async () => { await API.adminRevokeCode(id); toast("Code revoked"); renderTab(); }); }
 
 // ---------- Compose ----------
 function renderCompose(v) {
@@ -503,6 +612,7 @@ async function doRedeem() {
 
 // ---------- boot ----------
 window.go = go; window.logout = logout; window.doLogin = doLogin; window.doRegister = doRegister;
+window.calShift = calShift; window.calToday = calToday; window.doGenCodes = doGenCodes; window.doRevokeCode = doRevokeCode;
 window.doValidate = doValidate; window.doPublish = doPublish;
 window.renderConnectFields = renderConnectFields; window.doReadyConnect = doReadyConnect; window.removeAccount = removeAccount;
 window.genText = genText; window.genImage = genImage;
