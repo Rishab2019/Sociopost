@@ -456,7 +456,7 @@ async function doPublish(action) {
 // ---------- Accounts ----------
 // Networks that post for real with NO platform approval and no central API key —
 // each user supplies their own credential. These work today.
-const READY_NOW = ["bs", "ms", "tg", "dc"];
+const READY_NOW = ["bs", "ms", "tg", "dc", "wp", "ln"];
 // Per-network connect form: the fields to collect and how to send them.
 const CONNECT_SPECS = {
   bs: {
@@ -491,6 +491,28 @@ const CONNECT_SPECS = {
       { id: "dc_handle", label: "Name (display)", placeholder: "My Discord channel" },
     ],
     submit: () => API.connectManual({ platformKey: "dc", handle: val("dc_handle") || "Discord channel", accessToken: val("dc_hook") }),
+  },
+  wp: {
+    help: "In WordPress: Users → Profile → Application Passwords → add one (this is a revocable app password, NOT your login password). Enter your site URL, username, and that app password.",
+    fields: [
+      { id: "wp_site", label: "Site URL", placeholder: "https://yourblog.com" },
+      { id: "wp_user", label: "Username", placeholder: "your-wp-username" },
+      { id: "wp_pass", label: "Application password", placeholder: "xxxx xxxx xxxx xxxx", type: "password" },
+    ],
+    submit: () => {
+      const site = val("wp_site").replace(/\/$/, "");
+      const cred = btoa(`${val("wp_user")}:${val("wp_pass").replace(/\s+/g, "")}`);
+      let host = site; try { host = new URL(site).host; } catch {}
+      return API.connectManual({ platformKey: "wp", handle: host, externalId: site, accessToken: cred });
+    },
+  },
+  ln: {
+    help: "In the LINE Developers console: create a Messaging API channel → Messaging API tab → issue a long-lived Channel access token. Posts broadcast to your channel's followers.",
+    fields: [
+      { id: "ln_tok", label: "Channel access token", placeholder: "paste long-lived token", type: "password" },
+      { id: "ln_handle", label: "Name (display)", placeholder: "My LINE channel" },
+    ],
+    submit: () => API.connectManual({ platformKey: "ln", handle: val("ln_handle") || "LINE channel", accessToken: val("ln_tok") }),
   },
 };
 const val = (id) => ($(id)?.value || "").trim();
