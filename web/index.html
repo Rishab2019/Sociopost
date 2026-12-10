@@ -45,12 +45,17 @@
   .topbar{height:57px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(8px);display:flex;align-items:center;padding:0 22px;gap:14px;flex-shrink:0;position:sticky;top:0;z-index:20}
   .content{flex:1;overflow-y:auto;padding:26px 28px 60px}
   .wrap{max-width:1180px;margin:0 auto}
-  .btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:var(--r-sm);font-size:13px;font-weight:550;transition:background .12s,border-color .12s,color .12s;white-space:nowrap;border:1px solid transparent}
+  /* Glass buttons: translucent fills over a backdrop blur, with a top sheen and soft lift. */
+  .btn{position:relative;display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:var(--r-sm);font-size:13px;font-weight:550;transition:background .16s,border-color .16s,color .16s,box-shadow .16s,transform .16s;white-space:nowrap;border:1px solid transparent;-webkit-backdrop-filter:blur(10px) saturate(1.25);backdrop-filter:blur(10px) saturate(1.25)}
+  .btn:active{transform:translateY(.5px)}
   .btn .ico{width:16px;height:16px;stroke-width:1.8}
-  .btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:var(--accent-ink)}
-  .btn-secondary{background:var(--surface);color:var(--ink);border-color:var(--line-2)}.btn-secondary:hover{background:var(--surface-2);border-color:var(--ink-3)}
-  .btn-ghost{background:transparent;color:var(--ink-2)}.btn-ghost:hover{background:var(--surface-2);color:var(--ink)}
-  .btn-danger{background:var(--neg-wash);color:var(--neg)}.btn-danger:hover{background:var(--neg);color:#fff}
+  .btn-primary{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 88%,#fff 12%),var(--accent));color:#fff;border-color:color-mix(in srgb,var(--accent) 60%,#000 10%);box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 32%,transparent),inset 0 1px 0 rgba(255,255,255,.3)}
+  .btn-primary:hover{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 80%,#fff 20%),var(--accent-ink));box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 42%,transparent),inset 0 1px 0 rgba(255,255,255,.38);transform:translateY(-1px)}
+  .btn-secondary{background:color-mix(in srgb,var(--surface) 55%,transparent);color:var(--ink);border-color:color-mix(in srgb,var(--line-2) 70%,#fff 10%);box-shadow:0 1px 2px rgba(20,21,26,.05),inset 0 1px 0 color-mix(in srgb,#fff 45%,transparent)}
+  .btn-secondary:hover{background:color-mix(in srgb,var(--surface) 78%,transparent);border-color:var(--ink-3);box-shadow:0 4px 12px rgba(20,21,26,.08),inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent);transform:translateY(-1px)}
+  .btn-ghost{background:transparent;color:var(--ink-2);-webkit-backdrop-filter:none;backdrop-filter:none}.btn-ghost:hover{background:color-mix(in srgb,var(--surface-2) 70%,transparent);color:var(--ink);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .btn-danger{background:color-mix(in srgb,var(--neg-wash) 70%,transparent);color:var(--neg);border-color:color-mix(in srgb,var(--neg) 24%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 40%,transparent)}.btn-danger:hover{background:var(--neg);color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--neg) 34%,transparent)}
+  @media(prefers-reduced-motion:reduce){.btn:hover,.btn:active{transform:none}}
   .btn-sm{padding:5px 10px;font-size:12.5px}.btn-sm .ico{width:14px;height:14px}
   .btn-lg{padding:11px 20px;font-size:14.5px;font-weight:600}.btn-full{width:100%;justify-content:center}
   .sidebar-logo{padding:16px 18px 14px;display:flex;align-items:center;gap:10px}
