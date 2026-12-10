@@ -204,7 +204,7 @@ async function renderDashboard(v) {
   ];
   const recent = posts.slice(0, 6);
   v.innerHTML = `
-    <div class="card" style="background:var(--accent-wash);border-color:#c9d0ff;margin-bottom:16px"><div class="between"><div><span class="fb tsm">🚀 More social networks coming soon</span><div class="txs muted" style="margin-top:2px">Reddit, Pinterest, Tumblr & VK are next — with Instagram, X, LinkedIn, TikTok, Facebook & YouTube in platform review. Live today: Bluesky, Mastodon, Telegram, Discord, WordPress, LINE.</div></div><button class="btn-sec btn-sm" onclick="go('accounts')">See networks</button></div></div>
+    <div class="card" style="background:var(--accent-wash);border-color:#c9d0ff;margin-bottom:16px"><div class="between"><div><span class="fb tsm">🚀 More social networks coming soon</span><div class="txs muted" style="margin-top:2px">Tumblr, VK & Reddit are next — with Instagram, X, LinkedIn, TikTok, Facebook, YouTube & Pinterest in platform review. Live today: Bluesky, Mastodon, Telegram, Discord, WordPress, LINE.</div></div><button class="btn-sec btn-sm" onclick="go('accounts')">See networks</button></div></div>
     <div class="between" style="margin-bottom:14px"><h2 style="font-size:19px">Welcome back${S.user.name ? ", " + esc(S.user.name.split(" ")[0]) : ""}</h2>
       <div class="row"><button class="btn-sec" onclick="go('ai')">✨ Generate with AI</button><button class="btn-primary" onclick="go('compose')">+ Create post</button></div></div>
     <div class="statgrid">${stats.map(([l, n, t]) => `<button class="stat" onclick="go('${t}')"><span class="stat-n">${n}</span><span class="stat-l">${l}</span></button>`).join("")}</div>
@@ -458,8 +458,9 @@ async function doPublish(action) {
 // Networks that post for real with NO platform approval and no central API key —
 // each user supplies their own credential. These work today.
 const READY_NOW = ["bs", "ms", "tg", "dc", "wp", "ln"];
-// Built, flip on once a developer app is registered + keys are set (no formal review).
-const OAUTH_SOON = ["rd", "tu", "vk", "pi"];
+// Built, flip on once a developer app is registered + keys are set.
+// Tumblr/VK are self-serve; Reddit needs a light API-access approval first.
+const OAUTH_SOON = ["tu", "vk", "rd"];
 // Per-network connect form: the fields to collect and how to send them.
 const CONNECT_SPECS = {
   bs: {
