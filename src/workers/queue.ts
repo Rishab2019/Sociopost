@@ -16,5 +16,5 @@ export const publishQueue = new Queue("publish", {
 });
 
 export async function enqueueDestination(destId: string, delayMs = 0) {
-  await publishQueue.add("publish-destination", { destId }, { delay: delayMs, jobId: `dest:${destId}` });
+  await publishQueue.add("publish-destination", { destId }, { delay: delayMs, jobId: `dest-${destId}` });
 }
