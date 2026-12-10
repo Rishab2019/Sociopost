@@ -5,12 +5,28 @@ export const DiscordAdapter: PlatformAdapter = {
   key: "dc",
   async publish({ accessToken, text }: PublishInput): Promise<PublishResult> {
     if (!accessToken) return { ok: false, actionRequired: false, message: "Missing Discord webhook URL" };
-    try {
-      const res = await fetch(accessToken, {
+    const send = () =>
+      fetch(accessToken, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: text }),
       });
+    try {
+      let res = await send();
+      // Discord rate-limits webhooks (often by source IP on shared hosts). Honor the
+      // retry-after it sends and try once more, so a throttled post still lands.
+      if (res.status === 429) {
+        let waitMs = 2000;
+        const header = res.headers.get("retry-after");
+        if (header) waitMs = Math.ceil(parseFloat(header) * 1000);
+        try {
+          const body: any = await res.clone().json();
+          if (body && typeof body.retry_after === "number") waitMs = Math.ceil(body.retry_after * 1000);
+        } catch {}
+        waitMs = Math.min(Math.max(waitMs, 1000) + 250, 15000);
+        await new Promise((r) => setTimeout(r, waitMs));
+        res = await send();
+      }
       if (res.status !== 204 && !res.ok) return { ok: false, actionRequired: false, message: `Discord ${res.status}` };
       return { ok: true, externalPostId: `webhook-${Date.now()}` };
     } catch (e: any) {
