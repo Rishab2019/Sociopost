@@ -42,11 +42,10 @@ async function main() {
     });
   }
 
-  // Idempotency guard: skip the rest if already seeded (admin above is always synced).
-  if ((await db.plan.count()) > 0) {
-    console.log("Database already seeded — admin synced, admin workspaces set to unlimited.");
-    return;
-  }
+  // Config tables below are all idempotent upserts, so they SYNC on every deploy
+  // (new plans, AI models, addons, platforms take effect without a reset). The only
+  // one-time data — the demo workspace — has its own `if (!existing)` guard, and the
+  // AppSumo codes use upsert, so running this every deploy is safe.
   // ---- Social platforms (free-first registry) ----
   const platforms: Array<any> = [
     { key: "ig", name: "Instagram", authMethod: "oauth2", apiCost: "free", needsApproval: true },
@@ -77,15 +76,17 @@ async function main() {
   // ---- Subscription plans ----
   const plans = [
     { key: "free", name: "Free", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1, maxWorkspaces: 1, maxUsers: 1, monthlyUnits: 10, textInTokens: 0n, textOutTokens: 0n, economyImages: 0, advancedImages: 0, adaptivePosts: 1, storedMedia: 0, premiumModels: false, storageMb: 100, displayOrder: 0 },
-    { key: "starter", name: "Starter", monthlyPrice: 900, annualPrice: 9000, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 500, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), economyImages: 20, advancedImages: 0, adaptivePosts: 2, storedMedia: 10, premiumModels: false, storageMb: 1000, displayOrder: 1 },
-    { key: "creator", name: "Creator", monthlyPrice: 1900, annualPrice: 19000, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 2000, textInTokens: BigInt(1.5 * M), textOutTokens: BigInt(0.6 * M), premiumTextInTokens: BigInt(0.375 * M), premiumTextOutTokens: BigInt(0.15 * M), economyImages: 60, advancedImages: 0, adaptivePosts: 4, storedMedia: 50, premiumModels: true, storageMb: 5000, displayOrder: 2 },
-    { key: "growth", name: "Growth", monthlyPrice: 3900, annualPrice: 39000, maxAccounts: 40, maxWorkspaces: 10, maxUsers: 5, monthlyUnits: 6000, textInTokens: BigInt(3 * M), textOutTokens: BigInt(1 * M), premiumTextInTokens: BigInt(0.75 * M), premiumTextOutTokens: BigInt(0.25 * M), economyImages: 120, advancedImages: 30, adaptivePosts: 8, storedMedia: 200, premiumModels: true, storageMb: 20000, displayOrder: 3 },
-    { key: "agency", name: "Agency", monthlyPrice: 7900, annualPrice: 79000, maxAccounts: 100, maxWorkspaces: 30, maxUsers: 10, monthlyUnits: 15000, textInTokens: BigInt(6 * M), textOutTokens: BigInt(2 * M), premiumTextInTokens: BigInt(1.5 * M), premiumTextOutTokens: BigInt(0.5 * M), economyImages: 200, advancedImages: 75, adaptivePosts: 30, storedMedia: 1000, premiumModels: true, storageMb: 100000, displayOrder: 4 },
+    // Solo: post to ONE account, with real AI. Full-use cost ~ $1.10 at $5 (text 0.3M/0.12M Haiku + 8 eco images + infra) => ~78% margin.
+    { key: "solo", name: "Solo", monthlyPrice: 500, annualPrice: 5000, maxAccounts: 1, maxWorkspaces: 1, maxUsers: 1, monthlyUnits: 200, textInTokens: BigInt(0.3 * M), textOutTokens: BigInt(0.12 * M), economyImages: 8, advancedImages: 0, adaptivePosts: 40, storedMedia: 5, premiumModels: false, storageMb: 500, displayOrder: 1 },
+    { key: "starter", name: "Starter", monthlyPrice: 900, annualPrice: 9000, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 500, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), economyImages: 20, advancedImages: 0, adaptivePosts: 2, storedMedia: 10, premiumModels: false, storageMb: 1000, displayOrder: 2 },
+    { key: "creator", name: "Creator", monthlyPrice: 1900, annualPrice: 19000, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 2000, textInTokens: BigInt(1.5 * M), textOutTokens: BigInt(0.6 * M), premiumTextInTokens: BigInt(0.375 * M), premiumTextOutTokens: BigInt(0.15 * M), economyImages: 60, advancedImages: 0, adaptivePosts: 4, storedMedia: 50, premiumModels: true, storageMb: 5000, displayOrder: 3 },
+    { key: "growth", name: "Growth", monthlyPrice: 3900, annualPrice: 39000, maxAccounts: 40, maxWorkspaces: 10, maxUsers: 5, monthlyUnits: 6000, textInTokens: BigInt(3 * M), textOutTokens: BigInt(1 * M), premiumTextInTokens: BigInt(0.75 * M), premiumTextOutTokens: BigInt(0.25 * M), economyImages: 120, advancedImages: 30, adaptivePosts: 8, storedMedia: 200, premiumModels: true, storageMb: 20000, displayOrder: 4 },
+    { key: "agency", name: "Agency", monthlyPrice: 7900, annualPrice: 79000, maxAccounts: 100, maxWorkspaces: 30, maxUsers: 10, monthlyUnits: 15000, textInTokens: BigInt(6 * M), textOutTokens: BigInt(2 * M), premiumTextInTokens: BigInt(1.5 * M), premiumTextOutTokens: BigInt(0.5 * M), economyImages: 200, advancedImages: 75, adaptivePosts: 30, storedMedia: 1000, premiumModels: true, storageMb: 100000, displayOrder: 5 },
     // Business/Enterprise: custom-priced (contact sales). Unlimited STANDARD posting
     // (monthlyUnits is effectively uncapped — publishing via the free APIs costs ~0),
     // while AI generation + adaptive posts stay on a large but metered allowance to
     // protect margin. features.custom drives a "Custom" label in the UI.
-    { key: "enterprise", name: "Business", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1000, maxWorkspaces: 1000, maxUsers: 25, monthlyUnits: 1000000, textInTokens: BigInt(10 * M), textOutTokens: BigInt(4 * M), premiumTextInTokens: BigInt(2.5 * M), premiumTextOutTokens: BigInt(1 * M), economyImages: 1000, advancedImages: 300, adaptivePosts: 1000, storedMedia: 5000, premiumModels: true, storageMb: 500000, features: { custom: true, unlimitedPosting: true } as any, displayOrder: 5 },
+    { key: "enterprise", name: "Business", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1000, maxWorkspaces: 1000, maxUsers: 25, monthlyUnits: 1000000, textInTokens: BigInt(10 * M), textOutTokens: BigInt(4 * M), premiumTextInTokens: BigInt(2.5 * M), premiumTextOutTokens: BigInt(1 * M), economyImages: 1000, advancedImages: 300, adaptivePosts: 1000, storedMedia: 5000, premiumModels: true, storageMb: 500000, features: { custom: true, unlimitedPosting: true } as any, displayOrder: 6 },
   ];
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
