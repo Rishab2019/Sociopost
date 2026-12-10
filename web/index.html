@@ -107,6 +107,19 @@
   .tb-actions{display:flex;gap:7px;align-items:center;margin-left:auto}
   .iconbtn{width:33px;height:33px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s;color:var(--ink-2);border:1px solid transparent}
   .iconbtn:hover{background:var(--surface-2);color:var(--ink)}.iconbtn .ico{width:18px;height:18px}
+  /* Animated hamburger — mobile only. Three bars morph into an X with an elastic ease. */
+  .hamb{display:none;width:36px;height:36px;border:1px solid transparent;border-radius:var(--r-sm);background:none;cursor:pointer;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;-webkit-tap-highlight-color:transparent}
+  .hamb:hover{background:var(--surface-2)}
+  .hamb .hb{display:block;width:20px;height:2px;border-radius:2px;background:var(--ink-2);transform-origin:center;transition:transform .34s cubic-bezier(.68,-0.55,.27,1.55),opacity .18s ease,width .34s cubic-bezier(.68,-0.55,.27,1.55),background .2s}
+  .hamb:hover .hb{background:var(--ink)}
+  .hamb .hb:nth-child(2){width:15px;align-self:center;transition-delay:.02s}
+  .hamb.open .hb{background:var(--accent)}
+  .hamb.open .hb:nth-child(1){transform:translateY(7px) rotate(45deg)}
+  .hamb.open .hb:nth-child(2){opacity:0;transform:scaleX(.2)}
+  .hamb.open .hb:nth-child(3){width:20px;transform:translateY(-7px) rotate(-45deg)}
+  .nav-scrim{display:none;position:fixed;inset:0;z-index:250;background:rgba(20,21,26,.42);backdrop-filter:blur(2px);animation:scrimIn .22s ease}
+  @keyframes scrimIn{from{opacity:0}to{opacity:1}}
+  @media(prefers-reduced-motion:reduce){.hamb .hb{transition:none}.nav-scrim{animation:none}}
   .ph{margin-bottom:22px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .ph h1{font-size:23px;font-weight:600;margin-bottom:4px}.ph p{color:var(--ink-2);font-size:13.5px;max-width:60ch}
   .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:20px}
@@ -188,6 +201,7 @@
     .sidebar{position:fixed;left:0;top:0;bottom:0;z-index:300;transform:translateX(-100%);box-shadow:var(--pop)}
     .sidebar.open{transform:translateX(0)}
     .g2,.g3,.g-5-7,.g-7-5{grid-template-columns:1fr}.fr{grid-template-columns:1fr}.m-hide{display:none}
+    .hamb{display:flex}.nav-scrim{display:block}
     .content{padding:18px 16px 50px}
   }
 </style>

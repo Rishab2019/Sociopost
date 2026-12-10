@@ -267,7 +267,7 @@ function Sidebar(){
   </nav>`;
 }
 function Topbar(title,actions=''){ return `<div class="topbar">
-  <button class="iconbtn m-hide" onclick="toggleSidebar()">${ic('menu')}</button>
+  <button class="hamb ${state.sidebarOpen?'open':''}" onclick="toggleSidebar()" aria-label="Menu"><span class="hb"></span><span class="hb"></span><span class="hb"></span></button>
   <span class="tb-title">${esc(title)}</span>
   <div class="tb-actions">${actions}
     <button class="iconbtn" onclick="toggleDark()">${ic(state.dark?'sun':'moon')}</button>
@@ -555,7 +555,7 @@ const ASYNC_PAGES={analytics:Analytics,admin:Admin};
 function render(){ const root=document.getElementById('root'); if(!root||!state.user)return;
   let fn=PAGES[state.page]||ASYNC_PAGES[state.page]||Dashboard;
   const result=fn();
-  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); };
+  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); };
   if(result&&typeof result.then==='function') result.then(draw); else draw(result);
 }
 
