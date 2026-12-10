@@ -1,16 +1,27 @@
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
+import { env } from "../../../config/env";
 
 // Discord: accessToken holds the channel webhook URL (simplest free path).
+// If DISCORD_RELAY_URL is set, posts go through that relay (a Cloudflare Worker)
+// instead of hitting the webhook directly — Discord rate-limits webhook posts from
+// shared datacenter IPs, and the relay egresses from an IP Discord doesn't throttle.
 export const DiscordAdapter: PlatformAdapter = {
   key: "dc",
   async publish({ accessToken, text }: PublishInput): Promise<PublishResult> {
     if (!accessToken) return { ok: false, actionRequired: false, message: "Missing Discord webhook URL" };
+    const relay = env.discordRelayUrl;
     const send = () =>
-      fetch(accessToken, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: text }),
-      });
+      relay
+        ? fetch(relay, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Relay-Secret": env.discordRelaySecret },
+            body: JSON.stringify({ webhook: accessToken, content: text }),
+          })
+        : fetch(accessToken, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: text }),
+          });
     try {
       let res = await send();
       // Discord rate-limits webhooks (often by source IP on shared hosts). Honor the

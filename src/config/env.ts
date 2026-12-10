@@ -22,6 +22,10 @@ export const env = {
     openaiKey: process.env.OPENAI_API_KEY ?? "",
     anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
   },
+  // Optional relay for Discord webhooks. Discord (behind Cloudflare) rate-limits
+  // posts from shared datacenter IPs; routing through a Cloudflare Worker avoids it.
+  discordRelayUrl: process.env.DISCORD_RELAY_URL ?? "",
+  discordRelaySecret: process.env.DISCORD_RELAY_SECRET ?? "",
   infraCostPerUser: parseFloat(process.env.INFRA_COST_PER_USER ?? "0.08"),
   isProd: process.env.NODE_ENV === "production",
 };
