@@ -109,7 +109,7 @@
   <p class="sub">SocioPost is the AI social manager that rewrites a single idea to fit all 20 networks — the right length, format and media for each — then schedules and tracks it. Stop reformatting by hand.</p>
   <div class="hero-cta">
     <a class="btn btn-primary" href="#waitlist">Join the waitlist</a>
-    <a class="btn btn-ghost" href="#features">See what's coming</a>
+    <a class="btn btn-ghost" href="#features">See features</a>
   </div>
   <p class="hero-note">We're putting the finishing touches on it · No payment taken yet</p>
 
@@ -190,9 +190,14 @@
 <script>
   document.getElementById("yr").textContent = new Date().getFullYear();
 
-  // Platform chips in the hero (illustrative of the 20-network reach).
-  const platforms = ["X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Mastodon","Bluesky","Telegram","Pinterest","Reddit","Discord","WordPress","Tumblr","Medium","VK","LINE","Google Business","Snapchat"];
-  document.getElementById("platformChips").innerHTML = platforms.map(p => `<span class="chip"><span class="dot"></span>${p}</span>`).join("");
+  // Live platform status: green = publishing for real today, grey = not live yet.
+  const LIVE = new Set(["Mastodon","Bluesky","Telegram","Discord","WordPress","LINE"]);
+  const platforms = ["Bluesky","Mastodon","Telegram","Discord","WordPress","LINE","X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Pinterest","Reddit","Tumblr","Medium","VK","Google Business","Snapchat"];
+  const legend = `<span class="chip" style="background:transparent;border:none;padding-left:0;font-weight:600"><span class="dot" style="background:var(--ok)"></span>Live now<span class="dot" style="background:#c7c7c7;margin-left:14px"></span>Not live yet</span>`;
+  document.getElementById("platformChips").innerHTML = legend + platforms.map(p => {
+    const on = LIVE.has(p);
+    return `<span class="chip" title="${on ? "Live now" : "Not live yet"}"><span class="dot" style="background:${on ? "var(--ok)" : "#c7c7c7"}"></span>${p}</span>`;
+  }).join("");
 
   // Runtime flags (payments may be disabled while we build).
   let PAYMENTS_ON = false;

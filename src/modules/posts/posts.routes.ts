@@ -9,6 +9,7 @@ import { publishDestination } from "./publish.service";
 import { validateForPlatform } from "../integrations/validate";
 import { SPECS } from "../integrations/specs";
 import * as credits from "../credits/credits.service";
+import { moderateText } from "../moderation/moderation.service";
 
 export const postsRouter = Router();
 postsRouter.use(authGuard, workspaceGuard);
@@ -58,6 +59,15 @@ postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
   const accountIds = b.destinations.map((d) => d.accountId);
   const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId } });
   if (accounts.length !== accountIds.length) throw new AppError(400, "One or more accounts are invalid for this workspace");
+
+  // AI safety review before anything goes live (publish or schedule). Drafts skip it.
+  if (b.action !== "draft") {
+    const texts = [b.sharedText, ...b.destinations.map((d) => d.text || "")].filter((t) => t && t.trim());
+    for (const t of texts) {
+      const verdict = await moderateText(t);
+      if (!verdict.ok) throw new AppError(422, `Content review blocked this post: it ${verdict.reason}. Edit the text and try again.`);
+    }
+  }
 
   // Scheduling/publishing a campaign consumes one adaptive post. Drafts are free.
   // A 402 here is the "upgrade for more adaptive posts" trigger on the client.

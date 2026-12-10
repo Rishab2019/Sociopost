@@ -236,8 +236,8 @@ const NAV=[
   {ic:'spark',label:'AI Content',page:'ai-text'},
   {ic:'image',label:'AI Images',page:'ai-image'},
   {ic:'folder',label:'Media',page:'media'},
-  {ic:'refresh',label:'Automations',page:'automations',soon:true},
-  {ic:'link',label:'Link in bio',page:'linkbio',soon:true},
+  {ic:'refresh',label:'Automations',page:'automations'},
+  {ic:'link',label:'Link in bio',page:'linkbio'},
   {s:'Measure'},
   {ic:'chart',label:'Analytics',page:'analytics'},
   {s:'Manage'},
@@ -283,7 +283,7 @@ function Dashboard(){
   const conn=state.accounts.filter(a=>a.status==='connected');
   return Topbar('Dashboard',`<button class="btn btn-primary btn-sm" onclick="navigate('compose')">${ic('edit','ico-sm')} New post</button>`)+`
   <div class="content"><div class="wrap">
-    <div class="note mb3">${ic('globe')}<span><b>Live now:</b> Bluesky, Mastodon, Telegram, Discord, WordPress & LINE post for real. More networks are coming — connect under Accounts.</span></div>
+    <div class="note mb3">${ic('globe')}<span><b>Live now:</b> Bluesky, Mastodon, Telegram, Discord, WordPress & LINE publish for real. Connect them under Accounts — more networks activate as approvals land.</span></div>
     ${PageHead(`Good ${hr<12?'morning':hr<18?'afternoon':'evening'}, ${name}`,`${sched.length} scheduled · ${fail.length?fail.length+' need a look':'nothing stuck'}.`)}
     <div class="stat-row">
       ${[['at','Accounts',conn.length,'accounts'],['clock','Scheduled',sched.length,'scheduled'],['checkCircle','Published',pub.length,'scheduled'],['alert','Failed',fail.length,'scheduled'],['bolt','AI posts left',cv.adaptive,'ai-text']].map(([i,l,v,pg])=>`<div class="stat" style="cursor:pointer" onclick="navigate('${pg}')"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${v}</div></div>`).join('')}
@@ -334,7 +334,7 @@ function Accounts(){
       <div class="g-auto">${review.map(p=>{const c=state.accounts.find(a=>a.p===p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">needs app review</div></div>${c?badge('connected'):`<button class="btn btn-secondary btn-sm" onclick="oauthConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>`
     :`<div class="note mb3">${ic('info')}<span>What each network supports and how it's approved. "Live" networks publish today; the rest switch on as approvals land.</span></div>
       <div class="tw"><table><thead><tr><th>Network</th><th style="text-align:center">Post</th><th style="text-align:center">Image</th><th style="text-align:center">Video</th><th style="text-align:center">Schedule</th><th>Access</th><th>Status</th></tr></thead><tbody>
-        ${PLATS.map(p=>{const c=cap[p]||{};const y=x=>x?`<span class="mx-y">${ic('check','ico-sm')}</span>`:`<span class="mx-n">${ic('x','ico-sm')}</span>`;const st=READY_NOW.includes(p)?'<span class="badge b-pos"><span class="dot"></span>Live</span>':OAUTH_SOON.includes(p)?'<span class="badge b-warn"><span class="dot"></span>Soon</span>':'<span class="badge b-gray"><span class="dot"></span>Review</span>';
+        ${PLATS.map(p=>{const c=cap[p]||{};const y=x=>x?`<span class="mx-y">${ic('check','ico-sm')}</span>`:`<span class="mx-n">${ic('x','ico-sm')}</span>`;const st=READY_NOW.includes(p)?'<span class="badge b-pos"><span class="dot"></span>Live</span>':OAUTH_SOON.includes(p)?'<span class="badge b-warn"><span class="dot"></span>OAuth</span>':'<span class="badge b-gray"><span class="dot"></span>Review</span>';
           return `<tr><td><div class="flex ac gap2">${plat(p,'pl-sm')}<span class="fsb">${platName(p)}</span></div></td><td class="mx">${y(c.text)}</td><td class="mx">${y(c.image)}</td><td class="mx">${y(c.video)}</td><td class="mx">${y(c.sched)}</td><td><span class="badge b-gray">${c.approval||''}</span></td><td>${st}</td></tr>`;}).join('')}
       </tbody></table></div>`}
   </div></div>`;
@@ -496,16 +496,17 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">Image credits</span><span class="tsm mono fb">${cv.eco} eco · ${cv.adv} adv</span></div>
     </div>
     <div class="card" style="max-width:560px"><div class="section-row">${ic('layers','ico-sm')}<span class="card-title">Plans</span></div>
-      ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} accounts</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
+      ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
+      <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan to get?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
       <div class="note mt3">${ic('info')}<span>Billing opens at launch. Redeem an AppSumo code any time from the login screen.</span></div>
     </div>`}
   </div></div>`;
 }
 
-// ---------- coming soon pages ----------
-function Media(){ return Topbar('Media')+`<div class="content"><div class="wrap">${PageHead('Media library','Reusable images and videos.')}${comingSoon('folder','Media library is coming','Attach images and video directly in Compose for now — a saved library lands soon.')}</div></div>`; }
-function Automations(){ return Topbar('Automations')+`<div class="content"><div class="wrap">${PageHead('Automations','Set a rule once and let SocioPost post for you.')}${comingSoon('refresh','Automations are coming','RSS-to-social, recurring posts, evergreen recycling and approval flows are on the roadmap.')}</div></div>`; }
-function LinkBio(){ return Topbar('Link in bio')+`<div class="content"><div class="wrap">${PageHead('Link in bio','One page for every link.')}${comingSoon('link','Link-in-bio is coming','A hosted bio page with click tracking and themes is on the way.')}</div></div>`; }
+// ---------- in-development pages ----------
+function Media(){ return Topbar('Media')+`<div class="content"><div class="wrap">${PageHead('Media library','Reusable images and videos.')}${comingSoon('folder','Attach media in Compose','Add images and video directly on the Compose screen. A saved, reusable library is in active development.')}</div></div>`; }
+function Automations(){ return Topbar('Automations')+`<div class="content"><div class="wrap">${PageHead('Automations','Set a rule once and let SocioPost post for you.')}${comingSoon('refresh','In active development','RSS-to-social, recurring posts, evergreen recycling and approval workflows are being built.')}</div></div>`; }
+function LinkBio(){ return Topbar('Link in bio')+`<div class="content"><div class="wrap">${PageHead('Link in bio','One page for every link.')}${comingSoon('link','In active development','A hosted bio page with click tracking and themes is being built.')}</div></div>`; }
 
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
@@ -535,12 +536,14 @@ function ConnectModal(){ const ready=state.platforms.filter(p=>READY_NOW.include
     <div id="c_fields"></div>
     <button class="btn btn-primary btn-full" onclick="doConnect()">${ic('check','ico-sm')} Connect</button>
   </div></div></div>`; }
+function contactUs(){ try{ window.open('/#contact','_blank'); }catch(e){ window.location.href='/#contact'; } }
 let upgradeMsg='';
 function showUpgrade(msg){ upgradeMsg=msg||'Upgrade to continue'; state.modal='upgrade'; renderModal(); }
 function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb"><div class="note mb3">${ic('bolt')}<span>You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access.</span></div>
-    ${paid.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts} posts · ${p.maxAccounts} accounts</div></div><span class="mono fb">$${(p.monthlyPrice/100).toFixed(0)}/mo</span></div>`).join('')}
+    ${paid.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts} posts · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}</div></div><span class="mono fb">$${(p.monthlyPrice/100).toFixed(0)}/mo</span></div>`).join('')}
+    <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
   </div></div></div>`; }
 
 // ---------- render ----------
@@ -560,6 +563,6 @@ window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=tog
 window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost;
 window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
-window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade;
+window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.contactUs=contactUs;
 
 if(API.isAuthed()) boot(); else renderAuth('login');
