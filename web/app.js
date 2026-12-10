@@ -531,7 +531,7 @@ function closeModal(){ state.modal=null; const m=document.getElementById('modal-
 function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='upgrade'?UpgradeModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
 function ConnectModal(){ const ready=state.platforms.filter(p=>READY_NOW.includes(p.key)); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">Connect a network</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
-  <div class="mb"><p class="muted tsm mb3">These publish for real with your own credential — no approval needed.</p>
+  <div class="mb">
     <div class="chips mb3">${ready.map(p=>`<button class="ptoggle ${state.connectPlat===p.key?'on':''}" onclick="setConnectPlat('${p.key}')">${plat(p.key,'pl-xs')} ${platName(p.key)}</button>`).join('')}</div>
     <div id="c_fields"></div>
     <button class="btn btn-primary btn-full" onclick="doConnect()">${ic('check','ico-sm')} Connect</button>
