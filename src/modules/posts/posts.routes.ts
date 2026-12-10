@@ -67,6 +67,19 @@ postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
       const verdict = await moderateText(t);
       if (!verdict.ok) throw new AppError(422, `Content review blocked this post: it ${verdict.reason}. Edit the text and try again.`);
     }
+
+    // Per-post text cap: one post can't drain the whole month's text allowance.
+    // The limit is the workspace's plan entitlement (admin-configurable). 0 = unlimited.
+    const ent = await prisma.entitlement.findUnique({ where: { workspaceId: req.workspaceId! }, select: { maxPostChars: true } });
+    const limit = ent?.maxPostChars ?? 0;
+    if (limit > 0) {
+      // Check the text that actually goes out per destination (variant, else shared).
+      const outgoing = b.destinations.map((d) => (d.text && d.text.trim() ? d.text : b.sharedText) || "");
+      const longest = outgoing.reduce((m, t) => Math.max(m, t.length), b.sharedText.length);
+      if (longest > limit) {
+        throw new AppError(422, `This post is ${longest} characters, over your plan's ${limit}-character per-post limit. Shorten it or upgrade for a higher limit.`);
+      }
+    }
   }
 
   // Scheduling/publishing a campaign consumes one adaptive post. Drafts are free.

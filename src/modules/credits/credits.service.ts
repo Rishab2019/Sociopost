@@ -34,7 +34,9 @@ async function walletFor(workspaceId: string, tx: any = prisma) {
 
 export async function getBalances(workspaceId: string) {
   const w = await walletFor(workspaceId);
+  const ent = await prisma.entitlement.findUnique({ where: { workspaceId }, select: { maxPostChars: true } });
   return {
+    maxPostChars: ent?.maxPostChars ?? 0,
     textInRemaining: w.textInRemaining.toString(),
     textOutRemaining: w.textOutRemaining.toString(),
     premiumTextInRemaining: w.premiumTextInRemaining.toString(),
