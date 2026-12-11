@@ -322,7 +322,7 @@ function Accounts(){
     ${PageHead('Accounts','Connect the networks you publish to. Tokens are encrypted — we never store passwords.')}
     <div class="tabs">${[['connected','Connected'],['add','Add a network'],['matrix','Capabilities']].map(([t,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.socialTab='${t}';render()">${l}</div>`).join('')}</div>
     ${tab==='connected'?`<div class="g-auto">
-        ${state.accounts.map(a=>`<div class="conn on">${plat(a.p,'pl-lg')}<div class="conn-main"><div class="conn-name">${esc(a.name)}</div><div class="conn-sub">${platName(a.p)}</div><div class="mt1">${badge(a.status)}</div></div><button class="btn btn-ghost btn-sm" onclick="removeAccount('${a.id}')">${ic('x','ico-sm')}</button></div>`).join('')}
+        ${state.accounts.map(a=>`<div class="conn on">${plat(a.p,'pl-lg')}<div class="conn-main"><div class="conn-name">${esc(a.name)}</div><div class="conn-sub">${platName(a.p)}</div><div class="mt1">${badge(a.status)}</div></div><button class="btn btn-secondary btn-sm acct-disc" onclick="removeAccount('${a.id}')">${ic('trash','ico-sm')} Disconnect</button></div>`).join('')}
         <div class="conn" style="border-style:dashed;cursor:pointer;justify-content:center;color:var(--ink-3)" onclick="showConnect()">${ic('plus','ico-sm')} Connect a network</div>
       </div>${!state.accounts.length?comingSoon('at','No accounts yet','Connect Bluesky, Mastodon, Telegram, Discord, WordPress or LINE to publish for real.'):''}`
     :tab==='add'?`
