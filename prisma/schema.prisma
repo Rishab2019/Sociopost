@@ -68,6 +68,24 @@ model Workspace {
   purchases      Purchase[]
   mediaAssets    MediaAsset[]
   automations    Automation[]
+  aiKeys         AiKey[]
+}
+
+// Bring-your-own AI key: a workspace's own provider API key, encrypted at rest.
+// When present for a provider, generation uses it and skips credit metering
+// (the user pays their provider directly). Never returned to the client.
+model AiKey {
+  id          String   @id @default(cuid())
+  workspaceId String
+  provider    String   // "anthropic" (text) | "openai" (images/text)
+  encKey      String   // AES-256-GCM encrypted API key (iv:tag:ciphertext)
+  last4       String   // last 4 chars, for display only
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, provider])
 }
 
 model WorkspaceMember {

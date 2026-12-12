@@ -7,14 +7,14 @@ import { ImageProvider, ImageResult } from "./types";
 // OPENAI_API_KEY; otherwise the router falls back to the mock image provider.
 export class OpenAIImageProvider implements ImageProvider {
   key = "openai";
-  constructor(private model: string, private quality: "low" | "medium" | "high" = "low") {}
+  constructor(private model: string, private quality: "low" | "medium" | "high" = "low", private apiKey?: string) {}
 
   async generateImage({ prompt, size = "1024x1024" }: { prompt: string; size?: string }): Promise<ImageResult> {
     // DB rows may carry a tier suffix (e.g. gpt-image-1-adv); the API wants the base model name.
     const apiModel = this.model.replace(/-(eco|adv|economy|advanced)$/, "");
     const res = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.ai.openaiKey}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey || env.ai.openaiKey}` },
       body: JSON.stringify({ model: apiModel, prompt, size, quality: this.quality, n: 1 }),
     });
     if (!res.ok) throw new Error(`OpenAI image error ${res.status}: ${await res.text()}`);

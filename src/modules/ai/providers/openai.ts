@@ -5,12 +5,12 @@ import { TextProvider, TextResult } from "./types";
 // Requires OPENAI_API_KEY; otherwise the router falls back to the mock provider.
 export class OpenAITextProvider implements TextProvider {
   key = "openai";
-  constructor(private model: string) {}
+  constructor(private model: string, private apiKey?: string) {}
 
   async generateText({ prompt, system, maxTokens = 800 }: { prompt: string; system?: string; maxTokens?: number }): Promise<TextResult> {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.ai.openaiKey}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey || env.ai.openaiKey}` },
       body: JSON.stringify({
         model: this.model,
         max_tokens: maxTokens,

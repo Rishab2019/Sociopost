@@ -35,6 +35,7 @@ const I = {
   message:'<path d="M21 11.5a8 8 0 0 1-11.6 7.1L3 21l2.4-6.4A8 8 0 1 1 21 11.5z"/>',
   send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
   external:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 5l3 3M14 8l3 3"/>',
   arrowR:'<path d="M5 12h14M13 5l7 7-7 7"/>',
   arrowUp:'<path d="M12 19V5M6 11l6-6 6 6"/>',
   arrowDown:'<path d="M12 5v14M18 13l-6 6-6-6"/>',
@@ -416,7 +417,8 @@ async function doPost(action){ if(!state.composeAccounts.length)return toast('Pi
 // ---------- AI ----------
 function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
   <div class="content"><div class="wrap">
-    ${PageHead('AI Content','Draft with Claude for a network and tone, then send it to the composer.',`<span class="badge b-accent"><span class="dot"></span>${cv.textK}k tokens left</span>`)}
+    ${PageHead('AI Content','Draft with Claude for a network and tone, then send it to the composer.',`<span class="badge ${byokStatus().anthropic?'b-pos':'b-accent'}"><span class="dot"></span>${byokStatus().anthropic?'Unlimited · your key':cv.textK+'k tokens left'}</span>`)}
+    ${byokCard('anthropic')}
     <div class="g-5-7">
       <div class="card"><div class="section-row">${ic('wand','ico-sm')}<span class="card-title">Brief</span></div>
         <div class="fg"><label class="fl">What's it about?</label><textarea id="ai_topic" placeholder="e.g. New scheduling feature that saves 10 hours a week">New scheduling feature that suggests the best time to post from your own audience data.</textarea></div>
@@ -437,9 +439,29 @@ async function genAI(){ if(state.aiBusy)return; state.aiBusy=true; render(); awa
 async function rewriteAI(action){ if(!state.aiText)return; await guard(async()=>{ const map={short:'Rewrite this social post shorter while keeping the key message. Return only the post:',long:'Expand this social post with a bit more detail and a stronger hook. Return only the post:',improve:'Improve the clarity and impact of this social post. Return only the post:',tags:'Add 4-6 relevant hashtags to the end of this social post, keeping the rest unchanged. Return only the post:'}; const r=await API.aiText({prompt:`${map[action]||map.improve}\n\n${state.aiText}`,tier:'economy'}); state.aiText=r.text||state.aiText; state.credits=await API.aiCredits(); render(); }); }
 function sendToCompose(){ state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
 function copyText(){ try{navigator.clipboard&&navigator.clipboard.writeText(state.aiText);}catch(e){} toast('Copied',''); }
+// ---------- bring-your-own AI key ----------
+function byokStatus(){ const c=state.credits||{}; return c.byok || {anthropic:false,openai:false}; }
+function byokCard(provider){
+  const label = provider==='anthropic' ? 'Anthropic (Claude)' : 'OpenAI';
+  const powers = provider==='anthropic' ? 'text' : 'images';
+  const ph = provider==='anthropic' ? 'sk-ant-...' : 'sk-...';
+  const where = provider==='anthropic' ? 'console.anthropic.com' : 'platform.openai.com';
+  const connected = !!byokStatus()[provider];
+  return `<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Use your own ${label} key</span>${connected?`  <span class="badge b-pos"><span class="dot"></span>Connected</span>`:`  <span class="badge b-gray">Optional</span>`}</div>
+    ${connected
+      ? `<p class="txs muted mb2">Your ${label} key is powering ${powers} generation — unlimited, billed to your own ${label} account.</p>
+         <button class="btn btn-secondary btn-sm" onclick="byokRemove('${provider}')">${ic('trash','ico-sm')} Disconnect</button>`
+      : `<p class="txs muted mb2">Paste your own ${label} API key (from ${where}) to generate ${powers} on your own account with no plan limits. It's encrypted at rest and never shared.</p>
+         <div class="flex gap2 ac"><input id="byok_${provider}" type="password" placeholder="${ph}" style="flex:1" autocomplete="off"><button class="btn btn-primary btn-sm" onclick="byokSave('${provider}')">Connect</button></div>`}
+  </div>`;
+}
+async function byokSave(provider){ const el=document.getElementById('byok_'+provider); const apiKey=(el&&el.value||'').trim(); if(!apiKey)return toast('Enter a key','Paste your API key first.','warning'); await guard(async()=>{ await API.aiKeySet({provider,apiKey}); state.credits=await API.aiCredits(); toast('Connected',`Your ${provider==='anthropic'?'Anthropic':'OpenAI'} key is connected.`,'success'); render(); }); }
+async function byokRemove(provider){ await guard(async()=>{ await API.aiKeyRemove(provider); state.credits=await API.aiCredits(); toast('Disconnected','Your key was removed.','info'); render(); }); }
+
 function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
   <div class="content"><div class="wrap">
-    ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge b-accent"><span class="dot"></span>${cv.eco+cv.adv} image credits</span>`)}
+    ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge ${byokStatus().openai?'b-pos':'b-accent'}"><span class="dot"></span>${byokStatus().openai?'Unlimited · your key':(cv.eco+cv.adv)+' image credits'}</span>`)}
+    ${byokCard('openai')}
     <div class="g-5-7">
       <div class="card"><div class="section-row">${ic('image','ico-sm')}<span class="card-title">Describe it</span></div>
         <div class="fg"><label class="fl">Prompt</label><textarea id="img_prompt" style="min-height:92px" placeholder="A minimal editorial flat-lay on a warm desk in morning light">A minimal editorial flat-lay: laptop and notebook on a warm desk in soft morning light.</textarea></div>
@@ -589,6 +611,7 @@ async function boot(){ try{ await loadData(); render(); pollPosts(); }catch(e){ 
 window.renderAuth=renderAuth; window.doLogin=doLogin; window.doSignup=doSignup; window.doRedeem=doRedeem;
 window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=toggleSidebar; window.logout=logout;
 window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal;
+window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost;
 window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
 window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.contactUs=contactUs;

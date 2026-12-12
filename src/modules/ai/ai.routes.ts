@@ -4,12 +4,28 @@ import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { getBalances } from "../credits/credits.service";
 import { generateImage, generateText } from "./ai.service";
+import { listKeys, removeKey, setKey, AiProvider } from "./byok.service";
 
 export const aiRouter = Router();
 aiRouter.use(authGuard, workspaceGuard);
 
 aiRouter.get("/credits", async (req, res) => {
   res.json(await getBalances(req.workspaceId!));
+});
+
+// --- Bring-your-own-key: connect/disconnect the workspace's own provider keys ---
+aiRouter.get("/keys", async (req, res) => {
+  res.json(await listKeys(req.workspaceId!));
+});
+
+const keySchema = z.object({ provider: z.enum(["anthropic", "openai"]), apiKey: z.string().min(1) });
+aiRouter.put("/keys", validate(keySchema), async (req, res) => {
+  const b = req.body as z.infer<typeof keySchema>;
+  res.json(await setKey(req.workspaceId!, b.provider as AiProvider, b.apiKey));
+});
+
+aiRouter.delete("/keys/:provider", async (req, res) => {
+  res.json(await removeKey(req.workspaceId!, req.params.provider as AiProvider));
 });
 
 const textSchema = z.object({

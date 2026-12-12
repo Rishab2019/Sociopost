@@ -35,8 +35,14 @@ async function walletFor(workspaceId: string, tx: any = prisma) {
 export async function getBalances(workspaceId: string) {
   const w = await walletFor(workspaceId);
   const ent = await prisma.entitlement.findUnique({ where: { workspaceId }, select: { maxPostChars: true } });
+  const keyRows = await prisma.aiKey.findMany({ where: { workspaceId }, select: { provider: true } });
+  const byok = { anthropic: keyRows.some((k) => k.provider === "anthropic"), openai: keyRows.some((k) => k.provider === "openai") };
   return {
     maxPostChars: ent?.maxPostChars ?? 0,
+    // When a provider's own key is connected, that kind of generation is unmetered.
+    byok,
+    byokText: byok.anthropic,
+    byokImage: byok.openai,
     textInRemaining: w.textInRemaining.toString(),
     textOutRemaining: w.textOutRemaining.toString(),
     premiumTextInRemaining: w.premiumTextInRemaining.toString(),
