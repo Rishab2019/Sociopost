@@ -411,7 +411,7 @@ async function doPost(action){ if(!state.composeAccounts.length)return toast('Pi
   if(action!=='draft'){ const cap=planCap(); if(cap>0){ const outs=[state.composeText||'',...state.composeAccounts.map(id=>state.variants[id]!=null?state.variants[id]:(state.composeText||''))]; const longest=outs.reduce((m,x)=>Math.max(m,(x||'').length),0); if(longest>cap)return toast('Over plan limit',`This post is ${longest} characters — your plan allows ${cap} per post. Shorten it or upgrade.`,'warning'); } }
   if(action==='schedule'){ const d=document.getElementById('c_date').value,ti=document.getElementById('c_time').value||'09:00'; if(!d)return toast('Pick a date','Choose a date to schedule.','warning'); const iso=new Date(`${d}T${ti}`).toISOString(); dests.forEach(x=>x.scheduledAt=iso); }
   await guard(async()=>{ await API.createPost({sharedText:state.composeText||'', action, destinations:dests}); toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':'', 'success');
-    state.composeText=''; state.variants={}; state.composeTarget='all'; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); navigate('scheduled'); }); }
+    state.composeText=''; state.variants={}; state.composeTarget='all'; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); navigate('scheduled'); pollPosts(); }); }
 
 // ---------- AI ----------
 function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
@@ -561,8 +561,31 @@ function render(){ const root=document.getElementById('root'); if(!root||!state.
   if(result&&typeof result.then==='function') result.then(draw); else draw(result);
 }
 
+// Live status refresh: while any post is still publishing, re-fetch and re-render the
+// status pages so badges flip to Published/Failed on their own (no manual reload).
+// Never re-renders the Compose page, so typing is never interrupted.
+let _pollTimer=null;
+async function refreshPosts(){
+  try{
+    const fresh=(await API.posts()).map(mapPost);
+    const sig=a=>a.map(p=>p.id+':'+p.status).join('|');
+    const changed=sig(fresh)!==sig(state.posts);
+    state.posts=fresh;
+    if(changed && ['dashboard','scheduled','calendar'].includes(state.page)) render();
+  }catch(e){}
+}
+function pollPosts(){
+  if(_pollTimer)return;
+  let ticks=0;
+  _pollTimer=setInterval(async()=>{
+    ticks++;
+    await refreshPosts();
+    if(!state.posts.some(p=>p.status==='publishing')||ticks>=20){ clearInterval(_pollTimer); _pollTimer=null; }
+  },4000);
+}
+
 // ---------- boot ----------
-async function boot(){ try{ await loadData(); render(); }catch(e){ if(e.status===401){ API.setToken(''); renderAuth('login'); } else { renderAuth('login'); } } }
+async function boot(){ try{ await loadData(); render(); pollPosts(); }catch(e){ if(e.status===401){ API.setToken(''); renderAuth('login'); } else { renderAuth('login'); } } }
 window.renderAuth=renderAuth; window.doLogin=doLogin; window.doSignup=doSignup; window.doRedeem=doRedeem;
 window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=toggleSidebar; window.logout=logout;
 window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal;
