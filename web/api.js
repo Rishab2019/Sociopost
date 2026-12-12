@@ -53,6 +53,8 @@ const API = (() => {
     createPost: (b) => req("POST", "/posts", b),
     updatePost: (id, b) => req("PATCH", `/posts/${id}`, b),
     deletePost: (id) => req("DELETE", `/posts/${id}`),
+    mediaSign: (b) => req("POST", "/media/sign", b),
+    mediaRegister: (b) => req("POST", "/media/register", b),
     specs: () => req("GET", "/posts/specs"),
     mediaSign: (b) => req("POST", "/media/sign", b),
     mediaRegister: (b) => req("POST", "/media/register", b),
