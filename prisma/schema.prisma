@@ -69,6 +69,7 @@ model Workspace {
   mediaAssets    MediaAsset[]
   automations    Automation[]
   aiKeys         AiKey[]
+  brandProfile   BrandProfile?
 }
 
 // Bring-your-own AI key: a workspace's own provider API key, encrypted at rest.
@@ -550,6 +551,27 @@ model BusinessEnquiry {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// A workspace's brand voice + content plan. Set once, then used to generate a
+// week of on-brand draft posts (manually or autonomously). One per workspace.
+model BrandProfile {
+  id             String    @id @default(cuid())
+  workspaceId    String    @unique
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  brandName      String?
+  description    String? // what the brand does
+  audience       String? // who it's for
+  tone           String? // desired voice/tone
+  topics         Json      @default("[]") // string[] — content pillars/themes
+  networks       Json      @default("[]") // platform keys to write for
+  samples        String? // example posts / links / notes the user pasted
+  voiceSummary   String? // AI-derived voice summary
+  cadencePerWeek Int       @default(5) // how many drafts per week
+  autoWeekly     Boolean   @default(false) // generate automatically each week
+  lastGeneratedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }
 
 // Lightweight product analytics for the admin dashboard: who visited, what they

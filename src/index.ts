@@ -20,6 +20,7 @@ import { publicRouter } from "./modules/public/public.routes";
 import { automationsRouter } from "./modules/automations/automations.routes";
 import { analyticsRouter } from "./modules/analytics/analytics.routes";
 import { trackRouter } from "./modules/analytics/track.routes";
+import { brandRouter } from "./modules/brand/brand.routes";
 import { billingRouter, razorpayWebhook } from "./modules/billing/billing.routes";
 
 // Make Prisma BigInt fields JSON-serializable (token allowances are BigInt).
@@ -71,6 +72,7 @@ app.use("/api/oauth", oauthRouter);
 app.use("/api/accounts", accountsRouter);
 app.use("/api/posts", postsRouter);
 app.use("/api/ai", aiRouter);
+app.use("/api/brand", brandRouter);
 app.use("/api/media", mediaRouter);
 app.use("/api/automations", automationsRouter);
 app.use("/api/analytics", analyticsRouter);

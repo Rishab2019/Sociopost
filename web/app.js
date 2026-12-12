@@ -133,6 +133,7 @@ const state = {
   modal:null, connectPlat:'bs',
   composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, aiText:'', aiBusy:false, genImg:null,
   admin:{users:[],codes:[],usage:[],enquiries:[]},
+  brand:null, brandDrafts:[], brandBusy:false,
 };
 if(state.dark) document.documentElement.classList.add('dark');
 
@@ -235,6 +236,7 @@ const NAV=[
   {ic:'clock',label:'Queue',page:'scheduled',count:()=>state.posts.filter(p=>p.status==='scheduled').length},
   {ic:'at',label:'Accounts',page:'accounts',count:()=>state.accounts.length},
   {s:'Create'},
+  {ic:'target',label:'Brand & Drafts',page:'brand'},
   {ic:'spark',label:'AI Content',page:'ai-text'},
   {ic:'image',label:'AI Images',page:'ai-image'},
   {ic:'folder',label:'Media',page:'media'},
@@ -246,7 +248,7 @@ const NAV=[
   {ic:'settings',label:'Settings',page:'profile'},
 ];
 function Sidebar(){
-  const admin = state.user && state.user.role==='admin';
+  const admin = state.user && String(state.user.role||'').toLowerCase()==='admin';
   const items = NAV.slice(); if(admin) items.push({ic:'shield',label:'Admin',page:'admin'});
   const cv=creditVals();
   return `<nav class="sidebar ${state.sidebarOpen?'open':''}">
@@ -544,6 +546,47 @@ function Media(){ return Topbar('Media')+`<div class="content"><div class="wrap"
 function Automations(){ return Topbar('Automations')+`<div class="content"><div class="wrap">${PageHead('Automations','Set a rule once and let SocioPost post for you.')}${comingSoon('refresh','In active development','RSS-to-social, recurring posts, evergreen recycling and approval workflows are being built.')}</div></div>`; }
 function LinkBio(){ return Topbar('Link in bio')+`<div class="content"><div class="wrap">${PageHead('Link in bio','One page for every link.')}${comingSoon('link','In active development','A hosted bio page with click tracking and themes is being built.')}</div></div>`; }
 
+// ---------- brand & autonomous drafts ----------
+async function Brand(){ return Topbar('Brand & Drafts')+`<div class="content"><div class="wrap">
+  ${PageHead('Brand & Drafts','Set your brand voice once, then generate a week of on-brand drafts you can edit and schedule.')}
+  <div id="brand_body">${comingSoon('target','Loading…','')}</div></div></div>`; }
+async function loadBrand(){ const box=document.getElementById('brand_body'); if(!box)return;
+  const b=await API.brandGet().catch(()=>null); state.brand=b||{};
+  const p=state.brand; const topics=(p.topics||[]).join(', '); const networks=(p.networks||[]).join(', ');
+  box.innerHTML=`
+    <div class="card mb3"><div class="section-row">${ic('target','ico-sm')}<span class="card-title">Brand profile</span></div>
+      <div class="g-5-7">
+        <div><label class="fl">Brand name</label><input id="br_name" value="${esc(p.brandName||'')}" placeholder="SocioPost"></div>
+        <div><label class="fl">Audience</label><input id="br_aud" value="${esc(p.audience||'')}" placeholder="Solo founders & small marketing teams"></div>
+      </div>
+      <div class="fg mt2"><label class="fl">What the brand does</label><textarea id="br_desc" placeholder="One-line description of your product or service and the value it gives.">${esc(p.description||'')}</textarea></div>
+      <div class="fg"><label class="fl">Tone / voice</label><input id="br_tone" value="${esc(p.tone||'')}" placeholder="Confident, warm, no jargon"></div>
+      <div class="g-5-7">
+        <div><label class="fl">Content topics (comma-separated)</label><input id="br_topics" value="${esc(topics)}" placeholder="scheduling tips, creator stories, product updates"></div>
+        <div><label class="fl">Networks (comma-separated)</label><input id="br_nets" value="${esc(networks)}" placeholder="Instagram, LinkedIn, X"></div>
+      </div>
+      <div class="fg mt2"><label class="fl">Example posts / notes (optional)</label><textarea id="br_samples" placeholder="Paste a few posts that sound like you, or notes on your style.">${esc(p.samples||'')}</textarea></div>
+      <div class="g-5-7">
+        <div><label class="fl">Drafts per week</label><input id="br_cadence" type="number" min="1" max="14" value="${p.cadencePerWeek||5}"></div>
+        <div style="display:flex;align-items:flex-end"><label class="flex ac gap2" style="cursor:pointer"><input id="br_auto" type="checkbox" ${p.autoWeekly?'checked':''} style="width:auto;margin:0"> Generate a fresh week automatically</label></div>
+      </div>
+      <div class="flex gap2 mt3"><button class="btn btn-primary" onclick="brandSave()">${ic('checkCircle','ico-sm')} Save profile</button><button class="btn btn-secondary" onclick="brandAnalyze()" ${state.brandBusy?'disabled':''}>${ic('spark','ico-sm')} Analyze voice</button></div>
+    </div>
+    ${p.voiceSummary?`<div class="card mb3"><div class="section-row">${ic('spark','ico-sm')}<span class="card-title">Your brand voice</span><span class="badge b-pos" style="margin-left:auto"><span class="dot"></span>AI summary</span></div><p class="tsm" style="line-height:1.6">${esc(p.voiceSummary)}</p></div>`:''}
+    <div class="card mb3"><div class="section-row">${ic('layers','ico-sm')}<span class="card-title">This week's drafts</span></div>
+      <p class="txs muted mb2">Generate ${p.cadencePerWeek||5} on-brand drafts from your profile. They're saved as drafts — review, edit and schedule any of them from Queue → Drafts.</p>
+      <button class="btn btn-primary" onclick="brandGenerate()" ${state.brandBusy?'disabled':''}>${state.brandBusy?'Generating…':`${ic('spark','ico-sm')} Generate this week's drafts`}</button>
+      ${state.brandDrafts.length?`<div class="mt3">${state.brandDrafts.map(d=>`<div style="padding:11px 0;border-top:1px solid var(--line)"><div class="txs muted3 mb1">${esc(d.angle||'')}</div><div class="tsm" style="line-height:1.55;white-space:pre-wrap">${esc(d.text)}</div><div class="mt1"><button class="btn btn-ghost btn-sm" onclick="brandToCompose(${brandDraftIdx(d)})">${ic('edit','ico-sm')} Edit in composer</button></div></div>`).join('')}<div class="mt2"><button class="btn btn-secondary btn-sm" onclick="navigate('scheduled');state.scheduledTab='drafts';render()">View all drafts in Queue</button></div></div>`:''}
+    </div>`;
+}
+function brandDraftIdx(d){ return state.brandDrafts.indexOf(d); }
+function brandForm(){ const g=id=>{const el=document.getElementById(id);return el?el.value:'';}; const list=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
+  return { brandName:g('br_name'), audience:g('br_aud'), description:g('br_desc'), tone:g('br_tone'), topics:list(g('br_topics')), networks:list(g('br_nets')), samples:g('br_samples'), cadencePerWeek:Number(g('br_cadence'))||5, autoWeekly:!!(document.getElementById('br_auto')&&document.getElementById('br_auto').checked) }; }
+async function brandSave(){ await guard(async()=>{ state.brand=await API.brandSave(brandForm()); toast('Saved','Brand profile updated.','success'); render(); }); }
+async function brandAnalyze(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy=true; render(); const r=await API.brandAnalyze(); state.brand=await API.brandGet(); toast('Voice ready','Your brand voice summary is updated.','success'); }); state.brandBusy=false; render(); }
+async function brandGenerate(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy=true; render(); const r=await API.brandGenerate({}); state.brandDrafts=r.drafts||[]; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); toast('Drafts ready',`Generated ${r.count} draft${r.count===1?'':'s'}.`,'success'); }); state.brandBusy=false; render(); }
+function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.composeText=d.text; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
+
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
   <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
@@ -555,7 +598,7 @@ async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!b
   const tab=state.adminTab;
   if(tab==='overview'){ const aiCost=usage.reduce((s,u)=>s+Number(u._sum&&u._sum.providerCostUsd||0),0),redeemed=codes.filter(c=>c.status==='redeemed').length,avail=codes.filter(c=>c.status==='available').length;
     box.innerHTML=`<div class="stat-row">${[['users','Users',users.length],['key','Codes',codes.length],['checkCircle','Redeemed',redeemed],['layers','Available',avail],['bolt','AI cost','$'+aiCost.toFixed(2)]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>`;
-  } else if(tab==='users'){ box.innerHTML=`<div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead><tbody>${users.length?users.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div></div></div></td><td>${u.role==='admin'?`<span class="badge b-accent"><span class="dot"></span>admin</span>`:'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No users.</td></tr>`}</tbody></table></div>`;
+  } else if(tab==='users'){ box.innerHTML=`<div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead><tbody>${users.length?users.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div></div></div></td><td>${String(u.role||'').toLowerCase()==='admin'?`<span class="badge b-accent"><span class="dot"></span>admin</span>`:'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No users.</td></tr>`}</tbody></table></div>`;
   } else if(tab==='codes'){ box.innerHTML=`<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Generate codes</span></div><div class="flex ac gap2 wrap-f" style="align-items:flex-end"><div style="flex:1;min-width:150px"><label class="fl">Tier</label><select id="adm_tier"><option value="ltd_starter">LTD Starter</option><option value="ltd_pro">LTD Professional</option><option value="ltd_agency">LTD Agency</option></select></div><div style="width:110px"><label class="fl">Count</label><input id="adm_count" type="number" value="10" min="1" max="500"></div><button class="btn btn-primary" onclick="doGenCodes()">Generate</button></div><div id="adm_gen" class="txs muted3 mt2"></div></div>
       <div class="tw"><table><thead><tr><th>Code</th><th>Tier</th><th>Status</th><th></th></tr></thead><tbody>${codes.length?codes.slice(0,60).map(c=>`<tr><td><code class="tsm" style="background:var(--surface-2);padding:3px 7px;border-radius:5px">${esc(c.code)}</code></td><td>${esc(c.ltdTier&&c.ltdTier.name||'')}</td><td>${badge(c.status)}</td><td>${c.status==='available'?`<button class="btn btn-danger btn-sm" onclick="doRevokeCode('${c.id}')">Revoke</button>`:''}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No codes yet.</td></tr>`}</tbody></table></div>`;
   } else { box.innerHTML=`<div class="card">${enquiries.length?enquiries.slice(0,50).map(e=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="flex ac" style="justify-content:space-between"><span class="tsm fsb">${esc(e.name||e.email||'Enquiry')}</span>${e.handled?'<span class="badge b-pos"><span class="dot"></span>handled</span>':'<span class="badge b-warn"><span class="dot"></span>new</span>'}</div><div class="txs muted3">${esc(e.email||'')} · ${new Date(e.createdAt).toLocaleDateString()}</div>${e.message?`<div class="txs mt1">${esc(String(e.message).slice(0,160))}</div>`:''}</div>`).join(''):comingSoon('message','No enquiries yet','Business enquiries from your landing page will appear here.')}</div>`; }
@@ -577,7 +620,7 @@ async function renderAdminTraffic(box){ if(!box)return; box.innerHTML=comingSoon
     <div class="card mb3"><div class="section-row">${ic('chart','ico-sm')}<span class="card-title">Pageviews · last ${a.days} days</span></div><div class="achart">${bars}</div></div>
     <div class="g-auto mb3" style="align-items:start">${list('Top pages','eye',a.topPages,'path')}${list('Most clicked','cursor',a.topClicks,'label')}${list('Referrers','target',a.referrers,'ref')}</div>
     <div class="card"><div class="section-row">${ic('users','ico-sm')}<span class="card-title">Recent signups</span><span class="badge b-gray" style="margin-left:auto">${signups.length}</span></div>
-      <div class="tw"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th></tr></thead><tbody>${signups.length?signups.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><span class="tsm fsb">${esc(u.email)}</span></div></td><td class="tsm">${esc(u.name||'—')}</td><td>${u.role==='admin'?'<span class="badge b-accent"><span class="dot"></span>admin</span>':'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No signups in this period.</td></tr>`}</tbody></table></div>
+      <div class="tw"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th></tr></thead><tbody>${signups.length?signups.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><span class="tsm fsb">${esc(u.email)}</span></div></td><td class="tsm">${esc(u.name||'—')}</td><td>${String(u.role||'').toLowerCase()==='admin'?'<span class="badge b-accent"><span class="dot"></span>admin</span>':'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No signups in this period.</td></tr>`}</tbody></table></div>
     </div>`;
 }
 async function doGenCodes(){ await guard(async()=>{ const r=await API.adminGenCodes({tierKey:document.getElementById('adm_tier').value,count:Number(document.getElementById('adm_count').value)||1}); const g=document.getElementById('adm_gen'); if(g)g.textContent=`Generated ${r.created}. Sample: ${(r.sample||[]).join(', ')}`; loadAdmin(); }); }
@@ -605,11 +648,11 @@ function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); ret
 
 // ---------- render ----------
 const PAGES={dashboard:Dashboard,accounts:Accounts,compose:Compose,calendar:Calendar,scheduled:Scheduled,'ai-text':AIText,'ai-image':AIImage,media:Media,automations:Automations,linkbio:LinkBio,profile:Profile};
-const ASYNC_PAGES={analytics:Analytics,admin:Admin};
+const ASYNC_PAGES={analytics:Analytics,admin:Admin,brand:Brand};
 function render(){ const root=document.getElementById('root'); if(!root||!state.user)return;
   let fn=PAGES[state.page]||ASYNC_PAGES[state.page]||Dashboard;
   const result=fn();
-  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); };
+  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); };
   if(result&&typeof result.then==='function') result.then(draw); else draw(result);
 }
 
@@ -645,5 +688,6 @@ window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost;
 window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
 window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.contactUs=contactUs; window.admSetDays=admSetDays;
+window.brandSave=brandSave; window.brandAnalyze=brandAnalyze; window.brandGenerate=brandGenerate; window.brandToCompose=brandToCompose;
 
 if(API.isAuthed()) boot(); else renderAuth('login');

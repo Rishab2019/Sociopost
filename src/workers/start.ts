@@ -4,6 +4,7 @@ import { startScheduler } from "./scheduler";
 import { cleanupTransientMedia, resetAllowances } from "./maintenance";
 import { runAutomations } from "./automations";
 import { syncAnalytics } from "./analytics";
+import { runWeeklyBrandDrafts } from "./brandWeekly";
 
 function every(ms: number, fn: () => Promise<void>, label: string) {
   const run = () => fn().catch((e) => logger.error(e, `${label} failed`));
@@ -28,6 +29,7 @@ export function startWorkers() {
   every(60 * 60_000, resetAllowances, "allowance-reset");
   every(60 * 60_000, cleanupTransientMedia, "media-cleanup");
   every(6 * 60 * 60_000, syncAnalytics, "analytics-sync");
+  every(60 * 60_000, runWeeklyBrandDrafts, "brand-weekly");
   logger.info("worker schedules armed");
 
   process.on("SIGTERM", async () => {
