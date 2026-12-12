@@ -18,7 +18,7 @@ aiRouter.get("/keys", async (req, res) => {
   res.json(await listKeys(req.workspaceId!));
 });
 
-const keySchema = z.object({ provider: z.enum(["anthropic", "openai"]), apiKey: z.string().min(1) });
+const keySchema = z.object({ provider: z.enum(["anthropic", "openai", "google"]), apiKey: z.string().min(1) });
 aiRouter.put("/keys", validate(keySchema), async (req, res) => {
   const b = req.body as z.infer<typeof keySchema>;
   res.json(await setKey(req.workspaceId!, b.provider as AiProvider, b.apiKey));

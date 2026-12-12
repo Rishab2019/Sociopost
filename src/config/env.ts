@@ -21,6 +21,7 @@ export const env = {
     premiumModel: process.env.AI_PREMIUM_MODEL ?? "mock-premium",
     openaiKey: process.env.OPENAI_API_KEY ?? "",
     anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
+    googleKey: process.env.GOOGLE_API_KEY ?? "",
   },
   // Optional relay for Discord webhooks. Discord (behind Cloudflare) rate-limits
   // posts from shared datacenter IPs; routing through a Cloudflare Worker avoids it.

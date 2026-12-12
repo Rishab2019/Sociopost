@@ -36,13 +36,22 @@ export async function getBalances(workspaceId: string) {
   const w = await walletFor(workspaceId);
   const ent = await prisma.entitlement.findUnique({ where: { workspaceId }, select: { maxPostChars: true } });
   const keyRows = await prisma.aiKey.findMany({ where: { workspaceId }, select: { provider: true } });
-  const byok = { anthropic: keyRows.some((k) => k.provider === "anthropic"), openai: keyRows.some((k) => k.provider === "openai") };
+  const byok = {
+    anthropic: keyRows.some((k) => k.provider === "anthropic"),
+    openai: keyRows.some((k) => k.provider === "openai"),
+    google: keyRows.some((k) => k.provider === "google"),
+  };
+  // Which connected key actually powers each kind (priority must match the router).
+  const activeText = byok.anthropic ? "anthropic" : byok.openai ? "openai" : byok.google ? "google" : null;
+  const activeImage = byok.openai ? "openai" : byok.google ? "google" : null;
   return {
     maxPostChars: ent?.maxPostChars ?? 0,
     // When a provider's own key is connected, that kind of generation is unmetered.
     byok,
-    byokText: byok.anthropic,
-    byokImage: byok.openai,
+    byokText: byok.anthropic || byok.openai || byok.google,
+    byokImage: byok.openai || byok.google,
+    byokActiveText: activeText,
+    byokActiveImage: activeImage,
     textInRemaining: w.textInRemaining.toString(),
     textOutRemaining: w.textOutRemaining.toString(),
     premiumTextInRemaining: w.premiumTextInRemaining.toString(),

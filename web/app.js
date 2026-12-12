@@ -417,8 +417,8 @@ async function doPost(action){ if(!state.composeAccounts.length)return toast('Pi
 // ---------- AI ----------
 function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
   <div class="content"><div class="wrap">
-    ${PageHead('AI Content','Draft with Claude for a network and tone, then send it to the composer.',`<span class="badge ${byokStatus().anthropic?'b-pos':'b-accent'}"><span class="dot"></span>${byokStatus().anthropic?'Unlimited · your key':cv.textK+'k tokens left'}</span>`)}
-    ${byokCard('anthropic')}
+    ${PageHead('AI Content','Draft with Claude, ChatGPT or Gemini for a network and tone, then send it to the composer.',`<span class="badge ${byokStatus().byokText?'b-pos':'b-accent'}"><span class="dot"></span>${byokBadgeText('text')||cv.textK+'k tokens left'}</span>`)}
+    ${byokGroup('text')}
     <div class="g-5-7">
       <div class="card"><div class="section-row">${ic('wand','ico-sm')}<span class="card-title">Brief</span></div>
         <div class="fg"><label class="fl">What's it about?</label><textarea id="ai_topic" placeholder="e.g. New scheduling feature that saves 10 hours a week">New scheduling feature that suggests the best time to post from your own audience data.</textarea></div>
@@ -440,28 +440,37 @@ async function rewriteAI(action){ if(!state.aiText)return; await guard(async()=>
 function sendToCompose(){ state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
 function copyText(){ try{navigator.clipboard&&navigator.clipboard.writeText(state.aiText);}catch(e){} toast('Copied',''); }
 // ---------- bring-your-own AI key ----------
-function byokStatus(){ const c=state.credits||{}; return c.byok || {anthropic:false,openai:false}; }
-function byokCard(provider){
-  const label = provider==='anthropic' ? 'Anthropic (Claude)' : 'OpenAI';
-  const powers = provider==='anthropic' ? 'text' : 'images';
-  const ph = provider==='anthropic' ? 'sk-ant-...' : 'sk-...';
-  const where = provider==='anthropic' ? 'console.anthropic.com' : 'platform.openai.com';
-  const connected = !!byokStatus()[provider];
-  return `<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Use your own ${label} key</span>${connected?`  <span class="badge b-pos"><span class="dot"></span>Connected</span>`:`  <span class="badge b-gray">Optional</span>`}</div>
+const BYOK_META = {
+  anthropic: { label:'Anthropic (Claude)', short:'Claude', ph:'sk-ant-...', where:'console.anthropic.com', caps:['text'] },
+  openai:    { label:'OpenAI (ChatGPT)',   short:'ChatGPT', ph:'sk-...',    where:'platform.openai.com', caps:['text','image'] },
+  google:    { label:'Google (Gemini)',    short:'Gemini',  ph:'AIza...',   where:'aistudio.google.com/apikey', caps:['text','image'] },
+};
+// Providers offered per capability, in the same priority order the backend uses.
+const BYOK_FOR = { text:['anthropic','openai','google'], image:['openai','google'] };
+function byokStatus(){ const c=state.credits||{}; return { anthropic:false, openai:false, google:false, ...(c.byok||{}), byokText:!!c.byokText, byokImage:!!c.byokImage, activeText:c.byokActiveText||null, activeImage:c.byokActiveImage||null }; }
+// Badge text naming the provider actually powering this capability.
+function byokBadgeText(cap){ const s=byokStatus(); const active=cap==='text'?s.activeText:s.activeImage; if(!active)return ''; return `Unlimited · your ${BYOK_META[active].short} key`; }
+function byokGroup(cap){ return BYOK_FOR[cap].map(p=>byokCard(p,cap)).join(''); }
+function byokCard(provider,cap){
+  const m=BYOK_META[provider]; const powers = cap==='image'?'images':'text';
+  const s=byokStatus(); const connected=!!s[provider];
+  const active=(cap==='text'?s.activeText:s.activeImage)===provider;
+  const activeNote = connected && !active ? ` <span class="badge b-gray">standby</span>` : '';
+  return `<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Use your own ${m.label} key</span>${connected?`  <span class="badge b-pos"><span class="dot"></span>Connected</span>${activeNote}`:`  <span class="badge b-gray">Optional</span>`}</div>
     ${connected
-      ? `<p class="txs muted mb2">Your ${label} key is powering ${powers} generation — unlimited, billed to your own ${label} account.</p>
+      ? `<p class="txs muted mb2">${active?`Your ${m.short} key is powering ${powers} generation — unlimited, billed to your own ${m.short} account.`:`Connected, on standby — another key is powering ${powers} right now. Disconnect that one to use ${m.short}.`}</p>
          <button class="btn btn-secondary btn-sm" onclick="byokRemove('${provider}')">${ic('trash','ico-sm')} Disconnect</button>`
-      : `<p class="txs muted mb2">Paste your own ${label} API key (from ${where}) to generate ${powers} on your own account with no plan limits. It's encrypted at rest and never shared.</p>
-         <div class="flex gap2 ac"><input id="byok_${provider}" type="password" placeholder="${ph}" style="flex:1" autocomplete="off"><button class="btn btn-primary btn-sm" onclick="byokSave('${provider}')">Connect</button></div>`}
+      : `<p class="txs muted mb2">Paste your own ${m.label} API key (from ${m.where}) to generate ${powers} on your own account with no plan limits. It's encrypted at rest and never shared.</p>
+         <div class="flex gap2 ac"><input id="byok_${provider}_${cap}" type="password" placeholder="${m.ph}" style="flex:1" autocomplete="off"><button class="btn btn-primary btn-sm" onclick="byokSave('${provider}','${cap}')">Connect</button></div>`}
   </div>`;
 }
-async function byokSave(provider){ const el=document.getElementById('byok_'+provider); const apiKey=(el&&el.value||'').trim(); if(!apiKey)return toast('Enter a key','Paste your API key first.','warning'); await guard(async()=>{ await API.aiKeySet({provider,apiKey}); state.credits=await API.aiCredits(); toast('Connected',`Your ${provider==='anthropic'?'Anthropic':'OpenAI'} key is connected.`,'success'); render(); }); }
+async function byokSave(provider,cap){ const el=document.getElementById('byok_'+provider+'_'+cap); const apiKey=(el&&el.value||'').trim(); if(!apiKey)return toast('Enter a key','Paste your API key first.','warning'); await guard(async()=>{ await API.aiKeySet({provider,apiKey}); state.credits=await API.aiCredits(); toast('Connected',`Your ${BYOK_META[provider].short} key is connected.`,'success'); render(); }); }
 async function byokRemove(provider){ await guard(async()=>{ await API.aiKeyRemove(provider); state.credits=await API.aiCredits(); toast('Disconnected','Your key was removed.','info'); render(); }); }
 
 function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
   <div class="content"><div class="wrap">
-    ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge ${byokStatus().openai?'b-pos':'b-accent'}"><span class="dot"></span>${byokStatus().openai?'Unlimited · your key':(cv.eco+cv.adv)+' image credits'}</span>`)}
-    ${byokCard('openai')}
+    ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge ${byokStatus().byokImage?'b-pos':'b-accent'}"><span class="dot"></span>${byokBadgeText('image')||(cv.eco+cv.adv)+' image credits'}</span>`)}
+    ${byokGroup('image')}
     <div class="g-5-7">
       <div class="card"><div class="section-row">${ic('image','ico-sm')}<span class="card-title">Describe it</span></div>
         <div class="fg"><label class="fl">Prompt</label><textarea id="img_prompt" style="min-height:92px" placeholder="A minimal editorial flat-lay on a warm desk in morning light">A minimal editorial flat-lay: laptop and notebook on a warm desk in soft morning light.</textarea></div>

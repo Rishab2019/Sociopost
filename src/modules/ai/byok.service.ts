@@ -3,10 +3,11 @@ import { encrypt, decrypt } from "../../lib/crypto";
 import { AppError } from "../../middleware/error";
 
 // Bring-your-own-key: a workspace's own provider API keys.
-// Anthropic powers text; OpenAI powers images (and text if an OpenAI text model
-// is enabled). Keys are encrypted at rest and never returned to the client.
-export type AiProvider = "anthropic" | "openai";
-const PROVIDERS: AiProvider[] = ["anthropic", "openai"];
+// Text: Anthropic (Claude), OpenAI (ChatGPT/GPT), Google (Gemini).
+// Images: OpenAI (GPT image), Google (Imagen).
+// Keys are encrypted at rest and never returned to the client.
+export type AiProvider = "anthropic" | "openai" | "google";
+const PROVIDERS: AiProvider[] = ["anthropic", "openai", "google"];
 
 function validateKey(provider: AiProvider, key: string): string {
   const k = (key || "").trim();
@@ -16,6 +17,8 @@ function validateKey(provider: AiProvider, key: string): string {
     throw new AppError(400, "That doesn't look like an Anthropic key — it should start with 'sk-ant-'.");
   if (provider === "openai" && !k.startsWith("sk-"))
     throw new AppError(400, "That doesn't look like an OpenAI key — it should start with 'sk-'.");
+  if (provider === "google" && !k.startsWith("AIza"))
+    throw new AppError(400, "That doesn't look like a Google AI key — it should start with 'AIza'.");
   return k;
 }
 
@@ -43,15 +46,16 @@ export async function listKeys(workspaceId: string) {
   const out: Record<string, { connected: boolean; last4?: string }> = {
     anthropic: { connected: false },
     openai: { connected: false },
+    google: { connected: false },
   };
   for (const r of rows) out[r.provider] = { connected: true, last4: r.last4 };
   return out;
 }
 
 // Decrypted keys for generation. Internal use only — never expose these.
-export async function getWorkspaceKeys(workspaceId: string): Promise<{ anthropic?: string; openai?: string }> {
+export async function getWorkspaceKeys(workspaceId: string): Promise<{ anthropic?: string; openai?: string; google?: string }> {
   const rows = await prisma.aiKey.findMany({ where: { workspaceId } });
-  const out: { anthropic?: string; openai?: string } = {};
+  const out: { anthropic?: string; openai?: string; google?: string } = {};
   for (const r of rows) {
     try {
       (out as any)[r.provider] = decrypt(r.encKey);
