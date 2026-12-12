@@ -1,4 +1,5 @@
 import express from "express";
+import "express-async-errors"; // make Express 4 forward async route errors to errorHandler instead of crashing the process
 import cors from "cors";
 import helmet from "helmet";
 import path from "node:path";
