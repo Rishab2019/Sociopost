@@ -175,6 +175,7 @@ model LtdTier {
   adaptivePosts  Int     @default(2) // adaptive (multi-platform) campaigns / month
   maxPostChars   Int     @default(2000) // per-post text cap (0 = unlimited)
   storedMedia    Int     @default(0) // saved reusable library assets allowed
+  storageMb      Int     @default(1000) // media storage cap for the life of the deal
   features       Json    @default("{}")
   active         Boolean @default(true)
   displayOrder   Int     @default(0)

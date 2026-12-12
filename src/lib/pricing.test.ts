@@ -55,27 +55,22 @@ describe("pricing", () => {
     }
   });
 
-  it("lifetime deals keep >50% margin over three years, sold directly or through AppSumo", () => {
-    // Full use every month for 36 months: economy AI posts, the higher of per-seat or
-    // per-plan infra, storage, against the net take (4.5% fee direct, 65% AppSumo payout).
+  it("lifetime deals keep >50% margin over 30 years at full use, sold directly or through AppSumo", () => {
+    // Full use every month for 360 months: economy AI posts, $0.08 infra per seat and
+    // storage at its cap, against the net take (4.5% fee direct, 65% AppSumo payout).
+    // Allowances mirror prisma/seed.ts. Images on lifetime deals come from add-ons.
     const ltds = [
-      // price, AI posts, seats, brands, storageGb
-      { price: 69, ai: 150, users: 2, ws: 3, gb: 5 }, // LTD Starter
-      { price: 129, ai: 400, users: 3, ws: 8, gb: 15 }, // LTD Professional
-      { price: 229, ai: 700, users: 6, ws: 20, gb: 40 }, // LTD Agency
+      // price, AI posts, seats, storageGb
+      { price: 149, ai: 40, users: 1, gb: 1 }, // LTD Starter
+      { price: 299, ai: 80, users: 2, gb: 2 }, // LTD Professional
+      { price: 499, ai: 150, users: 3, gb: 5 }, // LTD Agency
     ];
     for (const l of ltds) {
-      const infra = Math.max(0.08 * l.users, 0.25 + 0.03 * l.ws);
-      const monthly = monthlyCost({ inTokens: l.ai * 2000, outTokens: l.ai * 800, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + infra + l.gb * 0.015;
+      const monthly = monthlyCost({ inTokens: l.ai * 2000, outTokens: l.ai * 800, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 * l.users + l.gb * 0.015;
       for (const net of [l.price * (1 - 0.045), l.price * 0.65]) {
-        expect((net - 36 * monthly) / net).toBeGreaterThan(0.5);
+        expect((net - 360 * monthly) / net).toBeGreaterThan(0.5);
+        expect(ltdYearsCovered(net, monthly)).toBeGreaterThan(60); // break-even beyond 60 years
       }
     }
-  });
-
-  it("LTD net payout covers multiple years at a small monthly cost", () => {
-    // LTD Starter: $69 at a 65% AppSumo payout = $44.85; 150 AI posts/mo economy + $0.08 infra.
-    const monthly = monthlyCost({ inTokens: 150 * 2000, outTokens: 150 * 800, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;
-    expect(ltdYearsCovered(69 * 0.65, monthly)).toBeGreaterThan(15);
   });
 });

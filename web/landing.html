@@ -211,7 +211,7 @@
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
-  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with a monthly AI allowance included. Add images any time with add-ons.</p></div>
+  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with unlimited scheduling and a monthly AI allowance. Top up AI posts and images any time with add-ons.</p></div>
   <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
   <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Checkout by Razorpay. Your lifetime code is emailed after payment. Redeem it in the app under Plans → Redeem.</p>
 </div>
@@ -410,7 +410,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   let BILLING = 'monthly';
   const POPULAR = 'growth';
   const CAPTIONS = { free:'Try it on up to 3 accounts', solo:'For one person, one brand', starter:'Creators getting started', creator:'Growing creators', growth:'Growing businesses', agency:'Agencies and teams', enterprise:'From $199/mo, limits built around your team' };
-  const LTD_CAPTIONS = ['Pay once: posting plus AI writing', 'More accounts and AI for growing brands', 'Room for clients and a small team'];
+  const LTD_CAPTIONS = ['Pay once: unlimited posting plus AI writing', 'More accounts and brands for a growing business', 'Room for clients and a small team'];
   const num = n => Number(n||0).toLocaleString();
   const money = cents => '$' + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
   const UNLIMITED = 100000;
@@ -463,7 +463,8 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <li>${ic('check')} ${plural(t.maxAccounts,'account')} · ${plural(t.maxWorkspaces,'brand')}</li>
         <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' scheduled posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(t))} AI posts / mo</li>
-        <li>${ic('check')} ${plural(t.maxUsers,'seat')} · all 20 networks</li>
+        <li>${ic('check')} ${plural(t.maxUsers,'seat')} · ${gb(t.storageMb)} storage</li>
+        <li>${ic('check')} All 20 networks, for life</li>
       </ul>
       ${PAYMENTS_ON
         ? `<button type="button" class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" onclick="preorder('${t.key}','${(t.name||'').replace(/'/g,'')}')">Get it for life</button>`

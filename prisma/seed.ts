@@ -110,14 +110,14 @@ async function main() {
   // ---- Lifetime tiers (direct pre-order + AppSumo). Economy text only; images via add-ons.
   // Net payout covers 3 years of full use with >50% margin on Haiku 5.5 rates (direct ~70%,
   // AppSumo at a 65% payout ~55%). Neither competitor sells a lifetime plan.
-  const ltd = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; chars: number; media: number; posts: number; units: number; order: number }) => {
+  const ltd = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; gb: number; chars: number; media: number; posts: number; units: number; order: number }) => {
     const t = tok(o.ai);
-    return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, storedMedia: o.media, displayOrder: o.order };
+    return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, storedMedia: o.media, storageMb: o.gb * 1000, displayOrder: o.order };
   };
   const ltds = [
-    ltd({ key: "ltd_starter", name: "LTD Starter", price: 6900, acc: 10, ws: 3, users: 2, ai: 150, chars: 2700, media: 100, posts: UNL_POSTS, units: UNL_UNITS, order: 0 }),
-    ltd({ key: "ltd_pro", name: "LTD Professional", price: 12900, acc: 25, ws: 8, users: 3, ai: 400, chars: 3000, media: 300, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
-    ltd({ key: "ltd_agency", name: "LTD Agency", price: 22900, acc: 60, ws: 20, users: 6, ai: 700, chars: 5000, media: 1000, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
+    ltd({ key: "ltd_starter", name: "LTD Starter", price: 14900, acc: 10, ws: 3, users: 1, ai: 40, gb: 1, chars: 2700, media: 100, posts: UNL_POSTS, units: UNL_UNITS, order: 0 }),
+    ltd({ key: "ltd_pro", name: "LTD Professional", price: 29900, acc: 25, ws: 8, users: 2, ai: 80, gb: 2, chars: 3000, media: 300, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
+    ltd({ key: "ltd_agency", name: "LTD Agency", price: 49900, acc: 60, ws: 20, users: 3, ai: 150, gb: 5, chars: 5000, media: 1000, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
   ];
   for (const l of ltds) {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });

@@ -30,12 +30,12 @@ export async function redeemCode(code: string, workspaceId: string) {
       update: {
         maxAccounts: tier.maxAccounts, maxWorkspaces: tier.maxWorkspaces, maxUsers: tier.maxUsers,
         monthlyUnits: tier.monthlyUnits, textInTokens: tier.textInTokens, textOutTokens: tier.textOutTokens,
-        adaptivePosts: tier.adaptivePosts, maxPostChars: tier.maxPostChars, storedMedia: tier.storedMedia, economyImages: 0, advancedImages: 0, premiumTextInTokens: 0n, premiumTextOutTokens: 0n, premiumModels: false,
+        adaptivePosts: tier.adaptivePosts, maxPostChars: tier.maxPostChars, storedMedia: tier.storedMedia, storageMb: tier.storageMb, economyImages: 0, advancedImages: 0, premiumTextInTokens: 0n, premiumTextOutTokens: 0n, premiumModels: false,
       },
       create: {
         workspaceId, maxAccounts: tier.maxAccounts, maxWorkspaces: tier.maxWorkspaces, maxUsers: tier.maxUsers,
         monthlyUnits: tier.monthlyUnits, textInTokens: tier.textInTokens, textOutTokens: tier.textOutTokens,
-        adaptivePosts: tier.adaptivePosts, maxPostChars: tier.maxPostChars, storedMedia: tier.storedMedia,
+        adaptivePosts: tier.adaptivePosts, maxPostChars: tier.maxPostChars, storedMedia: tier.storedMedia, storageMb: tier.storageMb,
       },
     });
     await tx.creditWallet.upsert({
