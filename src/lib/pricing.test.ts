@@ -56,16 +56,16 @@ describe("pricing", () => {
   });
 
   it("lifetime deals keep >50% margin over 30 years at full use, sold directly or through AppSumo", () => {
-    // Full use every month for 360 months: the included economy AI posts and AI images
-    // (at the site's cautious $0.03 an image, five times today's gpt-image-2.5 low
-    // price), $0.08 infra per seat and storage at its cap, against the net take (4.5%
-    // fee direct, 65% AppSumo payout). Anything past the allowance runs on the
-    // buyer's own AI key at no cost to us. Allowances mirror prisma/seed.ts.
+    // Full use every month for 360 months: the included economy AI posts, $0.08 infra
+    // per seat and storage at its cap, against the net take (4.5% fee direct, 65%
+    // AppSumo payout). Lifetime deals include no images: images, and any AI past the
+    // allowance, run on the buyer's own key at no cost to us (or come from add-ons).
+    // Allowances mirror prisma/seed.ts.
     const ltds = [
       // price, AI posts, AI images, seats, storageGb
-      { price: 169, ai: 30, img: 1, users: 1, gb: 1 }, // LTD Starter
-      { price: 339, ai: 60, img: 2, users: 2, gb: 2 }, // LTD Professional
-      { price: 549, ai: 100, img: 3, users: 3, gb: 5 }, // LTD Agency
+      { price: 139, ai: 30, img: 0, users: 1, gb: 1 }, // LTD Starter
+      { price: 269, ai: 60, img: 0, users: 2, gb: 2 }, // LTD Professional
+      { price: 449, ai: 100, img: 0, users: 3, gb: 5 }, // LTD Agency
     ];
     for (const l of ltds) {
       const monthly = monthlyCost({ inTokens: l.ai * 2000, outTokens: l.ai * 800, economyImages: l.img, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 * l.users + l.gb * 0.015;

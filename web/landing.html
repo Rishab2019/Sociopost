@@ -211,7 +211,7 @@
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
-  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with unlimited scheduling and a monthly allowance of our AI for posts and images. Connect your own Claude, ChatGPT or Gemini key and keep going without limits once it runs out. Images need a ChatGPT or Gemini key.</p></div>
+  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with unlimited scheduling and a monthly allowance of our AI for writing posts. Connect your own Claude, ChatGPT or Gemini key for unlimited writing once it runs out, and your own ChatGPT or Gemini key for unlimited images.</p></div>
   <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
   <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Checkout by Razorpay. Your lifetime code is emailed after payment. Redeem it in the app under Plans → Redeem.</p>
 </div>
@@ -463,7 +463,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <li>${ic('check')} ${plural(t.maxAccounts,'account')} · ${plural(t.maxWorkspaces,'brand')}</li>
         <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' scheduled posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(t))} AI posts${t.economyImages>0?' + '+plural(t.economyImages,'AI image'):''} / mo included</li>
-        <li>${ic('check')} Unlimited AI text and images on your own Claude, ChatGPT or Gemini key</li>
+        <li>${ic('check')} ${t.economyImages>0?'Unlimited AI text and images on your own key':'Unlimited AI text on your own key; images on your own ChatGPT or Gemini key'}</li>
         <li>${ic('check')} ${plural(t.maxUsers,'seat')} · ${gb(t.storageMb)} storage</li>
         <li>${ic('check')} All 20 networks, for life</li>
       </ul>
