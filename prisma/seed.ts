@@ -142,6 +142,7 @@ async function main() {
   const mock = await db.aIProvider.upsert({ where: { key: "mock" }, update: { name: "Mock (no key)" }, create: { key: "mock", name: "Mock (no key)" } });
   const openai = await db.aIProvider.upsert({ where: { key: "openai" }, update: { name: "OpenAI" }, create: { key: "openai", name: "OpenAI" } });
   const anthropic = await db.aIProvider.upsert({ where: { key: "anthropic" }, update: { name: "Anthropic" }, create: { key: "anthropic", name: "Anthropic" } });
+  const google = await db.aIProvider.upsert({ where: { key: "google" }, update: { name: "Google" }, create: { key: "google", name: "Google" } });
   // Live text = Claude Haiku 5.5 (economy) / Claude Sonnet 5.5 (premium). Live images =
   // gpt-image-2.5-sunburst (low quality for economy, high for advanced). The retired
   // Claude 3.5 and gpt-image-1 rows stay listed but disabled, so existing databases
@@ -164,9 +165,13 @@ async function main() {
     // Live text models (Anthropic Claude 5.5), prices per million tokens.
     { providerId: anthropic.id, key: "claude-haiku-5-5", kind: "text", tier: "economy", inPerMTokUsd: 0.1, outPerMTokUsd: 0.5, enabled: true },
     { providerId: anthropic.id, key: "claude-sonnet-5-5", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10, enabled: true },
-    // Live image model (OpenAI gpt-image-2.5-sunburst), split by plan tier via render quality.
-    { providerId: openai.id, key: "gpt-image-2.5-sunburst-eco", kind: "image", tier: "economy", perImageUsd: 0.006, enabled: true },
-    { providerId: openai.id, key: "gpt-image-2.5-sunburst-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.053, enabled: true },
+    // OpenAI image rows kept but DISABLED (not using OpenAI for now, per product choice).
+    { providerId: openai.id, key: "gpt-image-2.5-sunburst-eco", kind: "image", tier: "economy", perImageUsd: 0.006, enabled: false },
+    { providerId: openai.id, key: "gpt-image-2.5-sunburst-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.053, enabled: false },
+    // Live image model = Google Nano Banana 2 (Gemini 3.1 Flash Image), via generateContent.
+    // Economy = low quality, advanced = high quality (set by render quality in the provider).
+    { providerId: google.id, key: "gemini-3.1-flash-image-eco", kind: "image", tier: "economy", perImageUsd: 0.02, enabled: true },
+    { providerId: google.id, key: "gemini-3.1-flash-image-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.04, enabled: true },
   ];
   for (const m of models) {
     await db.aIModel.upsert({ where: { key: m.key }, update: m, create: m });

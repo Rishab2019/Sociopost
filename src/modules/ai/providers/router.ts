@@ -20,7 +20,7 @@ export const BYOK_TEXT_MODELS = {
   openai: { economy: "gpt-6-luna", premium: "gpt-5.4-mini" },
   google: { economy: "gemini-3.5-flash-lite", premium: "gemini-3.6-flash" },
 };
-export const BYOK_IMAGE_MODELS = { openai: "gpt-image-2.5-sunburst", google: "gemini-nano-banana-2.1" };
+export const BYOK_IMAGE_MODELS = { openai: "gpt-image-2.5-sunburst", google: "gemini-3.1-flash-image" };
 
 // Which connected key wins when several are present (shared with getBalances so
 // the UI badge names the same active provider).

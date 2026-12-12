@@ -10,7 +10,7 @@ export class GeminiImageProvider implements ImageProvider {
   constructor(private model: string, private apiKey?: string) {}
 
   async generateImage({ prompt }: { prompt: string; size?: string }): Promise<ImageResult> {
-    const model = (this.model || "gemini-nano-banana-2.1").replace(/-(eco|adv|economy|advanced)$/, "");
+    const model = (this.model || "gemini-3.1-flash-image").replace(/-(eco|adv|economy|advanced)$/, "");
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey || env.ai.googleKey },
