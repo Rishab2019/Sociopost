@@ -211,7 +211,7 @@
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
-  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with unlimited scheduling and a monthly AI allowance. Top up AI posts and images any time with add-ons.</p></div>
+  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with unlimited scheduling and a monthly allowance of our AI for posts and images. Connect your own Claude, ChatGPT or Gemini key and keep going without limits once it runs out. Images need a ChatGPT or Gemini key.</p></div>
   <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
   <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Checkout by Razorpay. Your lifetime code is emailed after payment. Redeem it in the app under Plans → Redeem.</p>
 </div>
@@ -393,7 +393,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     ['spark','Write in your voice','Set your brand voice once and let SocioPost draft a fresh week of posts for you to review, edit and schedule.'],
     ['image','On-brand images','Generate visuals that match each post, sized for the network, right from the composer.'],
     ['calendar','Schedule once','Put everything on one calendar. SocioPost publishes on time, retries when a network hiccups and shows you what went out.'],
-    ['key','Bring your own AI','Use the built-in AI, or connect your own Claude, ChatGPT or Gemini key and pay your provider directly.'],
+    ['key','Bring your own AI','Use the AI included in your plan first, then carry on with your own Claude, ChatGPT or Gemini key, paid to your provider directly. One key covers all your brands.'],
     ['refresh','Put it on autopilot','Turn new blog or RSS items into posts automatically, and re-share your best evergreen posts on a rotation.'],
   ].map(([i,h,p])=>`<div class="feat"><div class="fi">${ic(i)}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
 
@@ -462,7 +462,8 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <ul>
         <li>${ic('check')} ${plural(t.maxAccounts,'account')} · ${plural(t.maxWorkspaces,'brand')}</li>
         <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' scheduled posts / mo'}</li>
-        <li>${ic('check')} ${num(aiPosts(t))} AI posts / mo</li>
+        <li>${ic('check')} ${num(aiPosts(t))} AI posts${t.economyImages>0?' + '+plural(t.economyImages,'AI image'):''} / mo included</li>
+        <li>${ic('check')} Unlimited AI text and images on your own Claude, ChatGPT or Gemini key</li>
         <li>${ic('check')} ${plural(t.maxUsers,'seat')} · ${gb(t.storageMb)} storage</li>
         <li>${ic('check')} All 20 networks, for life</li>
       </ul>

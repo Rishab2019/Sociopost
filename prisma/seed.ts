@@ -110,14 +110,14 @@ async function main() {
   // ---- Lifetime tiers (direct pre-order + AppSumo). Economy text only; images via add-ons.
   // Net payout covers 3 years of full use with >50% margin on Haiku 5.5 rates (direct ~70%,
   // AppSumo at a 65% payout ~55%). Neither competitor sells a lifetime plan.
-  const ltd = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; gb: number; chars: number; media: number; posts: number; units: number; order: number }) => {
+  const ltd = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; img: number; gb: number; chars: number; media: number; posts: number; units: number; order: number }) => {
     const t = tok(o.ai);
-    return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, storedMedia: o.media, storageMb: o.gb * 1000, displayOrder: o.order };
+    return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, storedMedia: o.media, storageMb: o.gb * 1000, economyImages: o.img, displayOrder: o.order };
   };
   const ltds = [
-    ltd({ key: "ltd_starter", name: "LTD Starter", price: 14900, acc: 10, ws: 3, users: 1, ai: 40, gb: 1, chars: 2700, media: 100, posts: UNL_POSTS, units: UNL_UNITS, order: 0 }),
-    ltd({ key: "ltd_pro", name: "LTD Professional", price: 29900, acc: 25, ws: 8, users: 2, ai: 80, gb: 2, chars: 3000, media: 300, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
-    ltd({ key: "ltd_agency", name: "LTD Agency", price: 49900, acc: 60, ws: 20, users: 3, ai: 150, gb: 5, chars: 5000, media: 1000, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
+    ltd({ key: "ltd_starter", name: "LTD Starter", price: 16900, acc: 10, ws: 3, users: 1, ai: 30, img: 1, gb: 1, chars: 2700, media: 100, posts: UNL_POSTS, units: UNL_UNITS, order: 0 }),
+    ltd({ key: "ltd_pro", name: "LTD Professional", price: 33900, acc: 25, ws: 8, users: 2, ai: 60, img: 2, gb: 2, chars: 3000, media: 300, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
+    ltd({ key: "ltd_agency", name: "LTD Agency", price: 54900, acc: 60, ws: 20, users: 3, ai: 100, img: 3, gb: 5, chars: 5000, media: 1000, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
   ];
   for (const l of ltds) {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
@@ -131,7 +131,7 @@ async function main() {
     { key: "growth_pack", name: "Growth Pack", price: 1999, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), advancedImages: 30, adaptivePosts: 15, extraAccounts: 5, extraWorkspaces: 2, displayOrder: 3 },
     { key: "pro_pack", name: "Professional Pack", price: 3999, textInTokens: BigInt(2 * M), textOutTokens: BigInt(0.8 * M), advancedImages: 70, adaptivePosts: 40, extraAccounts: 10, extraUsers: 3, premiumModels: true, displayOrder: 4 },
     { key: "agency_pack", name: "Agency Pack", price: 6999, textInTokens: BigInt(4 * M), textOutTokens: BigInt(1.5 * M), advancedImages: 120, adaptivePosts: 100, extraAccounts: 20, extraUsers: 5, premiumModels: true, displayOrder: 5 },
-    // 100 images for $9 (Postly charges $30 for 100). ~83% margin at gpt-image-1 low quality.
+    // 100 images for $9 (Postly charges $30 for 100). ~67% margin even at the cautious $0.03 an image (gpt-image-2.5 low is $0.006).
     { key: "image_pack", name: "Image Pack", price: 900, economyImages: 100, displayOrder: 6 },
   ];
   for (const a of addons) {
@@ -142,7 +142,10 @@ async function main() {
   const mock = await db.aIProvider.upsert({ where: { key: "mock" }, update: { name: "Mock (no key)" }, create: { key: "mock", name: "Mock (no key)" } });
   const openai = await db.aIProvider.upsert({ where: { key: "openai" }, update: { name: "OpenAI" }, create: { key: "openai", name: "OpenAI" } });
   const anthropic = await db.aIProvider.upsert({ where: { key: "anthropic" }, update: { name: "Anthropic" }, create: { key: "anthropic", name: "Anthropic" } });
-  // Live text = Claude Haiku (economy) / Claude Sonnet (premium). Live images = gpt-image-1.
+  // Live text = Claude Haiku 5.5 (economy) / Claude Sonnet 5.5 (premium). Live images =
+  // gpt-image-2.5-sunburst (low quality for economy, high for advanced). The retired
+  // Claude 3.5 and gpt-image-1 rows stay listed but disabled, so existing databases
+  // switch over on the next seed.
   // The mock + legacy OpenAI-text rows are disabled so the router always selects the real
   // model; with no API key set, each provider degrades to mock output at runtime (app still runs).
   const models = [
@@ -153,12 +156,17 @@ async function main() {
     { providerId: mock.id, key: "mock-image-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.06, enabled: false },
     { providerId: openai.id, key: "gpt-4o-mini", kind: "text", tier: "economy", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6, enabled: false },
     { providerId: openai.id, key: "gpt-premium", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10, enabled: false },
-    // Live text models (Anthropic Claude).
-    { providerId: anthropic.id, key: "claude-3-5-haiku-latest", kind: "text", tier: "economy", inPerMTokUsd: 0.8, outPerMTokUsd: 4, enabled: true },
-    { providerId: anthropic.id, key: "claude-3-5-sonnet-latest", kind: "text", tier: "premium", inPerMTokUsd: 3, outPerMTokUsd: 15, enabled: true },
-    // Live image model (OpenAI gpt-image-1), split by plan tier via render quality.
-    { providerId: openai.id, key: "gpt-image-1-eco", kind: "image", tier: "economy", perImageUsd: 0.011, enabled: true },
-    { providerId: openai.id, key: "gpt-image-1-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.04, enabled: true },
+    // Retired models (Claude 3.5, gpt-image-1), kept so existing rows get switched off.
+    { providerId: anthropic.id, key: "claude-3-5-haiku-latest", kind: "text", tier: "economy", inPerMTokUsd: 0.8, outPerMTokUsd: 4, enabled: false },
+    { providerId: anthropic.id, key: "claude-3-5-sonnet-latest", kind: "text", tier: "premium", inPerMTokUsd: 3, outPerMTokUsd: 15, enabled: false },
+    { providerId: openai.id, key: "gpt-image-1-eco", kind: "image", tier: "economy", perImageUsd: 0.011, enabled: false },
+    { providerId: openai.id, key: "gpt-image-1-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.04, enabled: false },
+    // Live text models (Anthropic Claude 5.5), prices per million tokens.
+    { providerId: anthropic.id, key: "claude-haiku-5-5", kind: "text", tier: "economy", inPerMTokUsd: 0.1, outPerMTokUsd: 0.5, enabled: true },
+    { providerId: anthropic.id, key: "claude-sonnet-5-5", kind: "text", tier: "premium", inPerMTokUsd: 2, outPerMTokUsd: 10, enabled: true },
+    // Live image model (OpenAI gpt-image-2.5-sunburst), split by plan tier via render quality.
+    { providerId: openai.id, key: "gpt-image-2.5-sunburst-eco", kind: "image", tier: "economy", perImageUsd: 0.006, enabled: true },
+    { providerId: openai.id, key: "gpt-image-2.5-sunburst-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.053, enabled: true },
   ];
   for (const m of models) {
     await db.aIModel.upsert({ where: { key: m.key }, update: m, create: m });

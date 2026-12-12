@@ -9,20 +9,22 @@ export class GeminiTextProvider implements TextProvider {
   constructor(private model: string, private apiKey?: string) {}
 
   async generateText({ prompt, system, maxTokens = 800 }: { prompt: string; system?: string; maxTokens?: number }): Promise<TextResult> {
-    const model = this.model || "gemini-2.0-flash";
+    const model = this.model || "gemini-3.5-flash-lite";
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey || env.ai.googleKey },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
-        generationConfig: { maxOutputTokens: maxTokens },
+        // Current Gemini models think before answering and that counts against
+        // maxOutputTokens, so leave room for it on top of the caption.
+        generationConfig: { maxOutputTokens: maxTokens + 2000 },
       }),
     });
     if (!res.ok) throw new Error(`Gemini error ${res.status}: ${await res.text()}`);
     const data: any = await res.json();
     const parts = data.candidates?.[0]?.content?.parts ?? [];
-    const text = parts.map((p: any) => p.text || "").join("");
+    const text = parts.filter((p: any) => !p.thought).map((p: any) => p.text || "").join("");
     const usage = data.usageMetadata || {};
     return {
       text,

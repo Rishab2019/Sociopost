@@ -170,12 +170,13 @@ model LtdTier {
   maxWorkspaces  Int
   maxUsers       Int
   monthlyUnits   Int
-  textInTokens   BigInt  @default(0) // economy text allowance; no included images
+  textInTokens   BigInt  @default(0) // economy text allowance (SocioPost AI), monthly
   textOutTokens  BigInt  @default(0)
   adaptivePosts  Int     @default(2) // adaptive (multi-platform) campaigns / month
   maxPostChars   Int     @default(2000) // per-post text cap (0 = unlimited)
   storedMedia    Int     @default(0) // saved reusable library assets allowed
   storageMb      Int     @default(1000) // media storage cap for the life of the deal
+  economyImages  Int     @default(0) // included SocioPost AI images per month
   features       Json    @default("{}")
   active         Boolean @default(true)
   displayOrder   Int     @default(0)

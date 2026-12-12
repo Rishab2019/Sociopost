@@ -10,15 +10,17 @@ import { ImageProvider, TextProvider } from "./types";
 
 export type ByokKeys = { anthropic?: string; openai?: string; google?: string };
 
-// Default models used when a workspace brings its own key (user pays their own
-// provider, so these bypass the admin-priced DB model rows). Admin-overridable
-// via env where set.
-const BYOK_TEXT_MODELS = {
-  anthropic: { economy: "claude-3-5-haiku-latest", premium: "claude-3-5-sonnet-latest" },
-  openai: { economy: "gpt-4o-mini", premium: "gpt-4o" },
-  google: { economy: "gemini-2.0-flash", premium: "gemini-2.0-flash" },
+// Models used when a workspace brings its own key. The user pays their own
+// provider, so these bypass the admin-priced DB model rows. All are current,
+// supported models (checked against each provider's model and deprecation pages
+// in Dec 2026). An Anthropic (Claude) key can only write text: Claude has no
+// image model, so images need an OpenAI or Google key.
+export const BYOK_TEXT_MODELS = {
+  anthropic: { economy: "claude-haiku-5-5", premium: "claude-sonnet-5-5" },
+  openai: { economy: "gpt-6-luna", premium: "gpt-5.4-mini" },
+  google: { economy: "gemini-3.5-flash-lite", premium: "gemini-3.6-flash" },
 };
-const BYOK_IMAGE_MODELS = { openai: "gpt-image-1", google: "imagen-3.0-generate-002" };
+export const BYOK_IMAGE_MODELS = { openai: "gpt-image-2.5-sunburst", google: "gemini-nano-banana-2.1" };
 
 // Which connected key wins when several are present (shared with getBalances so
 // the UI badge names the same active provider).
@@ -35,12 +37,14 @@ export function activeByokImage(byok?: ByokKeys): "openai" | "google" | null {
 }
 
 /**
- * Provider-independent routing.
- *  - "economy" is the default for ordinary generation.
- *  - "premium" is only chosen when the workspace is entitled (plan/add-on), else it
- *    degrades to economy. This is the guardrail that keeps bundle margins >50%.
- *  - Picks a model row from the DB (so rates/availability are admin-editable), then
- *    instantiates the matching provider. No key -> mock provider (app still runs).
+ * Provider-independent routing. Two sources of AI, used in this order by
+ * ai.service:
+ *  1. SocioPost's own AI, drawn from the plan's included monthly allowance.
+ *     "premium" is only used when the plan includes it (keeps margins >50%).
+ *  2. The workspace's own key (Claude, ChatGPT or Gemini), once the allowance
+ *     runs out, or straight away for premium when the plan doesn't include it.
+ *     Unlimited and unmetered: the user pays their provider.
+ * Keys belong to the workspace, so one key covers every brand in it.
  */
 
 export interface ResolvedModel {
@@ -51,68 +55,85 @@ export interface ResolvedModel {
   perImageUsd: number;
 }
 
-// byok: a workspace's own provider keys. When present for the chosen model's
-// provider, it is used instead of the platform key and usedByok is reported true
-// (so the caller can skip credit metering — the user pays their provider directly).
-export async function resolveTextModel(
+function textProvider(providerKey: string, modelKey: string, apiKey?: string): TextProvider | null {
+  if (!apiKey) return null;
+  if (providerKey === "anthropic") return new AnthropicTextProvider(modelKey, apiKey);
+  if (providerKey === "openai") return new OpenAITextProvider(modelKey, apiKey);
+  if (providerKey === "google") return new GeminiTextProvider(modelKey, apiKey);
+  return null;
+}
+
+function imageProvider(providerKey: string, modelKey: string, quality: "low" | "medium" | "high", apiKey?: string): ImageProvider | null {
+  if (!apiKey) return null;
+  if (providerKey === "openai") return new OpenAIImageProvider(modelKey, quality, apiKey);
+  if (providerKey === "google") return new GeminiImageProvider(modelKey, apiKey);
+  return null;
+}
+
+/**
+ * The workspace's own text key, if one is connected. The tier here is what the
+ * request asked for: on their own key the user pays the provider, so a premium
+ * request gets that provider's better model even without premium on their plan.
+ */
+export function resolveByokText(
   tier: "economy" | "premium",
-  premiumAllowed: boolean,
   byok?: ByokKeys
-): Promise<{ provider: TextProvider; model: ResolvedModel; usedByok: boolean }> {
-  const effectiveTier = tier === "premium" && premiumAllowed ? "premium" : "economy";
-
-  // Bring-your-own-key wins: the user pays their own provider, so we route to the
-  // connected provider directly (its own default model) and skip the priced DB rows.
+): { provider: TextProvider; model: ResolvedModel } | null {
   const pick = activeByokText(byok);
-  if (pick) {
-    const modelKey = BYOK_TEXT_MODELS[pick][effectiveTier];
-    const model: ResolvedModel = { modelKey, providerKey: pick, inPerMTokUsd: 0, outPerMTokUsd: 0, perImageUsd: 0 };
-    const provider: TextProvider =
-      pick === "anthropic" ? new AnthropicTextProvider(modelKey, byok!.anthropic)
-      : pick === "openai" ? new OpenAITextProvider(modelKey, byok!.openai)
-      : new GeminiTextProvider(modelKey, byok!.google);
-    return { provider, model, usedByok: true };
-  }
+  if (!pick) return null;
+  const modelKey = BYOK_TEXT_MODELS[pick][tier];
+  const provider = textProvider(pick, modelKey, byok![pick]);
+  if (!provider) return null;
+  return { provider, model: { modelKey, providerKey: pick, inPerMTokUsd: 0, outPerMTokUsd: 0, perImageUsd: 0 } };
+}
 
+/**
+ * SocioPost's own AI (platform keys, metered against the plan's included
+ * allowance). Picks the cheapest enabled DB model row for the tier so rates are
+ * admin-editable. isMock is true when no platform key is set for that provider.
+ */
+export async function resolvePlatformText(
+  tier: "economy" | "premium"
+): Promise<{ provider: TextProvider; model: ResolvedModel; isMock: boolean }> {
   const row = await prisma.aIModel.findFirst({
-    where: { kind: "text", tier: effectiveTier, enabled: true },
+    where: { kind: "text", tier, enabled: true },
     include: { provider: true },
     orderBy: { inPerMTokUsd: "asc" },
   });
   const model: ResolvedModel = row
     ? { modelKey: row.key, providerKey: row.provider.key, inPerMTokUsd: row.inPerMTokUsd, outPerMTokUsd: row.outPerMTokUsd, perImageUsd: row.perImageUsd }
     : { modelKey: env.ai.economyModel, providerKey: "mock", inPerMTokUsd: 0.15, outPerMTokUsd: 0.6, perImageUsd: 0 };
-
-  let provider: TextProvider;
-  if (model.providerKey === "anthropic" && env.ai.anthropicKey) {
-    provider = new AnthropicTextProvider(model.modelKey, env.ai.anthropicKey);
-  } else if (model.providerKey === "openai" && env.ai.openaiKey) {
-    provider = new OpenAITextProvider(model.modelKey, env.ai.openaiKey);
-  } else if (model.providerKey === "google" && env.ai.googleKey) {
-    provider = new GeminiTextProvider(model.modelKey, env.ai.googleKey);
-  } else {
-    provider = new MockTextProvider();
-  }
-  return { provider, model, usedByok: false };
+  const platformKey =
+    model.providerKey === "anthropic" ? env.ai.anthropicKey
+    : model.providerKey === "openai" ? env.ai.openaiKey
+    : model.providerKey === "google" ? env.ai.googleKey
+    : "";
+  const real = textProvider(model.providerKey, model.modelKey, platformKey);
+  return { provider: real ?? new MockTextProvider(), model, isMock: !real };
 }
 
-export async function resolveImageModel(
+// Advanced plans render at higher quality; economy plans at low cost.
+function imageQuality(tier: "economy" | "advanced"): "low" | "medium" | "high" {
+  return tier === "advanced" ? "high" : "low";
+}
+
+/** The workspace's own image key (OpenAI or Google), if one is connected. */
+export function resolveByokImage(
   tier: "economy" | "advanced",
   byok?: ByokKeys
-): Promise<{ provider: ImageProvider; model: ResolvedModel; usedByok: boolean }> {
-  // Advanced plans render at higher quality; economy plans at low cost.
-  const quality: "low" | "medium" | "high" = tier === "advanced" ? "high" : "low";
-
-  // Bring-your-own-key wins: route to the connected image provider directly.
+): { provider: ImageProvider; model: ResolvedModel } | null {
   const pick = activeByokImage(byok);
-  if (pick) {
-    const modelKey = BYOK_IMAGE_MODELS[pick];
-    const model: ResolvedModel = { modelKey, providerKey: pick, inPerMTokUsd: 0, outPerMTokUsd: 0, perImageUsd: 0 };
-    const provider: ImageProvider =
-      pick === "openai" ? new OpenAIImageProvider(modelKey, quality, byok!.openai) : new GeminiImageProvider(modelKey, byok!.google);
-    return { provider, model, usedByok: true };
-  }
+  if (!pick) return null;
+  const modelKey = BYOK_IMAGE_MODELS[pick];
+  const provider = imageProvider(pick, modelKey, imageQuality(tier), byok![pick]);
+  if (!provider) return null;
+  return { provider, model: { modelKey, providerKey: pick, inPerMTokUsd: 0, outPerMTokUsd: 0, perImageUsd: 0 } };
+}
 
+/** SocioPost's own image model, metered against the plan's included images. */
+export async function resolvePlatformImage(
+  tier: "economy" | "advanced"
+): Promise<{ provider: ImageProvider; model: ResolvedModel; isMock: boolean }> {
   const row = await prisma.aIModel.findFirst({
     where: { kind: "image", tier: tier === "advanced" ? "advanced_image" : "economy", enabled: true },
     include: { provider: true },
@@ -121,13 +142,7 @@ export async function resolveImageModel(
   const model: ResolvedModel = row
     ? { modelKey: row.key, providerKey: row.provider.key, inPerMTokUsd: 0, outPerMTokUsd: 0, perImageUsd: row.perImageUsd }
     : { modelKey: "mock-image", providerKey: "mock", inPerMTokUsd: 0, outPerMTokUsd: 0, perImageUsd: tier === "advanced" ? 0.06 : 0.03 };
-  let provider: ImageProvider;
-  if (model.providerKey === "openai" && env.ai.openaiKey) {
-    provider = new OpenAIImageProvider(model.modelKey, quality, env.ai.openaiKey);
-  } else if (model.providerKey === "google" && env.ai.googleKey) {
-    provider = new GeminiImageProvider(model.modelKey, env.ai.googleKey);
-  } else {
-    provider = new MockImageProvider();
-  }
-  return { provider, model, usedByok: false };
+  const platformKey = model.providerKey === "openai" ? env.ai.openaiKey : model.providerKey === "google" ? env.ai.googleKey : "";
+  const real = imageProvider(model.providerKey, model.modelKey, imageQuality(tier), platformKey);
+  return { provider: real ?? new MockImageProvider(), model, isMock: !real };
 }

@@ -451,7 +451,7 @@ const BYOK_META = {
 const BYOK_FOR = { text:['anthropic','openai','google'], image:['openai','google'] };
 function byokStatus(){ const c=state.credits||{}; return { anthropic:false, openai:false, google:false, ...(c.byok||{}), byokText:!!c.byokText, byokImage:!!c.byokImage, activeText:c.byokActiveText||null, activeImage:c.byokActiveImage||null }; }
 // Badge text naming the provider actually powering this capability.
-function byokBadgeText(cap){ const s=byokStatus(); const active=cap==='text'?s.activeText:s.activeImage; if(!active)return ''; return `Unlimited · your ${BYOK_META[active].short} key`; }
+function byokBadgeText(cap){ const s=byokStatus(); const active=cap==='text'?s.activeText:s.activeImage; if(!active)return ''; return `Included first, then your ${BYOK_META[active].short} key`; }
 function byokGroup(cap){ return BYOK_FOR[cap].map(p=>byokCard(p,cap)).join(''); }
 function byokCard(provider,cap){
   const m=BYOK_META[provider]; const powers = cap==='image'?'images':'text';
@@ -460,9 +460,9 @@ function byokCard(provider,cap){
   const activeNote = connected && !active ? ` <span class="badge b-gray">standby</span>` : '';
   return `<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Use your own ${m.label} key</span>${connected?`  <span class="badge b-pos"><span class="dot"></span>Connected</span>${activeNote}`:`  <span class="badge b-gray">Optional</span>`}</div>
     ${connected
-      ? `<p class="txs muted mb2">${active?`Your ${m.short} key is powering ${powers} generation — unlimited, billed to your own ${m.short} account.`:`Connected, on standby — another key is powering ${powers} right now. Disconnect that one to use ${m.short}.`}</p>
+      ? `<p class="txs muted mb2">${active?`Your plan's included ${powers} is used first. After that your ${m.short} key takes over with no limit, billed to your own ${m.short} account. It works for every brand in this workspace.`:`Connected, on standby — another key is powering ${powers} right now. Disconnect that one to use ${m.short}.`}</p>
          <button class="btn btn-secondary btn-sm" onclick="byokRemove('${provider}')">${ic('trash','ico-sm')} Disconnect</button>`
-      : `<p class="txs muted mb2">Paste your own ${m.label} API key (from ${m.where}) to generate ${powers} on your own account with no plan limits. It's encrypted at rest and never shared.</p>
+      : `<p class="txs muted mb2">Paste your own ${m.label} API key (from ${m.where}) to keep generating ${powers} with no limit once your plan's included ${powers} runs out. One key covers every brand in this workspace. It's encrypted at rest and never shared.${cap==='image'?' A Claude key can only write text, so images need an OpenAI or Gemini key.':''}</p>
          <div class="flex gap2 ac"><input id="byok_${provider}_${cap}" type="password" placeholder="${m.ph}" style="flex:1" autocomplete="off"><button class="btn btn-primary btn-sm" onclick="byokSave('${provider}','${cap}')">Connect</button></div>`}
   </div>`;
 }

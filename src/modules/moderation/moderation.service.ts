@@ -1,7 +1,7 @@
 import { env } from "../../config/env";
 
 // Content review run before a post is published or scheduled. If an Anthropic key
-// is set, Claude Haiku classifies the text; otherwise a keyword fallback keeps a
+// is set, Claude Haiku 5.5 classifies the text; otherwise a keyword fallback keeps a
 // basic guard. Blocks content that incites or facilitates crime or violence, makes
 // credible threats, or is hateful/harassing.
 export interface ModerationResult { ok: boolean; reason?: string }
@@ -23,8 +23,10 @@ export async function moderateText(text: string): Promise<ModerationResult> {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-api-key": env.ai.anthropicKey, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
-          model: "claude-3-5-haiku-latest",
+          model: "claude-haiku-5-5",
           max_tokens: 150,
+          // Haiku 5.5 thinks by default; a yes/no review doesn't need it.
+          thinking: { type: "disabled" },
           system:
             "You review social media posts before publishing. Decide if a post must be BLOCKED because it: incites or facilitates crime or violence; makes a credible threat; gives instructions for weapons or serious wrongdoing; promotes terrorism or a violent group; or is hateful/harassing toward a protected group. Ordinary strong opinions, criticism, profanity, or dark humor are allowed. Respond with ONLY compact JSON: {\"block\": true|false, \"reason\": \"<short reason if blocked, else empty>\"}.",
           messages: [{ role: "user", content: t.slice(0, 4000) }],

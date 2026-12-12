@@ -46,7 +46,8 @@ export async function getBalances(workspaceId: string) {
   const activeImage = byok.openai ? "openai" : byok.google ? "google" : null;
   return {
     maxPostChars: ent?.maxPostChars ?? 0,
-    // When a provider's own key is connected, that kind of generation is unmetered.
+    // When a provider's own key is connected, it takes over (unmetered) once the
+    // included allowance for that kind runs out.
     byok,
     byokText: byok.anthropic || byok.openai || byok.google,
     byokImage: byok.openai || byok.google,
