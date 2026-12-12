@@ -461,7 +461,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <div class="price-desc">${LTD_CAPTIONS[i]||''}</div>
       <ul>
         <li>${ic('check')} ${plural(t.maxAccounts,'account')} · ${plural(t.maxWorkspaces,'brand')}</li>
-        <li>${ic('check')} ${num(t.adaptivePosts)} scheduled posts / mo</li>
+        <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' scheduled posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(t))} AI posts / mo</li>
         <li>${ic('check')} ${plural(t.maxUsers,'seat')} · all 20 networks</li>
       </ul>

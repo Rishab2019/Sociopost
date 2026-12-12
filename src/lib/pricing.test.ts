@@ -55,6 +55,24 @@ describe("pricing", () => {
     }
   });
 
+  it("lifetime deals keep >50% margin over three years, sold directly or through AppSumo", () => {
+    // Full use every month for 36 months: economy AI posts, the higher of per-seat or
+    // per-plan infra, storage, against the net take (4.5% fee direct, 65% AppSumo payout).
+    const ltds = [
+      // price, AI posts, seats, brands, storageGb
+      { price: 69, ai: 150, users: 2, ws: 3, gb: 5 }, // LTD Starter
+      { price: 129, ai: 400, users: 3, ws: 8, gb: 15 }, // LTD Professional
+      { price: 229, ai: 700, users: 6, ws: 20, gb: 40 }, // LTD Agency
+    ];
+    for (const l of ltds) {
+      const infra = Math.max(0.08 * l.users, 0.25 + 0.03 * l.ws);
+      const monthly = monthlyCost({ inTokens: l.ai * 2000, outTokens: l.ai * 800, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + infra + l.gb * 0.015;
+      for (const net of [l.price * (1 - 0.045), l.price * 0.65]) {
+        expect((net - 36 * monthly) / net).toBeGreaterThan(0.5);
+      }
+    }
+  });
+
   it("LTD net payout covers multiple years at a small monthly cost", () => {
     // LTD Starter: $69 at a 65% AppSumo payout = $44.85; 150 AI posts/mo economy + $0.08 infra.
     const monthly = monthlyCost({ inTokens: 150 * 2000, outTokens: 150 * 800, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;
