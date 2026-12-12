@@ -89,6 +89,42 @@
   /* Work-in-progress banner */
   .wip{background:var(--ink);color:#fff;text-align:center;padding:10px 16px;font-size:14px;font-weight:500}
   .wip b{color:#9fb0ff}
+  /* Stats strip */
+  .stats{display:flex;gap:40px;flex-wrap:wrap;margin-top:38px;padding-top:26px;border-top:1px solid var(--line)}
+  .stat-item .n{font-family:"Space Grotesk";font-weight:700;font-size:30px;color:var(--ink);line-height:1}
+  .stat-item .l{font-size:13px;color:var(--mute);margin-top:6px;max-width:22ch}
+  /* Trust strip */
+  .trust{display:flex;gap:10px 28px;flex-wrap:wrap;justify-content:center;padding:26px 0}
+  .trust span{font-size:13.5px;color:var(--ink2);font-weight:500;display:flex;align-items:center;gap:8px}
+  .trust span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+  /* How it works — numbered steps */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;counter-reset:s}
+  @media(max-width:860px){.steps{grid-template-columns:1fr}}
+  .step{position:relative;border:1px solid var(--line);border-radius:var(--radius);padding:26px 24px 24px;background:#fff}
+  .step::before{counter-increment:s;content:"0" counter(s);font-family:"Space Grotesk";font-weight:700;font-size:15px;color:var(--accent);background:#eaedff;border-radius:8px;padding:4px 9px;display:inline-block;margin-bottom:14px}
+  .step h3{font-size:18px;font-weight:600;margin-bottom:7px}
+  .step p{color:var(--ink2);font-size:14.5px;margin:0}
+  /* AI showcase split */
+  .ai-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+  @media(max-width:860px){.ai-split{grid-template-columns:1fr;gap:28px}}
+  .ai-list{list-style:none;padding:0;margin:0;display:grid;gap:16px}
+  .ai-list li{display:flex;gap:14px;align-items:flex-start}
+  .ai-list .ib{flex:none;width:34px;height:34px;border-radius:9px;background:#eaedff;color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-family:"Space Grotesk"}
+  .ai-list h4{font-size:16px;font-weight:600;margin:0 0 3px}
+  .ai-list p{font-size:14px;color:var(--ink2);margin:0}
+  .models{background:var(--ink);color:#fff;border-radius:var(--radius);padding:26px}
+  .models .cap{font-size:12px;color:#9aa3c7;text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px}
+  .model-row{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-top:1px solid #222b4d;font-size:15px}
+  .model-row:first-of-type{border-top:none}
+  .model-row .tag{font-size:12px;color:#9fb0ff;background:#1a2345;border-radius:999px;padding:4px 10px}
+  /* FAQ */
+  .faq{display:grid;gap:12px;max-width:760px}
+  .faq details{border:1px solid var(--line);border-radius:12px;background:#fff;padding:2px 20px}
+  .faq summary{cursor:pointer;list-style:none;padding:18px 0;font-weight:600;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+  .faq summary::-webkit-details-marker{display:none}
+  .faq summary::after{content:"+";font-family:"Space Grotesk";font-size:22px;color:var(--accent);font-weight:700}
+  .faq details[open] summary::after{content:"–"}
+  .faq p{margin:0 0 18px;color:var(--ink2);font-size:15px}
 </style>
 </head>
 <body>
@@ -96,9 +132,11 @@
 <nav><div class="wrap">
   <div class="brand"><span class="mark">✦</span> SocioPost</div>
   <div class="links">
+    <a href="#how">How it works</a>
     <a href="#features">Features</a>
+    <a href="#ai">AI</a>
     <a href="#pricing">Lifetime deal</a>
-    <a href="#waitlist">Waitlist</a>
+    <a href="#faq">FAQ</a>
     <a class="btn btn-ghost" href="/app">Sign in</a>
   </div>
 </div></nav>
@@ -121,7 +159,32 @@
     </div>
     <div class="chips" id="platformChips"></div>
   </div>
+
+  <div class="stats">
+    <div class="stat-item"><div class="n">1 → 20</div><div class="l">One idea, reshaped for up to 20 networks</div></div>
+    <div class="stat-item"><div class="n">3 AI models</div><div class="l">Bring your own Claude, ChatGPT or Gemini key</div></div>
+    <div class="stat-item"><div class="n">1 queue</div><div class="l">Schedule, retry and track everything in one place</div></div>
+  </div>
 </div></header>
+
+<div class="wrap"><div class="trust">
+  <span>OAuth tokens encrypted at rest</span>
+  <span>No social passwords ever stored</span>
+  <span>Never fakes a publish</span>
+  <span>No payment taken yet</span>
+</div></div>
+
+<section id="how" class="alt"><div class="wrap">
+  <div class="sec-head">
+    <h2>From one idea to every feed in three steps</h2>
+    <p>No more rewriting the same post five times. Draft it once and let SocioPost do the reshaping.</p>
+  </div>
+  <div class="steps">
+    <div class="step"><h3>Write it once</h3><p>Drop in a single idea — a sentence, a link, a rough note. Or set your brand voice and let SocioPost draft a whole week for you.</p></div>
+    <div class="step"><h3>AI adapts per network</h3><p>It trims for X, expands for LinkedIn, adds the right hashtags for Instagram, and flags where media is required — tuned to each platform.</p></div>
+    <div class="step"><h3>Schedule &amp; track</h3><p>Queue everything in one calendar, auto-retry failures, and watch what lands — without ever being told a post went live when it didn't.</p></div>
+  </div>
+</div></section>
 
 <section id="features"><div class="wrap">
   <div class="sec-head">
@@ -138,7 +201,29 @@
   </div>
 </div></section>
 
-<section class="alt" id="pricing"><div class="wrap">
+<section class="alt" id="ai"><div class="wrap">
+  <div class="sec-head">
+    <h2>AI that writes in your voice — on your terms</h2>
+    <p>Use SocioPost's built-in generation, or plug in your own model and pay your provider directly. Either way, it stays on brand.</p>
+  </div>
+  <div class="ai-split">
+    <ul class="ai-list">
+      <li><span class="ib">✎</span><div><h4>Bring your own model</h4><p>Connect your own Claude, ChatGPT or Gemini key and generate with no plan limits — billed to your account, not ours.</p></div></li>
+      <li><span class="ib">◴</span><div><h4>Brand voice &amp; weekly drafts</h4><p>Set your voice once. SocioPost drafts a fresh week of on-brand posts for you to review, edit and schedule — automatically if you like.</p></div></li>
+      <li><span class="ib">◩</span><div><h4>On-brand images</h4><p>Generate visuals that match each post, sized for the network, from the same composer.</p></div></li>
+      <li><span class="ib">₿</span><div><h4>Budget guardrails</h4><p>Economy and premium tiers with hard spend limits, so AI stays affordable and predictable.</p></div></li>
+    </ul>
+    <div class="models">
+      <div class="cap">Your keys, your models</div>
+      <div class="model-row"><span>Anthropic Claude</span><span class="tag">text</span></div>
+      <div class="model-row"><span>OpenAI ChatGPT</span><span class="tag">text + images</span></div>
+      <div class="model-row"><span>Google Gemini</span><span class="tag">text + images</span></div>
+      <div class="model-row"><span>SocioPost built-in</span><span class="tag">included</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="pricing"><div class="wrap">
   <div class="sec-head">
     <h2>Lifetime deals — pay once, use forever</h2>
     <p id="pricingSub">Back SocioPost early and lock in a lifetime plan. Codes are emailed instantly; redeem them in the app after you sign up.</p>
@@ -168,6 +253,20 @@
     <button class="btn btn-primary" type="submit" style="justify-self:start">Send enquiry</button>
     <div id="bizMsgOut" class="txs" style="min-height:18px"></div>
   </form>
+</div></section>
+
+<section class="alt" id="faq"><div class="wrap">
+  <div class="sec-head">
+    <h2>Questions, answered</h2>
+  </div>
+  <div class="faq">
+    <details><summary>What does SocioPost actually do?</summary><p>You write one idea; SocioPost reshapes it for each social network — the right length, format, hashtags and media cues — then schedules it and tracks how it does. It's the reformatting busywork, gone.</p></details>
+    <details><summary>Which networks does it publish to?</summary><p>It's built for up to 20 networks across social, messaging and blogs. A handful are live for real publishing today (Mastodon, Bluesky, Telegram, Discord, WordPress, LINE); the rest switch on as integrations clear review. The composer shows exactly which are live.</p></details>
+    <details><summary>Can I use my own AI model?</summary><p>Yes. Connect your own Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini) key and generate with no plan limits — you're billed by your provider directly. Prefer not to? The built-in generation works out of the box.</p></details>
+    <details><summary>What are the autonomous weekly drafts?</summary><p>Set your brand voice, audience and topics once. SocioPost can then generate a fresh week of on-brand draft posts for you to review and schedule — on demand, or automatically each week.</p></details>
+    <details><summary>Is it live yet, and is my data safe?</summary><p>We're still building, so the app isn't open to the public yet — join the waitlist for early access. Security is built in from day one: OAuth tokens are encrypted at rest, we never store your social passwords, and SocioPost never reports a post as published when it isn't.</p></details>
+    <details><summary>How does the lifetime deal work?</summary><p>Pay once and keep the plan for good. Codes are emailed instantly and redeemed in the app under Plans → Redeem. Pre-orders open at launch — the waitlist gets first access before prices rise.</p></details>
+  </div>
 </div></section>
 
 <section id="waitlist"><div class="wrap">
