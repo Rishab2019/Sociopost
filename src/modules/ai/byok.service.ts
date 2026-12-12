@@ -4,7 +4,9 @@ import { AppError } from "../../middleware/error";
 
 // Bring-your-own-key: a workspace's own provider API keys.
 // Text: Anthropic (Claude), OpenAI (ChatGPT/GPT), Google (Gemini).
-// Images: OpenAI (GPT image), Google (Imagen).
+// Images: OpenAI (GPT image), Google (Gemini Nano Banana). A Claude key is text only.
+// Keys belong to the workspace, so one key covers every brand in it. The plan's
+// included allowance is used first; the key takes over when it runs out.
 // Keys are encrypted at rest and never returned to the client.
 export type AiProvider = "anthropic" | "openai" | "google";
 const PROVIDERS: AiProvider[] = ["anthropic", "openai", "google"];

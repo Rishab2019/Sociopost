@@ -451,7 +451,7 @@ const BYOK_META = {
 const BYOK_FOR = { text:['anthropic','openai','google'], image:['openai','google'] };
 function byokStatus(){ const c=state.credits||{}; return { anthropic:false, openai:false, google:false, ...(c.byok||{}), byokText:!!c.byokText, byokImage:!!c.byokImage, activeText:c.byokActiveText||null, activeImage:c.byokActiveImage||null }; }
 // Badge text naming the provider actually powering this capability.
-function byokBadgeText(cap){ const s=byokStatus(); const active=cap==='text'?s.activeText:s.activeImage; if(!active)return ''; return `Unlimited · your ${BYOK_META[active].short} key`; }
+function byokBadgeText(cap){ const s=byokStatus(); const active=cap==='text'?s.activeText:s.activeImage; if(!active)return ''; return `Included first, then your ${BYOK_META[active].short} key`; }
 function byokGroup(cap){ return BYOK_FOR[cap].map(p=>byokCard(p,cap)).join(''); }
 function byokCard(provider,cap){
   const m=BYOK_META[provider]; const powers = cap==='image'?'images':'text';
@@ -460,9 +460,9 @@ function byokCard(provider,cap){
   const activeNote = connected && !active ? ` <span class="badge b-gray">standby</span>` : '';
   return `<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Use your own ${m.label} key</span>${connected?`  <span class="badge b-pos"><span class="dot"></span>Connected</span>${activeNote}`:`  <span class="badge b-gray">Optional</span>`}</div>
     ${connected
-      ? `<p class="txs muted mb2">${active?`Your ${m.short} key is powering ${powers} generation — unlimited, billed to your own ${m.short} account.`:`Connected, on standby — another key is powering ${powers} right now. Disconnect that one to use ${m.short}.`}</p>
+      ? `<p class="txs muted mb2">${active?`Your plan's included ${powers} is used first. After that your ${m.short} key takes over with no limit, billed to your own ${m.short} account. It works for every brand in this workspace.`:`Connected, on standby — another key is powering ${powers} right now. Disconnect that one to use ${m.short}.`}</p>
          <button class="btn btn-secondary btn-sm" onclick="byokRemove('${provider}')">${ic('trash','ico-sm')} Disconnect</button>`
-      : `<p class="txs muted mb2">Paste your own ${m.label} API key (from ${m.where}) to generate ${powers} on your own account with no plan limits. It's encrypted at rest and never shared.</p>
+      : `<p class="txs muted mb2">Paste your own ${m.label} API key (from ${m.where}) to keep generating ${powers} with no limit once your plan's included ${powers} runs out. One key covers every brand in this workspace. It's encrypted at rest and never shared.${cap==='image'?' A Claude key can only write text, so images need an OpenAI or Gemini key.':''}</p>
          <div class="flex gap2 ac"><input id="byok_${provider}_${cap}" type="password" placeholder="${m.ph}" style="flex:1" autocomplete="off"><button class="btn btn-primary btn-sm" onclick="byokSave('${provider}','${cap}')">Connect</button></div>`}
   </div>`;
 }
@@ -534,7 +534,7 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">Image credits</span><span class="tsm mono fb">${cv.eco} eco · ${cv.adv} adv</span></div>
     </div>
     <div class="card" style="max-width:560px"><div class="section-row">${ic('layers','ico-sm')}<span class="card-title">Plans</span></div>
-      ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' chars/post':''}</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
+      ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom||p.adaptivePosts>=100000?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' chars/post':''}</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
       <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan to get?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
       <div class="note mt3">${ic('info')}<span>Billing opens at launch. Redeem an AppSumo code any time from the login screen.</span></div>
     </div>`}
@@ -642,7 +642,7 @@ function showUpgrade(msg){ upgradeMsg=msg||'Upgrade to continue'; state.modal='u
 function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb"><div class="note mb3">${ic('bolt')}<span>You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access.</span></div>
-    ${paid.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts} posts · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' chars/post':''}</div></div><span class="mono fb">$${(p.monthlyPrice/100).toFixed(0)}/mo</span></div>`).join('')}
+    ${paid.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' chars/post':''}</div></div><span class="mono fb">$${(p.monthlyPrice/100).toFixed(0)}/mo</span></div>`).join('')}
     <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
   </div></div></div>`; }
 

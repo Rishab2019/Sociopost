@@ -1,9 +1,19 @@
 import { env } from "../../../config/env";
 import { TextProvider, TextResult } from "./types";
 
-// Anthropic Claude provider (Messages API). Economy tier uses Claude Haiku —
-// fast and inexpensive, a strong fit for social captions. Requires
-// ANTHROPIC_API_KEY; otherwise the router falls back to the mock provider.
+// Anthropic Claude provider (Messages API). Economy tier uses Claude Haiku 5.5,
+// premium uses Claude Sonnet 5.5. Requires ANTHROPIC_API_KEY (or the workspace's
+// own key); otherwise the router falls back to the mock provider.
+
+// Claude 5.5 models think by default. A social caption doesn't need it, and the
+// thinking would eat into the small max_tokens budget, so it is turned off:
+// Haiku 5.5 takes {type:"disabled"}; Sonnet 5.5 rejects that and takes
+// {type:"between_tools"} instead (both valid at the default effort).
+export function claudeThinking(model: string): Record<string, unknown> {
+  if (/^claude-haiku-5/.test(model)) return { thinking: { type: "disabled" } };
+  if (/^claude-sonnet-5-5/.test(model)) return { thinking: { type: "between_tools" } };
+  return {};
+}
 export class AnthropicTextProvider implements TextProvider {
   key = "anthropic";
   // apiKey overrides the platform key (used for bring-your-own-key workspaces).
@@ -20,6 +30,7 @@ export class AnthropicTextProvider implements TextProvider {
       body: JSON.stringify({
         model: this.model,
         max_tokens: maxTokens,
+        ...claudeThinking(this.model),
         ...(system ? { system } : {}),
         messages: [{ role: "user", content: prompt }],
       }),
