@@ -7,434 +7,536 @@
 <meta name="description" content="SocioPost is the AI social media manager that adapts one post to all 20 networks, schedules it, and tracks it. Join the waitlist or grab a lifetime deal." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet" />
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <style>
   :root{
-    --ink:#0b1020; --ink2:#2b3350; --mute:#6b7390; --line:#e6e8f0;
-    --bg:#ffffff; --bg2:#f6f7fb; --accent:#1f45ff; --accent-ink:#13268f; --ok:#0f9d58;
-    --radius:14px;
+    --paper:#f7f7f4;--surface:#fff;--surface-2:#f2f2ee;--surface-3:#ebebe6;
+    --line:#e5e5df;--line-2:#d4d4cc;--ink:#14151a;--ink-2:#565962;--ink-3:#8a8d96;
+    --accent:#1f45ff;--accent-ink:#1736d6;--accent-wash:#edefff;--accent-line:#c7ceffaa;
+    --pos:#157a60;--pos-wash:#e3f1eb;--neg:#bd352a;
+    --r-xs:4px;--r-sm:6px;--r:9px;--r-lg:14px;--r-xl:20px;
+    --pop:0 1px 2px rgba(20,21,26,.04),0 12px 32px -8px rgba(20,21,26,.16);
+    --pop-sm:0 1px 2px rgba(20,21,26,.05),0 6px 16px -6px rgba(20,21,26,.12);
+    --sans:'Inter',system-ui,-apple-system,sans-serif;--display:'Space Grotesk','Inter',system-ui,sans-serif;--mono:'Space Grotesk',ui-monospace,monospace;
   }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
-  h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.08;letter-spacing:-.02em}
-  a{color:inherit}
-  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-  .btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:10px;padding:13px 20px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:14px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;scroll-behavior:smooth}
+  body{font-family:var(--sans);background:var(--paper);color:var(--ink);min-height:100vh;line-height:1.5;letter-spacing:-.006em}
+  a{color:inherit;text-decoration:none}
+  button{cursor:pointer;font-family:inherit;border:none;background:none;color:inherit;letter-spacing:inherit}
+  svg{display:block;flex-shrink:0}
+  .ico{width:18px;height:18px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .ico-sm{width:15px;height:15px}
+  input,textarea{font-family:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:10px 12px;font-size:14px;width:100%;outline:none;transition:border-color .12s,box-shadow .12s}
+  input::placeholder,textarea::placeholder{color:var(--ink-3)}
+  input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash)}
+  textarea{resize:vertical;min-height:90px;line-height:1.55}
+  h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;line-height:1.1}
+
+  /* Buttons */
+  .btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:var(--r-sm);font-size:13px;font-weight:550;transition:background .12s,border-color .12s,color .12s;white-space:nowrap;border:1px solid transparent}
   .btn-primary{background:var(--accent);color:#fff}
   .btn-primary:hover{background:var(--accent-ink)}
-  .btn-ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-  .btn-ghost:hover{border-color:var(--ink)}
-  /* Nav */
-  nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
-  .brand{font-family:"Space Grotesk";font-weight:700;font-size:20px;display:flex;align-items:center;gap:8px}
-  .brand .mark{color:var(--accent)}
-  nav .links{display:flex;gap:26px;align-items:center}
-  nav .links a{font-size:14px;color:var(--ink2);text-decoration:none}
-  nav .links a:hover{color:var(--ink)}
-  @media(max-width:720px){nav .links a:not(.btn){display:none}}
+  .btn-secondary{background:var(--surface);color:var(--ink);border-color:var(--line-2)}
+  .btn-secondary:hover{background:var(--surface-2);border-color:var(--ink-3)}
+  .btn-ghost{background:transparent;color:var(--ink-2)}
+  .btn-ghost:hover{background:var(--surface-2);color:var(--ink)}
+  .btn-sm{padding:6px 11px;font-size:12.5px}
+  .btn-lg{padding:11px 20px;font-size:14.5px;font-weight:600}
+  .btn-full{width:100%;justify-content:center}
+
+  /* Brand */
+  .brand{display:flex;align-items:center;gap:9px}
+  .logo-mark{width:26px;height:26px;background:var(--ink);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .logo-mark svg{width:16px;height:16px;stroke:var(--paper);stroke-width:2.2;fill:none}
+  .logo-word{font-family:var(--display);font-weight:700;font-size:17px;letter-spacing:-.03em}
+
+  /* Badges + platform marks */
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 7px;border-radius:5px;font-size:11.5px;font-weight:550;border:1px solid transparent;white-space:nowrap}
+  .badge .dot{width:6px;height:6px;border-radius:50%}
+  .b-accent{background:var(--accent-wash);color:var(--accent-ink);border-color:var(--accent-line)} .b-accent .dot{background:var(--accent)}
+  .b-pos{background:var(--pos-wash);color:var(--pos)} .b-pos .dot{background:var(--pos)}
+  .pl{display:inline-flex;align-items:center;justify-content:center;border-radius:7px;flex-shrink:0;width:30px;height:30px;position:relative}
+  .pl svg{width:58%;height:58%}
+  .pl-lg{width:38px;height:38px;border-radius:9px}
+  .pl-xs{width:16px;height:16px;border-radius:4px}
+  .pl.live::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--pos);border:2px solid var(--paper)}
+
+  /* Public nav */
+  .pubnav{height:64px;display:flex;align-items:center;padding:0 32px;gap:26px;border-bottom:1px solid var(--line);position:sticky;top:0;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(10px);z-index:50}
+  .pubnav-links{margin-left:auto;display:flex;gap:22px;align-items:center}
+  .pubnav-links a:not(.btn){font-size:13.5px;font-weight:500;color:var(--ink-2);transition:color .12s}
+  .pubnav-links a:not(.btn):hover{color:var(--ink)}
+
   /* Hero */
-  .hero{padding:84px 0 56px}
-  .eyebrow{display:inline-block;background:#eaedff;color:var(--accent-ink);font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px;margin-bottom:22px}
-  .hero h1{font-size:clamp(38px,6vw,68px);font-weight:700;max-width:14ch}
-  .hero p.sub{font-size:clamp(17px,2.2vw,21px);color:var(--ink2);max-width:52ch;margin:22px 0 30px}
-  .hero-cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-  .hero-note{font-size:13px;color:var(--mute);margin-top:14px}
-  /* one-to-many visual */
-  .fan{margin-top:56px;display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:center}
-  @media(max-width:760px){.fan{grid-template-columns:1fr}}
-  .composer{background:var(--ink);color:#fff;border-radius:var(--radius);padding:20px}
-  .composer .cap{font-size:12px;color:#9aa3c7;text-transform:uppercase;letter-spacing:.08em}
-  .composer .txt{margin:12px 0;font-size:15px;line-height:1.5}
-  .composer .send{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;font-size:13px}
-  .chips{display:flex;flex-wrap:wrap;gap:10px}
-  .chip{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:500}
-  .chip .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+  .hero{max-width:1180px;margin:0 auto;padding:72px 32px 40px;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+  .hero-kick{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:550;color:var(--ink-2);margin-bottom:22px}
+  .hero-kick .pl-xs{width:15px;height:15px}
+  .hero h1{font-size:52px;font-weight:600;letter-spacing:-.035em;line-height:1.02;margin-bottom:20px}
+  .hero-sub{font-size:17px;color:var(--ink-2);line-height:1.55;max-width:46ch;margin-bottom:30px}
+  .hero-cta{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .hero-note{margin-top:22px;font-size:12.5px;color:var(--ink-3);display:flex;align-items:center;gap:8px}
+
+  /* Product mock */
+  .mock{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--pop);overflow:hidden}
+  .mock-bar{height:40px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 14px;gap:7px;background:var(--surface-2)}
+  .mock-dot{width:9px;height:9px;border-radius:50%;background:var(--line-2)}
+  .mock-body{padding:16px}
+  .mock-idea{border:1px solid var(--accent-line);background:var(--accent-wash);border-radius:var(--r-sm);padding:11px 12px;margin-bottom:12px}
+  .mock-row{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:9px}
+  .mock-row:last-child{margin-bottom:0}
+
+  /* Platforms strip */
+  .logos-strip{max-width:1180px;margin:0 auto;padding:20px 32px 56px}
+  .logos-strip .lab{font-size:12px;color:var(--ink-3);margin-bottom:18px;font-weight:500}
+  .logos-grid{display:flex;flex-wrap:wrap;gap:12px}
+  .logos-note{margin-top:16px;font-size:12.5px;color:var(--ink-3);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .logos-note .live-dot{width:8px;height:8px;border-radius:50%;background:var(--pos)}
+
   /* Sections */
-  section{padding:64px 0}
-  .sec-head{max-width:46ch;margin-bottom:40px}
-  .sec-head h2{font-size:clamp(28px,4vw,40px);font-weight:600}
-  .sec-head p{color:var(--ink2);font-size:17px;margin-top:12px}
-  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-  @media(max-width:860px){.grid3{grid-template-columns:1fr}}
-  .grid3.grid2{grid-template-columns:repeat(2,1fr)}
-  @media(max-width:860px){.grid3.grid2{grid-template-columns:1fr}}
-  .card{border:1px solid var(--line);border-radius:var(--radius);padding:24px;background:var(--bg)}
-  .card h3{font-size:19px;font-weight:600;margin-bottom:8px}
-  .card p{color:var(--ink2);font-size:15px;margin:0}
-  .card .k{font-family:"Space Grotesk";font-weight:700;color:var(--accent);font-size:15px}
-  .alt{background:var(--bg2)}
+  .sec{max-width:1180px;margin:0 auto;padding:60px 32px}
+  .sec-head{max-width:60ch;margin-bottom:40px}
+  .sec-head h2{font-size:34px;font-weight:600;letter-spacing:-.03em;margin-bottom:12px}
+  .sec-head p{font-size:16px;color:var(--ink-2);line-height:1.55}
+
+  .feats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+  .feat{background:var(--surface);padding:26px 24px}
+  .feat .fi{width:34px;height:34px;border-radius:9px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;margin-bottom:16px;color:var(--ink)}
+  .feat .fi .ico{width:19px;height:19px}
+  .feat h3{font-size:15px;font-weight:600;margin-bottom:8px}
+  .feat p{font-size:13.5px;color:var(--ink-2);line-height:1.6}
+
   /* Pricing */
-  .ptoggle{display:inline-flex;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:30px}
-  .ptoggle button{border:none;background:transparent;font:inherit;font-weight:600;font-size:14px;color:var(--ink2);padding:9px 20px;border-radius:999px;cursor:pointer}
-  .ptoggle button.on{background:var(--accent);color:#fff}
-  .ptoggle .save{font-size:11px;color:var(--ok);font-weight:700;margin-left:4px}
-  .tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
-  @media(max-width:860px){.tiers{grid-template-columns:1fr}}
-  .tier{border:1px solid var(--line);border-radius:var(--radius);padding:26px;display:flex;flex-direction:column;background:#fff}
-  .tier.feat{border:2px solid var(--accent);position:relative}
-  .tier.feat::after{content:"Best value";position:absolute;top:-11px;left:24px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
-  .tier h3{font-size:20px;font-weight:600}
-  .tier .price{font-family:"Space Grotesk";font-weight:700;font-size:38px;margin:10px 0 2px}
-  .tier .price small{font-size:14px;color:var(--mute);font-weight:500}
-  .tier ul{list-style:none;padding:0;margin:16px 0 22px;flex:1}
-  .tier li{padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px;color:var(--ink2)}
-  .tier li b{color:var(--ink)}
-  /* Waitlist */
-  .band{background:var(--ink);color:#fff;border-radius:20px;padding:48px 36px;text-align:center}
-  .band h2{font-size:clamp(26px,4vw,38px);font-weight:600}
-  .band p{color:#aab2d8;margin:12px auto 26px;max-width:46ch}
-  .form{display:flex;gap:10px;max-width:460px;margin:0 auto;flex-wrap:wrap;justify-content:center}
-  .form input{flex:1;min-width:220px;padding:14px 16px;border-radius:10px;border:1px solid #2a3356;background:#141b36;color:#fff;font:inherit}
-  .form input::placeholder{color:#8891b8}
-  .msg{margin-top:14px;font-size:14px;min-height:20px}
-  .msg.ok{color:#79f2b0}.msg.err{color:#ff9a9a}
-  footer{padding:40px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
-  /* Work-in-progress banner */
-  .wip{background:var(--ink);color:#fff;text-align:center;padding:10px 16px;font-size:14px;font-weight:500}
-  .wip b{color:#9fb0ff}
-  /* Stats strip */
-  .stats{display:flex;gap:40px;flex-wrap:wrap;margin-top:38px;padding-top:26px;border-top:1px solid var(--line)}
-  .stat-item .n{font-family:"Space Grotesk";font-weight:700;font-size:30px;color:var(--ink);line-height:1}
-  .stat-item .l{font-size:13px;color:var(--mute);margin-top:6px;max-width:22ch}
-  /* How it works — numbered steps */
-  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;counter-reset:s}
-  @media(max-width:860px){.steps{grid-template-columns:1fr}}
-  .step{position:relative;border:1px solid var(--line);border-radius:var(--radius);padding:26px 24px 24px;background:#fff}
-  .step::before{counter-increment:s;content:"0" counter(s);font-family:"Space Grotesk";font-weight:700;font-size:15px;color:var(--accent);background:#eaedff;border-radius:8px;padding:4px 9px;display:inline-block;margin-bottom:14px}
-  .step h3{font-size:18px;font-weight:600;margin-bottom:7px}
-  .step p{color:var(--ink2);font-size:14.5px;margin:0}
-  /* AI showcase split */
-  .ai-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
-  @media(max-width:860px){.ai-split{grid-template-columns:1fr;gap:28px}}
-  .ai-list{list-style:none;padding:0;margin:0;display:grid;gap:16px}
-  .ai-list li{display:flex;gap:14px;align-items:flex-start}
-  .ai-list .ib{flex:none;width:34px;height:34px;border-radius:9px;background:#eaedff;color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-family:"Space Grotesk"}
-  .ai-list h4{font-size:16px;font-weight:600;margin:0 0 3px}
-  .ai-list p{font-size:14px;color:var(--ink2);margin:0}
-  .models{background:var(--ink);color:#fff;border-radius:var(--radius);padding:26px}
-  .models .cap{font-size:12px;color:#9aa3c7;text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px}
-  .model-row{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-top:1px solid #222b4d;font-size:15px}
-  .model-row:first-of-type{border-top:none}
-  .model-row .tag{font-size:12px;color:#9fb0ff;background:#1a2345;border-radius:999px;padding:4px 10px}
-  /* FAQ */
-  .faq{display:grid;gap:12px;max-width:760px}
-  .faq details{border:1px solid var(--line);border-radius:12px;background:#fff;padding:2px 20px}
-  .faq summary{cursor:pointer;list-style:none;padding:18px 0;font-weight:600;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:16px}
-  .faq summary::-webkit-details-marker{display:none}
-  .faq summary::after{content:"+";font-family:"Space Grotesk";font-size:22px;color:var(--accent);font-weight:700}
-  .faq details[open] summary::after{content:"–"}
-  .faq p{margin:0 0 18px;color:var(--ink2);font-size:15px}
+  .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:2px;gap:2px}
+  .seg button{padding:5px 11px;font-size:12.5px;font-weight:500;border-radius:var(--r-xs);color:var(--ink-2)}
+  .seg button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:var(--pop-sm)}
+  .price-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .price-grid.plans{grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}
+  .price{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:28px 26px;display:flex;flex-direction:column}
+  .plans .price{padding:22px 18px}
+  .price.feat-plan{border-color:var(--ink)}
+  .price-name{font-family:var(--display);font-size:13px;font-weight:600;color:var(--ink-2);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .price-amt{font-family:var(--display);font-size:42px;font-weight:600;letter-spacing:-.03em;line-height:1}
+  .plans .price-amt{font-size:32px}
+  .price-amt small{font-size:14px;font-weight:450;color:var(--ink-3);letter-spacing:0}
+  .price-desc{font-size:13px;color:var(--ink-2);margin:10px 0 20px;line-height:1.5}
+  .price ul{list-style:none;margin-bottom:22px;flex:1}
+  .price li{padding:7px 0;font-size:13px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;color:var(--ink-2)}
+  .price li:first-child{border-top:none}
+  .price li .ico{width:15px;height:15px;color:var(--pos);stroke-width:2.2}
+  .muted{color:var(--ink-2)} .muted3{color:var(--ink-3)}
+
+  /* Business + waitlist */
+  .split{display:grid;grid-template-columns:5fr 7fr;gap:40px;align-items:start}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px}
+  .fr{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .fg{margin-bottom:12px}
+  .fl{display:block;font-size:12.5px;font-weight:550;margin-bottom:6px;color:var(--ink-2)}
+  .checks{list-style:none;display:grid;gap:10px;margin-top:22px}
+  .checks li{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink-2)}
+  .checks li .ico{width:16px;height:16px;color:var(--pos);stroke-width:2.2;margin-top:2px}
+  .band{background:var(--ink);color:#fff;border-radius:var(--r-xl);padding:48px 40px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+  .band h2{font-size:30px;font-weight:600;letter-spacing:-.03em;margin-bottom:12px}
+  .band p{color:#b6b9c4;font-size:15px;line-height:1.55}
+  .wl-form{display:flex;gap:10px;flex-wrap:wrap}
+  .wl-form input{flex:1;min-width:200px;background:#1e2029;border-color:#33353f;color:#fff}
+  .wl-form input::placeholder{color:#8a8d96}
+  .msg{margin-top:12px;font-size:13px;min-height:18px}
+  .msg.ok{color:#79e2bd}.msg.err{color:#ff9a8f}
+
+  .foot{border-top:1px solid var(--line);margin-top:40px}
+  .foot-in{max-width:1180px;margin:0 auto;padding:28px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .foot-links{display:flex;gap:18px}
+  .foot-links a{font-size:12.5px;color:var(--ink-2)}
+  .foot-links a:hover{color:var(--ink)}
+
+  @media(max-width:860px){
+    .pubnav{padding:0 18px}
+    .pubnav-links a:not(.btn){display:none}
+    .hero{grid-template-columns:1fr;gap:40px;padding:48px 20px 32px}
+    .hero h1{font-size:40px}
+    .logos-strip,.sec{padding-left:20px;padding-right:20px}
+    .sec-head h2{font-size:28px}
+    .feats,.price-grid,.split,.band,.fr{grid-template-columns:1fr}
+    .band{padding:36px 24px}
+  }
 </style>
 </head>
 <body>
-<div class="wip">🚧 <b>We're still building SocioPost.</b> The app isn't live yet — join the waitlist and we'll email you the moment it opens.</div>
-<nav><div class="wrap">
-  <div class="brand"><span class="mark">✦</span> SocioPost</div>
-  <div class="links">
-    <a href="#how">How it works</a>
+<nav class="pubnav">
+  <a class="brand" href="/" id="brandTop"></a>
+  <div class="pubnav-links">
     <a href="#features">Features</a>
-    <a href="#ai">AI</a>
-    <a href="#pricing">Lifetime deal</a>
-    <a href="#faq">FAQ</a>
-    <a class="btn btn-ghost" href="/app">Sign in</a>
+    <a href="#platforms">Platforms</a>
+    <a href="#pricing">Pricing</a>
+    <a href="/app">Sign in</a>
+    <a class="btn btn-primary btn-sm" href="#waitlist">Join waitlist</a>
   </div>
-</div></nav>
+</nav>
 
-<header class="hero"><div class="wrap">
-  <span class="eyebrow">Launching soon · Join the waitlist</span>
-  <h1>One post. Every platform. Adapted, not copy-pasted.</h1>
-  <p class="sub">SocioPost is the AI social manager that rewrites a single idea to fit all 20 networks — the right length, format and media for each — then schedules and tracks it. Stop reformatting by hand.</p>
-  <div class="hero-cta">
-    <a class="btn btn-primary" href="#waitlist">Join the waitlist</a>
-    <a class="btn btn-ghost" href="#features">See features</a>
-  </div>
-  <p class="hero-note">We're putting the finishing touches on it</p>
-
-  <div class="fan">
-    <div class="composer">
-      <div class="cap">Compose once</div>
-      <div class="txt">“We just shipped adaptive posting — one idea, perfectly formatted for every network. 🚀”</div>
-      <button class="send">Publish to all →</button>
+<div class="hero">
+  <div>
+    <div class="hero-kick" id="heroKick"></div>
+    <h1>One post. Every platform. Adapted, not copy-pasted.</h1>
+    <p class="hero-sub">SocioPost is the AI social manager that rewrites one idea to fit every network, with the right length, format and media for each, then schedules it and tracks how it does.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary btn-lg" href="#waitlist" id="heroCta">Join the waitlist</a>
+      <a class="btn btn-ghost btn-lg" href="#pricing">See pricing</a>
     </div>
-    <div class="chips" id="platformChips"></div>
+    <div class="hero-note" id="heroNote"></div>
   </div>
+  <div class="mock" id="heroMock"></div>
+</div>
 
-  <div class="stats">
-    <div class="stat-item"><div class="n">1 → 20</div><div class="l">One idea, reshaped for up to 20 networks</div></div>
-    <div class="stat-item"><div class="n">3 AI models</div><div class="l">Bring your own Claude, ChatGPT or Gemini key</div></div>
-    <div class="stat-item"><div class="n">1 queue</div><div class="l">Schedule, retry and track everything in one place</div></div>
-  </div>
-</div></header>
+<div class="logos-strip" id="platforms">
+  <div class="lab">Built for every network your audience is on</div>
+  <div class="logos-grid" id="logos"></div>
+  <div class="logos-note"><span class="live-dot"></span>Live today on Mastodon, Bluesky, Telegram, Discord, WordPress and LINE. The rest switch on as each network approves us.</div>
+</div>
 
-<section id="how" class="alt"><div class="wrap">
+<div class="sec" id="features">
   <div class="sec-head">
-    <h2>From one idea to every feed in three steps</h2>
-    <p>No more rewriting the same post five times. Draft it once and let SocioPost do the reshaping.</p>
+    <h2>Write it once. SocioPost does the reshaping.</h2>
+    <p>The busy part of social isn't the writing. It's reworking the same message for every network. SocioPost takes that part off your plate.</p>
   </div>
-  <div class="steps">
-    <div class="step"><h3>Write it once</h3><p>Drop in a single idea — a sentence, a link, a rough note. Or set your brand voice and let SocioPost draft a whole week for you.</p></div>
-    <div class="step"><h3>AI adapts per network</h3><p>It trims for X, expands for LinkedIn, adds the right hashtags for Instagram, and flags where media is required — tuned to each platform.</p></div>
-    <div class="step"><h3>Schedule &amp; track</h3><p>Queue everything in one calendar, auto-retry failures, and watch what lands — without ever being told a post went live when it didn't.</p></div>
-  </div>
-</div></section>
+  <div class="feats" id="feats"></div>
+</div>
 
-<section id="features"><div class="wrap">
+<div class="sec" id="pricing">
   <div class="sec-head">
-    <h2>Built to save the hour you lose reformatting every post</h2>
-    <p>The busywork of social isn't writing — it's reshaping the same message 20 times. SocioPost does that part.</p>
+    <h2>Simple pricing that grows with you.</h2>
+    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes all 20 networks.</p>
   </div>
-  <div class="grid3 grid2">
-    <div class="card"><h3>Adaptive posts</h3><p>Write once. SocioPost trims for X, expands for LinkedIn, adds the right hashtags for Instagram, and flags where media is required — <span class="k">per platform, automatically.</span></p></div>
-    <div class="card"><h3>AI that respects your budget</h3><p>Economy and premium models with hard spend guardrails, so generation stays cheap and your <span class="k">margins stay above 50%.</span></p></div>
-    <div class="card"><h3>20 networks, one queue</h3><p>From X, Instagram and LinkedIn to Mastodon, Bluesky, Telegram and YouTube — schedule, retry and track them <span class="k">in a single calendar.</span></p></div>
-    <div class="card"><h3>Your media, not our storage bill</h3><p>Post images are used and discarded; a plan-gated library keeps only what you reuse. <span class="k">Lean and private.</span></p></div>
-  </div>
-</div></section>
+  <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
+  <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
-<section class="alt" id="ai"><div class="wrap">
-  <div class="sec-head">
-    <h2>AI that writes in your voice — on your terms</h2>
-    <p>Use SocioPost's built-in generation, or plug in your own model and pay your provider directly. Either way, it stays on brand.</p>
-  </div>
-  <div class="ai-split">
-    <ul class="ai-list">
-      <li><span class="ib">✎</span><div><h4>Bring your own model</h4><p>Connect your own Claude, ChatGPT or Gemini key and generate with no plan limits — billed to your account, not ours.</p></div></li>
-      <li><span class="ib">◴</span><div><h4>Brand voice &amp; weekly drafts</h4><p>Set your voice once. SocioPost drafts a fresh week of on-brand posts for you to review, edit and schedule — automatically if you like.</p></div></li>
-      <li><span class="ib">◩</span><div><h4>On-brand images</h4><p>Generate visuals that match each post, sized for the network, from the same composer.</p></div></li>
-      <li><span class="ib">₿</span><div><h4>Budget guardrails</h4><p>Economy and premium tiers with hard spend limits, so AI stays affordable and predictable.</p></div></li>
-    </ul>
-    <div class="models">
-      <div class="cap">Your keys, your models</div>
-      <div class="model-row"><span>Anthropic Claude</span><span class="tag">text</span></div>
-      <div class="model-row"><span>OpenAI ChatGPT</span><span class="tag">text + images</span></div>
-      <div class="model-row"><span>Google Gemini</span><span class="tag">text + images</span></div>
-      <div class="model-row"><span>SocioPost built-in</span><span class="tag">included</span></div>
-    </div>
-  </div>
-</div></section>
+  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with a monthly AI allowance included.</p></div>
+  <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
+  <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Checkout by Razorpay. Your lifetime code is emailed after payment. Redeem it in the app under Plans → Redeem.</p>
+</div>
 
-<section id="pricing"><div class="wrap">
-  <div class="sec-head">
-    <h2>Simple pricing that scales with you</h2>
-    <p id="pricingSub">Start free and upgrade as you grow — or grab a one-time lifetime deal while they last.</p>
-  </div>
-  <div class="ptoggle" id="pToggle">
-    <button data-view="monthly" class="on" onclick="setPricing('monthly')">Monthly</button>
-    <button data-view="lifetime" onclick="setPricing('lifetime')">Lifetime <span class="save">pay once</span></button>
-  </div>
-  <div class="tiers" id="tiers"><p style="color:var(--mute)">Loading plans…</p></div>
-  <p id="payNote" style="font-size:13px;color:var(--mute);margin-top:18px;display:none">Secure checkout by Razorpay. A lifetime code is emailed on success — redeem it under Plans → Redeem.</p>
-  <div style="margin-top:28px;background:var(--ink,#0b1020);color:#fff;border-radius:14px;padding:24px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+<div class="sec" id="contact">
+  <div class="split">
     <div>
-      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px">Business — Custom</div>
-      <div style="color:#aab2d8;font-size:14px;margin-top:4px">Unlimited scheduled posts &amp; accounts, large AI allowance, 25+ seats, priority support.</div>
+      <div class="sec-head" style="margin-bottom:0">
+        <h2>Need more than Agency?</h2>
+        <p>The Business plan comes with custom limits, a large AI allowance and room for 25+ seats. Tell us about your team and we'll reply with pricing.</p>
+      </div>
+      <ul class="checks" id="bizChecks"></ul>
     </div>
-    <a class="btn btn-primary" href="#contact">Contact us</a>
-  </div>
-</div></section>
-
-<section id="contact"><div class="wrap">
-  <div class="sec-head">
-    <h2 style="font-size:28px;font-weight:600">Talk to us about a Business plan</h2>
-    <p class="muted" style="margin-top:8px">Tell us about your team and we'll reply with custom pricing. Your enquiry goes straight to our team.</p>
-  </div>
-  <form id="bizForm" style="max-width:620px;display:grid;gap:12px">
-    <input id="bizName" placeholder="Your name" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
-    <input id="bizEmail" type="email" placeholder="Work email" required style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
-    <input id="bizCompany" placeholder="Company" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
-    <input id="bizSeats" placeholder="Team size / seats needed" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit" />
-    <textarea id="bizMsg" rows="4" placeholder="What are you looking for?" style="padding:13px 15px;border:1px solid var(--line);border-radius:10px;font:inherit;resize:vertical"></textarea>
-    <button class="btn btn-primary" type="submit" style="justify-self:start">Send enquiry</button>
-    <div id="bizMsgOut" class="txs" style="min-height:18px"></div>
-  </form>
-</div></section>
-
-<section class="alt" id="faq"><div class="wrap">
-  <div class="sec-head">
-    <h2>Questions, answered</h2>
-  </div>
-  <div class="faq">
-    <details><summary>What does SocioPost actually do?</summary><p>You write one idea; SocioPost reshapes it for each social network — the right length, format, hashtags and media cues — then schedules it and tracks how it does. It's the reformatting busywork, gone.</p></details>
-    <details><summary>Which networks does it publish to?</summary><p>It's built for up to 20 networks across social, messaging and blogs. A handful are live for real publishing today (Mastodon, Bluesky, Telegram, Discord, WordPress, LINE); the rest switch on as integrations clear review. The composer shows exactly which are live.</p></details>
-    <details><summary>Can I use my own AI model?</summary><p>Yes. Connect your own Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini) key and generate with no plan limits — you're billed by your provider directly. Prefer not to? The built-in generation works out of the box.</p></details>
-    <details><summary>What are the autonomous weekly drafts?</summary><p>Set your brand voice, audience and topics once. SocioPost can then generate a fresh week of on-brand draft posts for you to review and schedule — on demand, or automatically each week.</p></details>
-    <details><summary>Is it live yet?</summary><p>We're still building, so the app isn't open to the public yet — join the waitlist for early access.</p></details>
-    <details><summary>How does the lifetime deal work?</summary><p>Pay once and keep the plan for good. Codes are emailed instantly and redeemed in the app under Plans → Redeem. Pre-orders open at launch — the waitlist gets first access before prices rise.</p></details>
-  </div>
-</div></section>
-
-<section id="waitlist"><div class="wrap">
-  <div class="band">
-    <h2>Not ready to buy? Get launch access first.</h2>
-    <p>Join the waitlist and we'll email you the moment early access opens — plus first dibs on the lifetime deal before prices rise.</p>
-    <form class="form" id="wlForm">
-      <input type="email" id="wlEmail" placeholder="you@email.com" required />
-      <button class="btn btn-primary" type="submit">Join waitlist</button>
+    <form class="card" id="bizForm">
+      <div class="fr">
+        <div class="fg"><label class="fl" for="bizName">Your name</label><input id="bizName" placeholder="Jane Doe" /></div>
+        <div class="fg"><label class="fl" for="bizEmail">Work email</label><input id="bizEmail" type="email" placeholder="you@company.com" required /></div>
+      </div>
+      <div class="fr">
+        <div class="fg"><label class="fl" for="bizCompany">Company</label><input id="bizCompany" placeholder="Company name" /></div>
+        <div class="fg"><label class="fl" for="bizSeats">Team size</label><input id="bizSeats" placeholder="Seats needed" /></div>
+      </div>
+      <div class="fg"><label class="fl" for="bizMsg">What are you looking for?</label><textarea id="bizMsg" rows="4" placeholder="Networks, number of brands, anything else"></textarea></div>
+      <button class="btn btn-primary btn-lg" type="submit">Send enquiry</button>
+      <div id="bizMsgOut" style="min-height:18px;margin-top:10px;font-size:13px"></div>
     </form>
-    <div class="msg" id="wlMsg"></div>
   </div>
-</div></section>
+</div>
 
-<footer><div class="wrap" style="display:flex;justify-content:space-between;width:100%;flex-wrap:wrap;gap:12px">
-  <div>© <span id="yr"></span> SocioPost</div>
-  <div><a href="/app" style="color:var(--mute);text-decoration:none">Sign in</a> · <a href="#pricing" style="color:var(--mute);text-decoration:none">Lifetime deal</a></div>
-</div></footer>
+<div class="sec" id="waitlist">
+  <div class="band">
+    <div>
+      <h2>Be first in when SocioPost opens.</h2>
+      <p>We're putting the finishing touches on it. Join the waitlist and we'll email you the moment early access opens, with first pick of the lifetime deals.</p>
+    </div>
+    <div>
+      <form class="wl-form" id="wlForm">
+        <input type="email" id="wlEmail" placeholder="you@email.com" required />
+        <button class="btn btn-primary btn-lg" type="submit">Join waitlist</button>
+      </form>
+      <div class="msg" id="wlMsg"></div>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  <div class="foot-in">
+    <div class="brand" id="brandFoot"></div>
+    <div class="foot-links">
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#contact">Contact</a>
+      <a href="/app">Sign in</a>
+    </div>
+    <span class="muted3" style="font-size:11.5px">© <span id="yr"></span> SocioPost</span>
+  </div>
+</div>
 
 <script>
-  document.getElementById("yr").textContent = new Date().getFullYear();
+const I = {
+  grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/>',
+  at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  checkCircle:'<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
+  spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/><circle cx="12" cy="12" r="2.4"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M7 15l3-4 3 3 4-6"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4.6 15H4.5a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V4.5a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.1a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.4 1z"/>',
+  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  dots:'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  trash:'<path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  refresh:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+  heart:'<path d="M20.8 5.6a5 5 0 0 0-7-.4l-.8.8-.8-.8a5 5 0 1 0-7 7l.8.8L12 21l6.9-7 .8-.8a5 5 0 0 0 .1-6.6z"/>',
+  message:'<path d="M21 11.5a8 8 0 0 1-11.6 7.1L3 21l2.4-6.4A8 8 0 1 1 21 11.5z"/>',
+  send:'<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+  external:'<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 5l3 3M14 8l3 3"/>',
+  arrowR:'<path d="M5 12h14M13 5l7 7-7 7"/>',
+  arrowUp:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+  arrowDown:'<path d="M12 5v14M18 13l-6 6-6-6"/>',
+  layers:'<path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>',
+  key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.5 12.5 8-8M17 7l2 2M15 9l2 2"/>',
+  link:'<path d="M9 15l6-6M10.5 5.5 12 4a5 5 0 0 1 7 7l-1.5 1.5M13.5 18.5 12 20a5 5 0 0 1-7-7l1.5-1.5"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  gift:'<path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+  menu:'<path d="M3 12h18M3 6h18M3 18h18"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  wand:'<path d="m15 4 1 1M20 9l1 1M3 21l9-9M14 7l3 3M12.5 5.5 6 12l-3-3 6.5-6.5a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2z"/><path d="M18 2.5 19.5 4M22 6l-1.5 1.5M18 11l1.5 1.5"/>',
+};
+function ic(n, cls='ico'){ return `<svg class="${cls}" viewBox="0 0 24 24">${I[n]||''}</svg>`; }
 
-  // Live platform status: green = publishing for real today, grey = not live yet.
-  const LIVE = new Set(["Mastodon","Bluesky","Telegram","Discord","WordPress","LINE"]);
-  const platforms = ["Bluesky","Mastodon","Telegram","Discord","WordPress","LINE","X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Pinterest","Reddit","Tumblr","Medium","VK","Google Business","Snapchat"];
-  const legend = `<span class="chip" style="background:transparent;border:none;padding-left:0;font-weight:600"><span class="dot" style="background:var(--ok)"></span>Live now<span class="dot" style="background:#c7c7c7;margin-left:14px"></span>Not live yet</span>`;
-  document.getElementById("platformChips").innerHTML = legend + platforms.map(p => {
-    const on = LIVE.has(p);
-    return `<span class="chip" title="${on ? "Live now" : "Not live yet"}"><span class="dot" style="background:${on ? "var(--ok)" : "#c7c7c7"}"></span>${p}</span>`;
-  }).join("");
+const BRAND = {
+  ig:{name:'Instagram',bg:'radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%)',svg:'<path fill="#fff" d="M12 2.2c3.2 0 3.6 0 4.8.07 1.2.05 1.8.25 2.2.42.56.22.96.48 1.38.9.42.42.68.82.9 1.38.17.4.37 1 .42 2.2.06 1.2.07 1.6.07 4.8s0 3.6-.07 4.8c-.05 1.2-.25 1.8-.42 2.2-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.4.17-1 .37-2.2.42-1.2.06-1.6.07-4.8.07s-3.6 0-4.8-.07c-1.2-.05-1.8-.25-2.2-.42a3.7 3.7 0 0 1-1.38-.9 3.7 3.7 0 0 1-.9-1.38c-.17-.4-.37-1-.42-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.07-4.8c.05-1.2.25-1.8.42-2.2.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.4-.17 1-.37 2.2-.42C8.4 2.2 8.8 2.2 12 2.2m0 1.98c-3.14 0-3.5.01-4.74.07-.9.04-1.38.2-1.7.32-.43.17-.74.37-1.06.69-.32.32-.52.63-.69 1.06-.12.32-.28.8-.32 1.7-.06 1.24-.07 1.6-.07 4.74s.01 3.5.07 4.74c.04.9.2 1.38.32 1.7.17.43.37.74.69 1.06.32.32.63.52 1.06.69.32.12.8.28 1.7.32 1.24.06 1.6.07 4.74.07s3.5-.01 4.74-.07c.9-.04 1.38-.2 1.7-.32.43-.17.74-.37 1.06-.69.32-.32.52-.63.69-1.06.12-.32.28-.8.32-1.7.06-1.24.07-1.6.07-4.74s-.01-3.5-.07-4.74c-.04-.9-.2-1.38-.32-1.7a2.85 2.85 0 0 0-.69-1.06 2.85 2.85 0 0 0-1.06-.69c-.32-.12-.8-.28-1.7-.32-1.24-.06-1.6-.07-4.74-.07m0 3.37a4.45 4.45 0 1 1 0 8.9 4.45 4.45 0 0 1 0-8.9m0 7.34a2.89 2.89 0 1 0 0-5.78 2.89 2.89 0 0 0 0 5.78m5.66-7.56a1.04 1.04 0 1 1-2.08 0 1.04 1.04 0 0 1 2.08 0"/>'},
+  fb:{name:'Facebook',bg:'#1877F2',svg:'<path fill="#fff" d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.1 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12"/>'},
+  li:{name:'LinkedIn',bg:'#0A66C2',svg:'<path fill="#fff" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46zM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14M7.12 20.45H3.56V9h3.56zM22.22 0H1.77C.8 0 0 .77 0 1.73v20.54C0 23.22.8 24 1.77 24h20.45c.98 0 1.78-.78 1.78-1.73V1.73C24 .77 23.2 0 22.22 0"/>'},
+  tw:{name:'X',bg:'#000',svg:'<path fill="#fff" d="M18.24 2.25h3.3l-7.22 8.26L23 21.75h-6.64l-5.2-6.8-5.96 6.8H1.9l7.73-8.84L1.25 2.25h6.82l4.7 6.22zm-1.16 17.52h1.83L7.01 4.13H5.04z"/>'},
+  tk:{name:'TikTok',bg:'#000',svg:'<path fill="#fff" d="M16.6 5.82a4.28 4.28 0 0 1-1.06-2.82h-3.3v12.9a2.6 2.6 0 1 1-2.6-2.6c.27 0 .53.04.78.12v-3.36a6 6 0 0 0-.78-.05 5.95 5.95 0 1 0 5.95 5.95V9.4a7.56 7.56 0 0 0 4.4 1.4V7.5a4.28 4.28 0 0 1-3.4-1.68z"/>'},
+  yt:{name:'YouTube',bg:'#FF0000',svg:'<path fill="#fff" d="M23.5 6.5a3 3 0 0 0-2.1-2.12C19.5 3.88 12 3.88 12 3.88s-7.5 0-9.4.5A3 3 0 0 0 .5 6.5 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.5 3 3 0 0 0 2.1 2.12c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.12A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.5M9.6 15.6V8.4l6.2 3.6z"/>'},
+  pi:{name:'Pinterest',bg:'#E60023',svg:'<path fill="#fff" d="M12 2a10 10 0 0 0-3.65 19.31c-.08-.78-.15-1.98.03-2.83.17-.77 1.1-4.9 1.1-4.9s-.28-.56-.28-1.4c0-1.3.76-2.28 1.7-2.28.8 0 1.19.6 1.19 1.32 0 .8-.51 2-.78 3.11-.22.93.47 1.69 1.38 1.69 1.66 0 2.94-1.75 2.94-4.28 0-2.24-1.61-3.8-3.9-3.8a4.05 4.05 0 0 0-4.23 4.06c0 .8.31 1.67.7 2.14a.28.28 0 0 1 .06.27l-.26 1.06c-.04.17-.14.21-.32.13-1.2-.56-1.94-2.3-1.94-3.7 0-3.02 2.19-5.79 6.32-5.79 3.32 0 5.9 2.37 5.9 5.53 0 3.3-2.08 5.96-4.97 5.96-.97 0-1.88-.5-2.19-1.1l-.6 2.27c-.21.83-.78 1.87-1.17 2.5A10 10 0 1 0 12 2"/>'},
+  th:{name:'Threads',bg:'#000',svg:'<path fill="#fff" d="M16.3 11.2c-.09-.04-.18-.08-.28-.12-.16-3-1.8-4.72-4.57-4.74h-.04c-1.65 0-3.03.7-3.87 1.99l1.52 1.04c.63-.95 1.6-1.15 2.35-1.15h.03c.93 0 1.64.27 2.1.8.33.4.56.94.67 1.63a12 12 0 0 0-2.65-.13c-2.67.15-4.39 1.71-4.27 3.87.06 1.1.6 2.04 1.54 2.65.78.5 1.8.75 2.86.69 1.4-.08 2.5-.61 3.26-1.59.58-.74.95-1.7 1.11-2.9.68.4 1.17.94 1.45 1.58.47 1.09.5 2.87-.96 4.32-1.27 1.27-2.8 1.82-5.11 1.84-2.56-.02-4.5-.84-5.75-2.44C4.27 16.3 3.66 14.2 3.64 12c.02-2.2.63-4.3 1.78-5.8C6.67 4.6 8.6 3.78 11.17 3.76c2.58.02 4.54.84 5.83 2.45.63.79 1.1 1.78 1.42 2.93l1.78-.48c-.38-1.42-.98-2.65-1.8-3.67C17.56 2.88 15.08 1.8 11.9 1.78h-.01C8.73 1.8 6.28 2.88 4.64 5c-1.46 1.9-2.22 4.44-2.24 7v.01c.02 2.56.78 5.1 2.24 7 1.64 2.12 4.1 3.2 7.26 3.22h.01c2.81-.02 4.79-.75 6.42-2.38 2.14-2.13 2.07-4.8 1.37-6.44-.5-1.17-1.47-2.13-2.8-2.76M11.73 15.7c-1.17.07-2.38-.46-2.44-1.6-.05-.84.6-1.78 2.52-1.9l.52-.01c.63 0 1.22.06 1.76.18-.2 2.52-1.38 3.27-2.36 3.33"/>'},
+  rd:{name:'Reddit',bg:'#FF4500',svg:'<path fill="#fff" d="M22 11.8c0-1.2-1-2.17-2.17-2.17-.57 0-1.1.23-1.48.6a7.3 7.3 0 0 0-3.9-1.23l.66-3.12 2.17.46a1.55 1.55 0 1 0 .16-1.03l-2.42-.51a.5.5 0 0 0-.6.39l-.74 3.47a7.4 7.4 0 0 0-3.96 1.2 2.17 2.17 0 1 0-2.4 3.55 4.2 4.2 0 0 0-.05.63c0 3.17 3.69 5.74 8.23 5.74s8.23-2.57 8.23-5.74c0-.2-.02-.4-.05-.6.52-.4.86-1.01.86-1.7M7.3 13.35a1.55 1.55 0 1 1 3.1 0 1.55 1.55 0 0 1-3.1 0m8.68 4.1c-1.06 1.06-3.1 1.14-3.7 1.14-.6 0-2.64-.08-3.7-1.14a.4.4 0 0 1 .57-.57c.67.67 2.1.9 3.13.9 1.03 0 2.46-.23 3.13-.9a.4.4 0 1 1 .57.57zm-.3-2.55a1.55 1.55 0 1 1 0-3.1 1.55 1.55 0 0 1 0 3.1"/>'},
+  tg:{name:'Telegram',bg:'#26A5E4',svg:'<path fill="#fff" d="M21.9 4.3 18.6 19.9c-.25 1.1-.9 1.37-1.83.85l-5.05-3.72-2.44 2.35c-.27.27-.5.5-1.02.5l.36-5.14 9.36-8.46c.4-.36-.09-.56-.63-.2L5.12 13.2.14 11.64c-1.08-.34-1.1-1.08.23-1.6L20.5 2.72c.9-.34 1.69.2 1.4 1.58"/>'},
+  bs:{name:'Bluesky',bg:'#0085FF',svg:'<path fill="#fff" d="M12 10.8C10.9 8.7 7.9 4.7 5.1 2.8 2.4.9 1.4 1.2.7 1.5 0 1.9 0 3 0 3.6c0 .7.4 5.5.6 6.3.8 2.6 3.5 3.5 6 3.2-3.7.5-7 1.9-2.7 6.7 4.8 5 6.5-1 7.4-4.1.9 3.1 1.9 8.9 7.2 4.1 4-4.1 1.1-6.2-2.6-6.7 2.5.3 5.2-.6 6-3.2.2-.8.6-5.6.6-6.3 0-.6 0-1.7-.7-2.1-.7-.3-1.7-.6-4.4 1.3-2.8 1.9-5.8 5.9-6.9 8z"/>'},
+  ms:{name:'Mastodon',bg:'#6364FF',svg:'<path fill="#fff" d="M21.3 5.3c-.3-2.4-2.4-4.3-4.9-4.7-.4-.06-2-.3-5.6-.3h-.03c-3.6 0-4.4.24-4.8.3-2.4.38-4.6 2.1-5.1 4.5-.26 1.2-.28 2.5-.24 3.7.07 1.7.08 3.4.24 5.1.1 1.1.3 2.2.57 3.3.5 2 2.5 3.6 4.4 4.3 2.1.73 4.3.85 6.4.35.24-.06.47-.13.7-.2.5-.17 1.1-.35 1.6-.66a.07.07 0 0 0 .03-.05v-1.6a.07.07 0 0 0-.08-.06c-1.3.3-2.7.46-4 .46-2.3 0-2.9-1.1-3.1-1.5-.14-.4-.23-.8-.26-1.2a.07.07 0 0 1 .08-.07c1.3.3 2.6.46 3.9.46.3 0 .6 0 .92-.01 1.3-.04 2.7-.1 4-.35l.1-.02c2-.4 3.9-1.6 4.1-4.6.01-.12.03-1.25.03-1.37 0-.42.14-3-.02-4.54M18 13.6h-2.1v-5c0-1-.45-1.6-1.35-1.6-1 0-1.5.63-1.5 1.9v2.7h-2V8.9c0-1.26-.5-1.9-1.5-1.9-.9 0-1.35.5-1.35 1.6v5H4.7V8.4c0-1 .26-1.84.8-2.44.55-.6 1.26-.9 2.15-.9 1 0 1.8.4 2.3 1.17l.5.86.52-.86c.5-.77 1.3-1.17 2.3-1.17.9 0 1.6.3 2.15.9.54.6.8 1.4.8 2.44z"/>'},
+  gb:{name:'Google Business',bg:'#4285F4',svg:'<path fill="#fff" d="M12 11v2.5h4.1c-.17 1-1.26 3-4.1 3a4.5 4.5 0 0 1 0-9c1.28 0 2.14.55 2.64 1.02l1.8-1.73C15.26 5.73 13.8 5 12 5a7 7 0 1 0 0 14c4.04 0 6.7-2.84 6.7-6.84 0-.46-.05-.8-.11-1.16z"/>'},
+  tu:{name:'Tumblr',bg:'#36465D',svg:'<path fill="#fff" d="M14.6 21.6c-3.3 0-5.8-1.7-5.8-5.8V9.5H6.3V6.7c2.6-.67 3.7-2.9 3.9-4.7h2.7v4.3h3.1v3.2h-3.1v5.6c0 1.3.65 1.8 1.7 1.8h1.5v3.6c-.4.06-1.9.1-1.5.1z"/>'},
+  sn:{name:'Snapchat',bg:'#FFFC00',svg:'<path fill="#000" d="M12 2c2.4 0 4.3 1.9 4.4 4.3l.1 2c0 .3.3.5.6.4l.9-.3c.5-.2 1 .5.6.9-.3.3-1.2.7-1.3 1.2-.1.4.5 1.3 1 2 .7 1 1.7 1.6 2.9 1.9.3.1.4.5.1.7-.6.4-1.7.5-2 1-.2.4.1 1 0 1.1-.2.2-1 0-1.7.1-.6.1-1 .9-1.6 1.2-.6.3-1.5-.1-2.4-.1-.9 0-1.4.6-2.3.6s-1.4-.6-2.3-.6c-.9 0-1.8.4-2.4.1-.6-.3-1-1.1-1.6-1.2-.7-.1-1.5.1-1.7-.1-.1-.1.2-.7 0-1.1-.3-.5-1.4-.6-2-1-.3-.2-.2-.6.1-.7a4.9 4.9 0 0 0 2.9-1.9c.5-.7 1.1-1.6 1-2-.1-.5-1-.9-1.3-1.2-.4-.4.1-1.1.6-.9l.9.3c.3.1.6-.1.6-.4l.1-2C7.7 3.9 9.6 2 12 2"/>'},
+  dc:{name:'Discord',bg:'#5865F2',svg:'<path fill="#fff" d="M19.3 5.4A17 17 0 0 0 15.1 4l-.2.4a15 15 0 0 1 3.7 1.2 14 14 0 0 0-12.3 0A15 15 0 0 1 10 4.4L9.8 4a17 17 0 0 0-4.2 1.4C2.9 9.4 2.2 13.3 2.5 17.1a17 17 0 0 0 5.2 2.6l.4-.6a11 11 0 0 1-1.9-.9l.46-.36a12 12 0 0 0 10.3 0l.47.36c-.6.36-1.24.66-1.9.9l.4.6a17 17 0 0 0 5.2-2.6c.4-4.4-.67-8.26-2.8-11.7M8.9 14.8c-1 0-1.86-.93-1.86-2.08S7.87 10.64 8.9 10.64s1.88.94 1.86 2.08c0 1.15-.84 2.08-1.86 2.08m6.2 0c-1.02 0-1.86-.93-1.86-2.08s.83-2.08 1.86-2.08 1.88.94 1.86 2.08c0 1.15-.83 2.08-1.86 2.08"/>'},
+  vk:{name:'VK',bg:'#0077FF',svg:'<path fill="#fff" d="M13 17c-5.4 0-8.5-3.7-8.6-9.8h2.7c.1 4.5 2 6.4 3.6 6.8V7.2h2.5v3.9c1.5-.16 3.2-1.9 3.7-3.9h2.5a7.4 7.4 0 0 1-3.4 4.9c1.8 1 3 2.6 3.6 4.9h-2.8c-.4-1.4-1.4-2.9-3.2-3.1V17z"/>'},
+  ln:{name:'LINE',bg:'#06C755',svg:'<path fill="#fff" d="M22 10.3C22 5.9 17.5 2.3 12 2.3S2 5.9 2 10.3c0 3.95 3.6 7.26 8.46 7.9.33.07.78.22.9.5.1.26.06.66.03.92l-.14.88c-.05.26-.2 1.02.9.55 1.1-.46 5.9-3.48 8.06-5.95 1.48-1.63 2.2-3.28 2.2-5.2zM8.1 12.9h-2a.5.5 0 0 1-.53-.52V8.4a.53.53 0 0 1 1.06 0v3.45h1.47a.53.53 0 0 1 0 1.05m2.07-.52a.53.53 0 0 1-1.05 0V8.4a.53.53 0 0 1 1.05 0zm4.76 0a.53.53 0 0 1-.95.32l-2.04-2.78v2.46a.53.53 0 0 1-1.06 0V8.4a.53.53 0 0 1 .95-.32l2.05 2.78V8.4a.53.53 0 0 1 1.05 0zm3.35-2.5a.53.53 0 0 1 0 1.05h-1.47v.92h1.47a.53.53 0 0 1 0 1.05h-2a.53.53 0 0 1-.52-.52V8.4a.53.53 0 0 1 .53-.53h2a.53.53 0 0 1 0 1.06h-1.48v.92z"/>'},
+  md:{name:'Medium',bg:'#000',svg:'<path fill="#fff" d="M4.4 7.5a.9.9 0 0 0-.3-.76L2 4.2v-.3h6.3l4.9 10.7L17.5 3.9H23v.3l-1.8 1.7a.5.5 0 0 0-.2.5v12.9a.5.5 0 0 0 .2.5l1.8 1.7v.3h-8.8v-.3l1.8-1.8c.2-.18.2-.23.2-.5V8.3l-5 12.6h-.68L4.7 8.3v8.44c-.05.36.07.72.33.98l2.4 2.9v.3H.6v-.3l2.4-2.9a1.1 1.1 0 0 0 .3-.98z"/>'},
+  wp:{name:'WordPress',bg:'#21759B',svg:'<path fill="#fff" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M3 12c0-1.3.28-2.54.78-3.66l4.3 11.78A9 9 0 0 1 3 12m9 9c-.88 0-1.74-.13-2.55-.37l2.7-7.87 2.77 7.6.06.14A9 9 0 0 1 12 21m1.24-13.23c.54-.03 1.03-.09 1.03-.09.48-.06.43-.77-.06-.74 0 0-1.46.11-2.4.11-.88 0-2.37-.11-2.37-.11-.49-.03-.55.7-.06.74 0 0 .46.06.95.09l1.4 3.85-1.97 5.9L6.9 7.77c.55-.03 1.04-.09 1.04-.09.48-.06.43-.77-.06-.74 0 0-1.46.11-2.4.11l-.42-.01A9 9 0 0 1 12 3a9 9 0 0 1 6.78 3.08l-.17-.01c-.88 0-1.5.77-1.5 1.59 0 .74.42 1.36.88 2.1.35.6.76 1.36.76 2.46 0 .77-.3 1.65-.68 2.9l-.9 2.98zM19.5 8.3A9 9 0 0 1 16.4 20l2.76-7.98c.52-1.3.68-2.33.68-3.26 0-.16 0-.3-.03-.46z"/>'},
+};
+const PLATS = ['ig','fb','li','tw','pi','tk','yt','th','rd','tg','bs','ms','gb','tu','sn','dc','vk','ln','md','wp'];
+function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span class="${cls}" title="${b.name}" style="background:${b.bg}">${b.svg}</span>`; }
+  const LIVE = new Set(['ms','bs','tg','dc','wp','ln']);
+  const brandHtml = `<span class="logo-mark">${ic('send')}</span><span class="logo-word">SocioPost</span>`;
+  document.getElementById('brandTop').innerHTML = brandHtml;
+  document.getElementById('brandFoot').innerHTML = brandHtml;
+  document.getElementById('yr').textContent = new Date().getFullYear();
+  document.getElementById('heroCta').insertAdjacentHTML('beforeend', ic('arrowR','ico-sm'));
+  document.getElementById('heroKick').innerHTML = `${plat('ig','pl-xs')}${plat('li','pl-xs')}${plat('tw','pl-xs')}<span style="margin-left:4px">Built for 20 networks · Launching soon</span>`;
+  document.getElementById('heroNote').innerHTML = `${ic('check','ico-sm')} Free plan at launch · Lifetime deals for early supporters`;
 
-  // Runtime flags (payments may be disabled while we build).
+  // Hero product preview: one idea, adapted per network.
+  document.getElementById('heroMock').innerHTML = `
+    <div class="mock-bar"><span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span><span style="margin-left:8px;font-size:12.5px;color:var(--ink-3)">Compose once</span></div>
+    <div class="mock-body">
+      <div class="mock-idea">
+        <div style="font-size:11.5px;font-family:var(--mono);color:var(--accent-ink);margin-bottom:4px">Your idea</div>
+        <div style="font-size:13.5px">Our spring menu is here: three new bakes, every weekend.</div>
+      </div>
+      ${[['tw','X · 212 / 280','Spring menu just dropped 🌸 Three new bakes, every weekend.','Adapted'],
+         ['li','LinkedIn · longer, with a takeaway','What we learned planning a seasonal menu, plus the three bakes…','Adapted'],
+         ['ig','Instagram · image + hashtags','Three new bakes, every weekend. #springmenu #bakery','Scheduled']].map(([p,t,txt,st])=>`
+        <div class="mock-row">
+          ${plat(p,'pl')}
+          <div style="flex:1;min-width:0">
+            <div style="font-size:11.5px;font-family:var(--mono);color:var(--ink-3)">${t}</div>
+            <div style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${txt}</div>
+          </div>
+          <span class="badge ${st==='Scheduled'?'b-pos':'b-accent'}"><span class="dot"></span>${st}</span>
+        </div>`).join('')}
+      <div class="mock-row" style="border-style:dashed;color:var(--ink-3);justify-content:center;font-size:12.5px">${ic('plus','ico-sm')} 17 more networks</div>
+    </div>`;
+
+  // Platforms strip; a green dot marks the networks that publish today.
+  document.getElementById('logos').innerHTML = PLATS.map(p => {
+    const b = BRAND[p]; if (!b) return '';
+    const live = LIVE.has(p);
+    return `<span class="pl pl-lg${live?' live':''}" title="${b.name}${live?' · live now':' · coming soon'}" style="background:${b.bg}">${b.svg}</span>`;
+  }).join('');
+
+  // Features.
+  document.getElementById('feats').innerHTML = [
+    ['layers','Adaptive posts','Write once. SocioPost trims for X, expands for LinkedIn, adds hashtags for Instagram and flags where an image or video is needed.'],
+    ['spark','Write in your voice','Set your brand voice once and let SocioPost draft a fresh week of posts for you to review, edit and schedule.'],
+    ['image','On-brand images','Generate visuals that match each post, sized for the network, right from the composer.'],
+    ['calendar','Schedule once','Put everything on one calendar. SocioPost publishes on time, retries when a network hiccups and shows you what went out.'],
+    ['key','Bring your own AI','Use the built-in AI, or connect your own Claude, ChatGPT or Gemini key and pay your provider directly.'],
+    ['refresh','Put it on autopilot','Turn new blog or RSS items into posts automatically, and re-share your best evergreen posts on a rotation.'],
+  ].map(([i,h,p])=>`<div class="feat"><div class="fi">${ic(i)}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
+
+  document.getElementById('bizChecks').innerHTML = [
+    'Unlimited scheduled posts and connected accounts',
+    'Workspaces for every brand you manage',
+    '25+ team seats and priority support',
+  ].map(t=>`<li>${ic('check')}<span>${t}</span></li>`).join('');
+
+  // ---------- Pricing (live data from /api/plans) ----------
   let PAYMENTS_ON = false;
-  async function loadConfig(){ try{ PAYMENTS_ON = !!(await (await fetch("/api/public/config")).json()).paymentsEnabled; }catch{ PAYMENTS_ON = false; } }
-
-  // Pricing: load subscription plans + lifetime tiers, render by selected view.
-  const fmtPrice = (cents) => "$" + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
+  async function loadConfig(){ try{ PAYMENTS_ON = !!(await (await fetch('/api/public/config')).json()).paymentsEnabled; }catch{ PAYMENTS_ON = false; } }
   const PRICING = { plans: [], ltds: [] };
-  let VIEW = "monthly";
-  const POPULAR = "growth"; // the recommended plan, highlighted as "Most popular"
-  const num = (n) => Number(n||0).toLocaleString();
+  let BILLING = 'monthly';
+  const POPULAR = 'growth';
+  const CAPTIONS = { free:'Try it with one account', solo:'For one person, one brand', starter:'Creators getting started', creator:'Growing creators', growth:'Growing businesses', agency:'Agencies and teams', enterprise:'Custom limits for large teams' };
+  const LTD_CAPTIONS = ['Posting plus economy AI', 'More accounts and AI for growing brands', 'Room for clients and a small team'];
+  const num = n => Number(n||0).toLocaleString();
+  const money = cents => '$' + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
 
-  async function loadPricing(){
-    await loadConfig();
-    const sub = document.getElementById("pricingSub");
-    if(!PAYMENTS_ON && sub) sub.textContent = "We're still building — plans open at launch. Join the waitlist and we'll email you the moment they do.";
-    try{
-      const data = await (await fetch("/api/plans")).json();
-      PRICING.plans = (data.plans||[]).filter(p=>p.active!==false);
-      PRICING.ltds = data.ltds||[];
-    }catch(e){ /* leave empty; render shows a fallback */ }
-    renderPricing();
+  function renderSeg(){
+    const hasAnnual = PRICING.plans.some(p => p.annualPrice > 0);
+    const opts = hasAnnual ? [['monthly','Monthly'],['annual','Annual · 2 months free']] : [['monthly','Monthly']];
+    document.getElementById('billSeg').innerHTML = opts.map(([k,l])=>`<button type="button" class="${BILLING===k?'on':''}" onclick="setBilling('${k}')">${l}</button>`).join('');
   }
-
-  function setPricing(view){
-    VIEW = view;
-    document.querySelectorAll("#pToggle button").forEach(b=>b.classList.toggle("on", b.dataset.view===view));
-    renderPricing();
-  }
-  window.setPricing = setPricing;
+  function setBilling(b){ BILLING = b; renderSeg(); renderPlans(); }
+  window.setBilling = setBilling;
 
   function planCard(p){
-    const custom = p.key === "enterprise" || (p.features && p.features.custom);
-    const free = p.key === "free";
+    const custom = p.key === 'enterprise' || (p.features && p.features.custom);
+    const free = p.key === 'free';
     const feat = p.key === POPULAR;
-    const priceHtml = custom ? `Custom` : (free ? `Free` : `${fmtPrice(p.monthlyPrice)} <small>/mo</small>`);
+    const annual = BILLING === 'annual' && p.annualPrice > 0;
+    const amt = custom ? 'Custom' : free ? '$0' : annual ? money(Math.round(p.annualPrice/12)) : money(p.monthlyPrice);
+    const sub = custom ? '' : free ? 'forever' : annual ? '/mo billed yearly' : '/mo';
     const cta = free
-      ? `<a class="btn btn-primary" href="/app">Start free</a>`
+      ? `<a class="btn btn-secondary btn-full" href="/app">Start free</a>`
       : custom
-        ? `<a class="btn btn-ghost" href="#contact">Contact us</a>`
-        : `<a class="btn ${feat?'btn-primary':'btn-ghost'}" href="#waitlist">${PAYMENTS_ON?`Choose ${p.name}`:'Notify me at launch'}</a>`;
-    return `<div class="tier ${feat?'feat':''}">
-      <h3>${p.name}</h3>
-      <div class="price">${priceHtml}</div>
+        ? `<a class="btn btn-secondary btn-full" href="#contact">Contact us</a>`
+        : `<a class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" href="#waitlist">${PAYMENTS_ON?`Choose ${p.name}`:'Notify me at launch'}</a>`;
+    return `<div class="price ${feat?'feat-plan':''}">
+      <div class="price-name">${p.name}${feat?`<span class="badge b-accent"><span class="dot"></span>Popular</span>`:''}</div>
+      <div class="price-amt">${amt}<small> ${sub}</small></div>
+      <div class="price-desc">${CAPTIONS[p.key]||''}</div>
       <ul>
-        <li><b>${custom?'Unlimited':num(p.adaptivePosts)}</b> adaptive posts / month</li>
-        <li><b>${custom?'Unlimited':num(p.maxAccounts)}</b> connected accounts</li>
-        <li><b>${num(p.maxUsers)}</b> team seat${p.maxUsers>1?'s':''}</li>
-        <li><b>${custom?'Custom':num(p.monthlyUnits)}</b> AI credits / month</li>
-        <li>${p.premiumModels?'Premium + economy AI':'Economy AI text'}</li>
-        <li>Up to <b>20</b> networks</li>
+        <li>${ic('check')} ${custom?'Unlimited':num(p.maxAccounts)} account${p.maxAccounts>1||custom?'s':''}</li>
+        <li>${ic('check')} ${custom?'Unlimited':num(p.adaptivePosts)} adaptive posts / mo</li>
+        <li>${ic('check')} ${custom?'Custom':num(p.monthlyUnits)} AI credits / mo</li>
+        <li>${ic('check')} ${p.premiumModels?'Premium + economy AI':'Economy AI'}</li>
+        <li>${ic('check')} All 20 networks</li>
       </ul>
       ${cta}
     </div>`;
   }
-
   function ltdCard(t,i){
     const feat = i === 1;
-    return `<div class="tier ${feat?'feat':''}">
-      <h3>${t.name.replace(/^LTD /,'')}</h3>
-      <div class="price">${fmtPrice(t.oneTimePrice)} <small>one-time</small></div>
+    return `<div class="price ${feat?'feat-plan':''}">
+      <div class="price-name">${(t.name||'').replace(/^LTD /,'')} — Lifetime${feat?`<span class="badge b-accent"><span class="dot"></span>Popular</span>`:''}</div>
+      <div class="price-amt">${money(t.oneTimePrice)}<small> once</small></div>
+      <div class="price-desc">${LTD_CAPTIONS[i]||''}</div>
       <ul>
-        <li><b>${num(t.adaptivePosts)}</b> adaptive posts / month</li>
-        <li><b>${num(t.maxAccounts)}</b> connected accounts</li>
-        <li><b>${num(t.maxUsers)}</b> team seat${t.maxUsers>1?'s':''}</li>
-        <li><b>${num(t.monthlyUnits)}</b> AI credits / month</li>
-        <li><b>${num(t.storedMedia)}</b> saved media</li>
-        <li>Pay once · yours for life</li>
+        <li>${ic('check')} ${num(t.maxAccounts)} accounts · ${num(t.maxWorkspaces)} workspaces</li>
+        <li>${ic('check')} ${num(t.adaptivePosts)} adaptive posts / mo</li>
+        <li>${ic('check')} ${num(t.monthlyUnits)} AI credits / mo</li>
+        <li>${ic('check')} ${num(t.maxUsers)} team seat${t.maxUsers>1?'s':''} · all 20 networks</li>
       </ul>
       ${PAYMENTS_ON
-        ? `<button class="btn ${feat?'btn-primary':'btn-ghost'}" onclick="preorder('${t.key}','${(t.name||'').replace(/'/g,"")}')">Get it for life</button>`
-        : `<a class="btn ${feat?'btn-primary':'btn-ghost'}" href="#waitlist">Notify me at launch</a>`}
+        ? `<button type="button" class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" onclick="preorder('${t.key}','${(t.name||'').replace(/'/g,'')}')">Get it for life</button>`
+        : `<a class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" href="#waitlist">Notify me at launch</a>`}
     </div>`;
   }
-
-  function renderPricing(){
-    const el = document.getElementById("tiers");
-    const note = document.getElementById("payNote");
-    if(VIEW === "lifetime"){
-      if(note) note.style.display = PAYMENTS_ON ? "block" : "none";
-      if(!PRICING.ltds.length){ el.innerHTML = '<p style="color:var(--mute)">Lifetime deals open soon — join the waitlist below.</p>'; return; }
-      el.innerHTML = PRICING.ltds.map(ltdCard).join("");
-    } else {
-      if(note) note.style.display = "none";
-      if(!PRICING.plans.length){ el.innerHTML = '<p style="color:var(--mute)">Plans open soon — join the waitlist below.</p>'; return; }
-      el.innerHTML = PRICING.plans.map(planCard).join("");
-    }
+  function renderPlans(){
+    const el = document.getElementById('tiers');
+    el.innerHTML = PRICING.plans.length ? PRICING.plans.map(planCard).join('') : '<p class="muted3">Plans open soon. Join the waitlist below.</p>';
+  }
+  function renderLtds(){
+    const el = document.getElementById('ltds');
+    el.innerHTML = PRICING.ltds.length ? PRICING.ltds.map(ltdCard).join('') : '<p class="muted3">Lifetime deals open soon. Join the waitlist below.</p>';
+    document.getElementById('payNote').style.display = PAYMENTS_ON && PRICING.ltds.length ? 'block' : 'none';
+  }
+  async function loadPricing(){
+    await loadConfig();
+    if(!PAYMENTS_ON) document.getElementById('pricingSub').textContent = "Plans open at launch. Join the waitlist and we'll email you the moment they do. Every plan includes all 20 networks.";
+    try{
+      const data = await (await fetch('/api/plans')).json();
+      PRICING.plans = (data.plans||[]).filter(p=>p.active!==false);
+      PRICING.ltds = data.ltds||[];
+    }catch(e){ /* leave empty; the render shows a fallback */ }
+    renderSeg(); renderPlans(); renderLtds();
   }
   loadPricing();
 
   // Pre-order: ask for email, create a Razorpay order, open checkout.
   // (Only reachable when payments are enabled; otherwise the server returns 503.)
   async function preorder(tier, name){
-    if(!PAYMENTS_ON){ alert("Pre-orders aren't open yet — we're still building. Join the waitlist and we'll email you."); location.hash = "#waitlist"; return; }
+    if(!PAYMENTS_ON){ alert("Pre-orders aren't open yet. Join the waitlist and we'll email you."); location.hash = '#waitlist'; return; }
     const email = prompt(`Enter your email to pre-order ${name} (your lifetime code is emailed after payment):`);
     if(!email) return;
     try{
-      const res = await fetch("/api/public/preorder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,tier})});
+      const res = await fetch('/api/public/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,tier})});
       const r = await res.json();
-      if(r.disabled){ alert(r.message || "Pre-orders aren't open yet. You're on the list."); location.hash = "#waitlist"; return; }
-      if(r.simulated){ alert("Checkout is in test mode (no live Razorpay keys yet). In production this opens payment and emails your code."); return; }
-      if(r.provider==="razorpay" && r.orderId && window.Razorpay){
+      if(r.disabled){ alert(r.message || "Pre-orders aren't open yet. You're on the list."); location.hash = '#waitlist'; return; }
+      if(r.simulated){ alert('Checkout is in test mode (no live Razorpay keys yet). In production this opens payment and emails your code.'); return; }
+      if(r.provider==='razorpay' && r.orderId && window.Razorpay){
         new window.Razorpay({
           key:r.keyId, order_id:r.orderId, amount:r.amount, currency:r.currency,
-          name:"SocioPost", description:r.name, prefill:{email},
-          handler:()=>alert("Payment received! Check your email for your lifetime redeem code.")
+          name:'SocioPost', description:r.name, prefill:{email},
+          handler:()=>alert('Payment received! Check your email for your lifetime redeem code.')
         }).open();
       } else { alert("Couldn't start checkout. Please try the waitlist instead."); }
-    }catch(e){ alert("Something went wrong starting checkout. Please join the waitlist."); }
+    }catch(e){ alert('Something went wrong starting checkout. Please join the waitlist.'); }
   }
   window.preorder = preorder;
 
-  // Waitlist submit.
   // Business enquiry -> /api/public/enquiry (stored + emailed to admin).
-  document.getElementById("bizForm").addEventListener("submit", async (e)=>{
+  document.getElementById('bizForm').addEventListener('submit', async (e)=>{
     e.preventDefault();
-    var out = document.getElementById("bizMsgOut");
-    out.style.color = "var(--muted)"; out.textContent = "Sending…";
+    const out = document.getElementById('bizMsgOut');
+    out.style.color = 'var(--ink-3)'; out.textContent = 'Sending…';
     try{
-      var res = await fetch("/api/public/enquiry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-        name:document.getElementById("bizName").value, email:document.getElementById("bizEmail").value,
-        company:document.getElementById("bizCompany").value, seats:document.getElementById("bizSeats").value,
-        message:document.getElementById("bizMsg").value, source:"app-landing"
+      const res = await fetch('/api/public/enquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        name:document.getElementById('bizName').value, email:document.getElementById('bizEmail').value,
+        company:document.getElementById('bizCompany').value, seats:document.getElementById('bizSeats').value,
+        message:document.getElementById('bizMsg').value, source:'app-landing'
       })});
       if(!res.ok) throw new Error();
-      out.style.color = "#0f9d58"; out.textContent = "Thanks — we'll be in touch soon.";
-      document.getElementById("bizForm").reset();
-    }catch(_){ out.style.color = "#c0392b"; out.textContent = "Couldn't send — please email us directly."; }
+      out.style.color = 'var(--pos)'; out.textContent = "Thanks, we'll be in touch soon.";
+      document.getElementById('bizForm').reset();
+    }catch(_){ out.style.color = 'var(--neg)'; out.textContent = "Couldn't send. Please email us directly."; }
   });
 
-  document.getElementById("wlForm").addEventListener("submit", async (e)=>{
+  // Waitlist submit.
+  document.getElementById('wlForm').addEventListener('submit', async (e)=>{
     e.preventDefault();
-    const email = document.getElementById("wlEmail").value.trim();
-    const msg = document.getElementById("wlMsg");
-    msg.className = "msg"; msg.textContent = "Joining…";
+    const email = document.getElementById('wlEmail').value.trim();
+    const msg = document.getElementById('wlMsg');
+    msg.className = 'msg'; msg.textContent = 'Joining…';
     try{
-      const res = await fetch("/api/public/waitlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,source:"landing"})});
+      const res = await fetch('/api/public/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,source:'landing'})});
       if(!res.ok) throw new Error();
-      msg.className = "msg ok"; msg.textContent = "You're on the list! We'll email you when early access opens.";
-      document.getElementById("wlEmail").value = "";
-    }catch(_){ msg.className = "msg err"; msg.textContent = "Couldn't join right now — please try again."; }
+      msg.className = 'msg ok'; msg.textContent = "You're on the list! We'll email you when early access opens.";
+      document.getElementById('wlEmail').value = '';
+    }catch(_){ msg.className = 'msg err'; msg.textContent = "Couldn't join right now. Please try again."; }
   });
 </script>
 <script src="/track.js" defer></script>
