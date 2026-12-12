@@ -505,7 +505,7 @@ function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
       <div class="card">${state.genImg?`<img src="${state.genImg}" style="width:100%;border-radius:var(--r-sm);border:1px solid var(--line)"><div class="chips mt3"><button class="btn btn-secondary btn-sm" onclick="genImage()">${ic('refresh','ico-sm')} Regenerate</button></div>`:comingSoon('image','Your image appears here','Describe what you want and generate.')}</div>
     </div>
   </div></div>`; }
-async function genImage(){ await guard(async()=>{ toast('Generating','Creating your image…','info'); const r=await API.aiImage({prompt:(document.getElementById('img_prompt').value||'').trim()}); state.genImg=r.url; state.credits=await API.aiCredits(); render(); }); }
+async function genImage(){ await guard(async()=>{ const tier=(creditVals().adv>0)?'advanced':'economy'; toast('Generating',tier==='advanced'?'Creating with Nano Banana 2…':'Creating your image…','info'); const r=await API.aiImage({prompt:(document.getElementById('img_prompt').value||'').trim(), tier}); state.genImg=r.url; state.credits=await API.aiCredits(); render(); }); }
 
 // ---------- calendar / queue ----------
 function Calendar(){

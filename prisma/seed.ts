@@ -168,9 +168,10 @@ async function main() {
     // OpenAI image rows kept but DISABLED (not using OpenAI for now, per product choice).
     { providerId: openai.id, key: "gpt-image-2.5-sunburst-eco", kind: "image", tier: "economy", perImageUsd: 0.006, enabled: false },
     { providerId: openai.id, key: "gpt-image-2.5-sunburst-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.053, enabled: false },
-    // Live image model = Google Nano Banana 2 (Gemini 3.1 Flash Image), via generateContent.
-    // Economy = low quality, advanced = high quality (set by render quality in the provider).
-    { providerId: google.id, key: "gemini-3.1-flash-image-eco", kind: "image", tier: "economy", perImageUsd: 0.02, enabled: true },
+    // Live image models (Google), tiered by plan:
+    //   economy (cheap plans) = Nano Banana 2 Lite (gemini-3.1-flash-lite-image) — fastest/cheapest.
+    //   advanced (premium plans) = Nano Banana 2 (gemini-3.1-flash-image) — the full workhorse.
+    { providerId: google.id, key: "gemini-3.1-flash-lite-image-eco", kind: "image", tier: "economy", perImageUsd: 0.01, enabled: true },
     { providerId: google.id, key: "gemini-3.1-flash-image-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.04, enabled: true },
   ];
   for (const m of models) {
