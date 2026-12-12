@@ -131,7 +131,7 @@ const state = {
   accounts:[], credits:{}, platforms:[], plans:[], addons:[], posts:[],
   calView:'month', scheduledTab:'upcoming', socialTab:'connected', profileTab:'profile', adminTab:'overview',
   modal:null, connectPlat:'bs',
-  composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, aiText:'', aiBusy:false, genImg:null,
+  composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, aiText:'', aiBusy:false, genImg:null, editingId:null,
   admin:{users:[],codes:[],usage:[],enquiries:[]},
   brand:null, brandDrafts:[], brandBusy:false,
 };
@@ -145,7 +145,8 @@ function mapPost(p){
   const sm={done:'published',scheduled:'scheduled',draft:'draft',failed:'failed',publishing:'publishing',queued:'scheduled'};
   const sched=dz.map(d=>d.scheduledAt).filter(Boolean).map(s=>new Date(s));
   const when = sched.length? new Date(Math.min(...sched.map(d=>d.getTime()))) : (p.createdAt?new Date(p.createdAt):null);
-  return {id:p.id, text:p.sharedText||'', plat:plats.length?plats:['ig'], status:sm[p.status]||p.status, at:when?fmtDT(when):null, when};
+  const dests=dz.map(d=>({accountId:String(d.socialAccountId||(d.socialAccount&&d.socialAccount.id)||''), text:d.text||''})).filter(x=>x.accountId);
+  return {id:p.id, text:p.sharedText||'', plat:plats.length?plats:['ig'], status:sm[p.status]||p.status, at:when?fmtDT(when):null, when, dests};
 }
 async function loadData(){
   const [me,accounts,credits,platforms,plansResp,posts]=await Promise.all([
@@ -285,7 +286,7 @@ function Dashboard(){
   const sched=state.posts.filter(p=>p.status==='scheduled'),pub=state.posts.filter(p=>p.status==='published'),fail=state.posts.filter(p=>p.status==='failed');
   const hr=new Date().getHours(),cv=creditVals(),name=(state.user&&state.user.name||'there').split(' ')[0];
   const conn=state.accounts.filter(a=>a.status==='connected');
-  return Topbar('Dashboard',`<button class="btn btn-primary btn-sm" onclick="navigate('compose')">${ic('edit','ico-sm')} New post</button>`)+`
+  return Topbar('Dashboard',`<button class="btn btn-primary btn-sm" onclick="newPost()">${ic('edit','ico-sm')} New post</button>`)+`
   <div class="content"><div class="wrap">
     <div class="note mb3">${ic('globe')}<span><b>Live now:</b> Bluesky, Mastodon, Telegram, Discord, WordPress & LINE publish for real. Connect them under Accounts — more networks activate as approvals land.</span></div>
     ${PageHead(`Good ${hr<12?'morning':hr<18?'afternoon':'evening'}, ${name}`,`${sched.length} scheduled · ${fail.length?fail.length+' need a look':'nothing stuck'}.`)}
@@ -365,6 +366,7 @@ function Compose(){
   return Topbar('Compose')+`
   <div class="content"><div class="wrap">
     ${PageHead('Compose','Write once, tailor per network, publish for real to your connected accounts.')}
+    ${state.editingId?`<div class="note mb3" style="border-color:var(--accent);background:#eef1ff"><span class="flex ac gap2" style="flex:1">${ic('edit')}<span>Editing a draft — saving updates it; scheduling or publishing converts it.</span></span><button class="btn btn-ghost btn-sm" onclick="cancelEdit()">Cancel</button></div>`:''}
     ${!connAccts().length?`<div class="note mb3">${ic('alert')}<span>No connected accounts yet. <a onclick="navigate('accounts')" style="color:var(--accent-ink);font-weight:600">Connect a network →</a></span></div>`:''}
     <div class="g-7-5">
       <div>
@@ -409,12 +411,35 @@ function toggleAllAccounts(){ const all=connAccts().map(a=>a.id); state.composeA
 function destList(){ return state.composeAccounts.map(id=>{ const vt=state.variants[id]; const d={accountId:String(id)}; if(vt!=null&&vt!==state.composeText)d.text=vt; return d; }); }
 async function doValidate(){ if(!state.composeAccounts.length)return toast('Pick an account','',''); await guard(async()=>{ const r=await API.validatePost({sharedText:state.composeText||'', destinations:state.composeAccounts.map(id=>({accountId:String(id),text:state.variants[id]!=null?state.variants[id]:undefined,mediaCount:0}))});
   const box=document.getElementById('c_vres'); box.innerHTML=`<div style="margin:10px 0">${r.results.map(x=>`<div class="flex ac gap2" style="padding:6px 0;border-top:1px solid var(--line)"><span class="badge ${x.ok?'b-pos':'b-neg'}"><span class="dot"></span>${x.ok?'OK':'Blocked'}</span><span class="tsm">${esc(x.platform||'')} ${esc(x.handle||'')}</span></div>${(x.errors||[]).map(e=>`<div class="txs" style="color:var(--neg);padding-left:2px">✕ ${esc(e)}</div>`).join('')}${(x.warnings||[]).map(w=>`<div class="txs" style="color:var(--warn);padding-left:2px">⚠ ${esc(w)}</div>`).join('')}`).join('')}</div>`; }); }
+function newPost(){ state.editingId=null; state.composeText=''; state.variants={}; state.composeTarget='all'; navigate('compose'); }
+function editDraft(id){ const p=(state.posts||[]).find(x=>String(x.id)===String(id)); if(!p)return;
+  state.editingId=id; state.composeText=p.text||''; state.composeTarget='all'; state.variants={};
+  const conn=connAccts().map(a=>String(a.id));
+  state.composeAccounts=(p.dests||[]).map(d=>d.accountId).filter(a=>conn.includes(String(a)));
+  if(!state.composeAccounts.length&&conn.length)state.composeAccounts=[conn[0]];
+  (p.dests||[]).forEach(d=>{ if(d.text&&d.text!==p.text&&state.composeAccounts.includes(d.accountId))state.variants[d.accountId]=d.text; });
+  navigate('compose'); toast('Editing draft','Make your changes and save.','info'); }
+function cancelEdit(){ state.editingId=null; state.composeText=''; state.variants={}; state.composeTarget='all'; navigate('scheduled'); state.scheduledTab='drafts'; render(); }
+async function deleteDraft(id){ if(!confirm('Delete this draft? This cannot be undone.'))return; await guard(async()=>{ await API.deletePost(id); state.posts=(await API.posts()).map(mapPost); toast('Deleted','Draft removed.','success'); render(); }); }
 async function doPost(action){ if(!state.composeAccounts.length)return toast('Pick an account','','');
   const dests=destList();
   if(action!=='draft'){ const cap=planCap(); if(cap>0){ const outs=[state.composeText||'',...state.composeAccounts.map(id=>state.variants[id]!=null?state.variants[id]:(state.composeText||''))]; const longest=outs.reduce((m,x)=>Math.max(m,(x||'').length),0); if(longest>cap)return toast('Over plan limit',`This post is ${longest} characters — your plan allows ${cap} characters per post. Shorten it or upgrade.`,'warning'); } }
   if(action==='schedule'){ const d=document.getElementById('c_date').value,ti=document.getElementById('c_time').value||'09:00'; if(!d)return toast('Pick a date','Choose a date to schedule.','warning'); const iso=new Date(`${d}T${ti}`).toISOString(); dests.forEach(x=>x.scheduledAt=iso); }
-  await guard(async()=>{ await API.createPost({sharedText:state.composeText||'', action, destinations:dests}); toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':'', 'success');
-    state.composeText=''; state.variants={}; state.composeTarget='all'; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); navigate('scheduled'); pollPosts(); }); }
+  const editId=state.editingId;
+  await guard(async()=>{
+    if(editId && action==='draft'){
+      await API.updatePost(editId, {sharedText:state.composeText||'', destinations:dests});
+      toast('Draft updated','Your changes are saved.','success');
+    } else {
+      await API.createPost({sharedText:state.composeText||'', action, destinations:dests});
+      // Editing a draft then scheduling/publishing: remove the original draft.
+      if(editId) try{ await API.deletePost(editId); }catch(e){}
+      toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':'', 'success');
+    }
+    state.editingId=null; state.composeText=''; state.variants={}; state.composeTarget='all';
+    state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits();
+    if(editId&&action==='draft')state.scheduledTab='drafts';
+    navigate('scheduled'); pollPosts(); }); }
 
 // ---------- AI ----------
 function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
@@ -439,7 +464,7 @@ function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
   </div></div>`; }
 async function genAI(){ if(state.aiBusy)return; state.aiBusy=true; render(); await guard(async()=>{ const prompt=(document.getElementById('ai_topic').value||'').trim(); const net=document.getElementById('ai_net').value; const tone=document.getElementById('ai_tone').value; const prem=document.getElementById('ai_prem')&&document.getElementById('ai_prem').checked; const r=await API.aiText({prompt:`Write a ${tone.toLowerCase()} ${platName(net)} post. ${prompt}`, tier:prem?'premium':'economy'}); state.aiText=r.text||''; state.credits=await API.aiCredits(); }); state.aiBusy=false; render(); }
 async function rewriteAI(action){ if(!state.aiText)return; await guard(async()=>{ const map={short:'Rewrite this social post shorter while keeping the key message. Return only the post:',long:'Expand this social post with a bit more detail and a stronger hook. Return only the post:',improve:'Improve the clarity and impact of this social post. Return only the post:',tags:'Add 4-6 relevant hashtags to the end of this social post, keeping the rest unchanged. Return only the post:'}; const r=await API.aiText({prompt:`${map[action]||map.improve}\n\n${state.aiText}`,tier:'economy'}); state.aiText=r.text||state.aiText; state.credits=await API.aiCredits(); render(); }); }
-function sendToCompose(){ state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
+function sendToCompose(){ state.editingId=null; state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
 function copyText(){ try{navigator.clipboard&&navigator.clipboard.writeText(state.aiText);}catch(e){} toast('Copied',''); }
 // ---------- bring-your-own AI key ----------
 const BYOK_META = {
@@ -488,7 +513,7 @@ function Calendar(){
   let first=new Date(y,m,1).getDay(); first=(first+6)%7; const dim=new Date(y,m+1,0).getDate();
   const byDay={}; state.posts.forEach(p=>{ if(p.when&&p.when.getFullYear()===y&&p.when.getMonth()===m){ const d=p.when.getDate(); (byDay[d]=byDay[d]||[]).push(p);} });
   const evCls={scheduled:'ev-sched',published:'ev-pub',draft:'ev-draft',failed:'ev-fail',publishing:'ev-sched'};
-  return Topbar('Calendar',`<button class="btn btn-primary btn-sm" onclick="navigate('compose')">${ic('plus','ico-sm')} New post</button>`)+`
+  return Topbar('Calendar',`<button class="btn btn-primary btn-sm" onclick="newPost()">${ic('plus','ico-sm')} New post</button>`)+`
   <div class="content"><div class="wrap">
     ${PageHead(`${today.toLocaleString('default',{month:'long'})} ${y}`,'Your posts by scheduled or created date.')}
     <div class="flex ac gap2 mb3 wrap-f">${[['ev-sched','b-accent','Scheduled'],['ev-pub','b-pos','Published'],['ev-draft','b-gray','Draft'],['ev-fail','b-neg','Failed']].map(([c,b,l])=>`<span class="badge ${b}"><span class="dot"></span>${l}</span>`).join('')}</div>
@@ -501,12 +526,14 @@ function Calendar(){
 function Scheduled(){
   const tab=state.scheduledTab, fmap={upcoming:'scheduled',past:'published',failed:'failed',drafts:'draft'};
   const list=state.posts.filter(p=>p.status===fmap[tab]||(tab==='upcoming'&&p.status==='publishing'));
-  return Topbar('Queue',`<button class="btn btn-primary btn-sm" onclick="navigate('compose')">${ic('plus','ico-sm')} New post</button>`)+`
+  return Topbar('Queue',`<button class="btn btn-primary btn-sm" onclick="newPost()">${ic('plus','ico-sm')} New post</button>`)+`
   <div class="content"><div class="wrap">
     ${PageHead('Queue','Everything scheduled, published, stuck, or still a draft.')}
     <div class="tabs">${[['upcoming','clock','Upcoming'],['past','checkCircle','Published'],['failed','alert','Failed'],['drafts','file','Drafts']].map(([t,i,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.scheduledTab='${t}';render()">${ic(i)} ${l}</div>`).join('')}</div>
     ${list.length?list.map(p=>`<div class="q"><div class="q-when">${p.at?`<div class="q-date">${p.at.slice(5,10)}</div><div class="q-time">${p.at.slice(11)}</div>`:`<div class="q-time">No date</div>`}</div>
-      <div class="q-body"><div class="q-text" style="-webkit-line-clamp:3">${esc(p.text||'(no caption)')}</div><div class="q-meta">${p.plat.map(x=>plat(x,'pl-sm')).join('')}</div></div>
+      <div class="q-body"><div class="q-text" style="-webkit-line-clamp:3">${esc(p.text||'(no caption)')}</div><div class="q-meta">${p.plat.map(x=>plat(x,'pl-sm')).join('')}</div>
+        ${(p.status==='draft'||p.status==='failed')?`<div class="flex gap2 mt2">${p.status==='draft'?`<button class="btn btn-ghost btn-sm" onclick="editDraft('${p.id}')">${ic('edit','ico-sm')} Edit</button>`:''}<button class="btn btn-ghost btn-sm" onclick="deleteDraft('${p.id}')">${ic('trash','ico-sm')} Delete</button></div>`:''}
+      </div>
       <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">${badge(p.status)}</div></div>`).join('')
     :comingSoon(tab==='upcoming'?'clock':tab==='past'?'checkCircle':tab==='failed'?'alert':'file','Nothing here yet',tab==='upcoming'?'Schedule a post to see it here.':'This list is empty.')}
   </div></div>`;
@@ -585,7 +612,7 @@ function brandForm(){ const g=id=>{const el=document.getElementById(id);return e
 async function brandSave(){ await guard(async()=>{ state.brand=await API.brandSave(brandForm()); toast('Saved','Brand profile updated.','success'); render(); }); }
 async function brandAnalyze(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy=true; render(); const r=await API.brandAnalyze(); state.brand=await API.brandGet(); toast('Voice ready','Your brand voice summary is updated.','success'); }); state.brandBusy=false; render(); }
 async function brandGenerate(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy=true; render(); const r=await API.brandGenerate({}); state.brandDrafts=r.drafts||[]; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); toast('Drafts ready',`Generated ${r.count} draft${r.count===1?'':'s'}.`,'success'); }); state.brandBusy=false; render(); }
-function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.composeText=d.text; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
+function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.editingId=null; state.composeText=d.text; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
 
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
@@ -686,6 +713,7 @@ window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=tog
 window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal;
 window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost;
+window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
 window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
 window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.contactUs=contactUs; window.admSetDays=admSetDays;
 window.brandSave=brandSave; window.brandAnalyze=brandAnalyze; window.brandGenerate=brandGenerate; window.brandToCompose=brandToCompose;

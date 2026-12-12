@@ -137,6 +137,53 @@ postsRouter.post("/:id/retry", canPublish, async (req, res) => {
   res.json({ retried: toRetry.length });
 });
 
+// Edit a draft in place: update its shared text and destinations. Drafts only —
+// scheduled/published/publishing posts are not edited here.
+const editSchema = z.object({
+  sharedText: z.string().max(20000),
+  destinations: z
+    .array(z.object({ accountId: z.string(), text: z.string().max(20000).optional(), mediaKeys: z.array(z.string()).optional() }))
+    .min(1),
+});
+postsRouter.patch("/:id", validate(editSchema), async (req, res) => {
+  const b = req.body as z.infer<typeof editSchema>;
+  const post = await prisma.post.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId! } });
+  if (!post) throw new AppError(404, "Post not found");
+  if (post.status !== "draft") throw new AppError(400, "Only drafts can be edited here.");
+
+  const accountIds = b.destinations.map((d) => d.accountId);
+  const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId } });
+  if (accounts.length !== new Set(accountIds).size) throw new AppError(400, "One or more accounts are invalid for this workspace");
+
+  await prisma.$transaction([
+    prisma.postDestination.deleteMany({ where: { postId: post.id } }),
+    prisma.post.update({
+      where: { id: post.id },
+      data: {
+        sharedText: b.sharedText,
+        destinations: {
+          create: b.destinations.map((d) => ({ socialAccountId: d.accountId, text: d.text ?? "", mediaKeys: d.mediaKeys ?? [], status: "DRAFT" })),
+        },
+      },
+    }),
+  ]);
+  const updated = await prisma.post.findUnique({ where: { id: post.id }, include: { destinations: true } });
+  res.json(updated);
+});
+
+// Delete a draft or a failed post (and its destinations). Live/scheduled posts
+// are protected so nothing in flight is removed by accident.
+postsRouter.delete("/:id", async (req, res) => {
+  const post = await prisma.post.findFirst({ where: { id: req.params.id, workspaceId: req.workspaceId! } });
+  if (!post) throw new AppError(404, "Post not found");
+  if (post.status !== "draft" && post.status !== "failed") throw new AppError(400, "Only drafts or failed posts can be deleted.");
+  await prisma.$transaction([
+    prisma.postDestination.deleteMany({ where: { postId: post.id } }),
+    prisma.post.delete({ where: { id: post.id } }),
+  ]);
+  res.json({ ok: true });
+});
+
 // Publish a single destination immediately (used by "Publish now" on one account).
 postsRouter.post("/destination/:destId/publish", canPublish, async (req, res) => {
   const dest = await prisma.postDestination.findFirst({

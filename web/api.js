@@ -51,6 +51,8 @@ const API = (() => {
     brandGenerate: (b) => req("POST", "/brand/generate", b || {}),
     validatePost: (b) => req("POST", "/posts/validate", b),
     createPost: (b) => req("POST", "/posts", b),
+    updatePost: (id, b) => req("PATCH", `/posts/${id}`, b),
+    deletePost: (id) => req("DELETE", `/posts/${id}`),
     specs: () => req("GET", "/posts/specs"),
     mediaSign: (b) => req("POST", "/media/sign", b),
     mediaRegister: (b) => req("POST", "/media/register", b),
