@@ -74,29 +74,50 @@ async function main() {
   }
 
   // ---- Subscription plans ----
+  // Priced to give more than socialpost.ai and Postly at every paid tier (Dec 2026 comparison).
+  // Allowances are sized so gross margin stays above ~70% even if a customer uses ALL of it,
+  // on Claude Haiku 5.5 / Sonnet 5.5 rates. One "AI post" ~ 2,000 input + 800 output tokens.
+  // Scheduling/publishing runs on the platforms' free APIs, so paid plans get it unlimited
+  // (fair use; X still needs the workspace's own keys). AI text, images and storage are metered.
+  const UNL_POSTS = 100000; // adaptivePosts >= this renders as "Unlimited scheduling"
+  const UNL_UNITS = 1000000;
+  const tok = (aiPosts: number) => ({ i: BigInt(aiPosts * 2000), o: BigInt(aiPosts * 800) });
+  const plan = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; prem: number; eco: number; adv: number; gb: number; chars: number; media: number; posts: number; units: number; order: number; features?: any }) => {
+    const e = tok(o.ai - o.prem), pr = tok(o.prem);
+    return {
+      key: o.key, name: o.name, monthlyPrice: o.price, annualPrice: o.price * 10, // annual = 2 months free
+      maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, adaptivePosts: o.posts,
+      textInTokens: e.i, textOutTokens: e.o, premiumTextInTokens: pr.i, premiumTextOutTokens: pr.o,
+      economyImages: o.eco, advancedImages: o.adv, premiumModels: o.prem > 0, storageMb: o.gb * 1000,
+      maxPostChars: o.chars, storedMedia: o.media, displayOrder: o.order, ...(o.features ? { features: o.features } : {}),
+    };
+  };
   const plans = [
-    { key: "free", name: "Free", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1, maxWorkspaces: 1, maxUsers: 1, monthlyUnits: 10, textInTokens: 0n, textOutTokens: 0n, economyImages: 0, advancedImages: 0, adaptivePosts: 15, maxPostChars: 1800, storedMedia: 0, premiumModels: false, storageMb: 100, displayOrder: 0 },
-    // Solo: post to ONE account, with real AI. Full-use cost ~ $1.10 at $5 (text 0.3M/0.12M Haiku + 8 eco images + infra) => ~78% margin.
-    { key: "solo", name: "Solo", monthlyPrice: 500, annualPrice: 5000, maxAccounts: 1, maxWorkspaces: 1, maxUsers: 1, monthlyUnits: 200, textInTokens: BigInt(0.3 * M), textOutTokens: BigInt(0.12 * M), economyImages: 8, advancedImages: 0, adaptivePosts: 150, maxPostChars: 2400, storedMedia: 5, premiumModels: false, storageMb: 500, displayOrder: 1 },
-    { key: "starter", name: "Starter", monthlyPrice: 900, annualPrice: 9000, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 500, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), economyImages: 20, advancedImages: 0, adaptivePosts: 400, maxPostChars: 2700, storedMedia: 10, premiumModels: false, storageMb: 1000, displayOrder: 2 },
-    { key: "creator", name: "Creator", monthlyPrice: 1900, annualPrice: 19000, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 2000, textInTokens: BigInt(1.5 * M), textOutTokens: BigInt(0.6 * M), premiumTextInTokens: BigInt(0.375 * M), premiumTextOutTokens: BigInt(0.15 * M), economyImages: 60, advancedImages: 0, adaptivePosts: 1000, maxPostChars: 3000, storedMedia: 50, premiumModels: true, storageMb: 5000, displayOrder: 3 },
-    { key: "growth", name: "Growth", monthlyPrice: 3900, annualPrice: 39000, maxAccounts: 40, maxWorkspaces: 10, maxUsers: 5, monthlyUnits: 6000, textInTokens: BigInt(3 * M), textOutTokens: BigInt(1 * M), premiumTextInTokens: BigInt(0.75 * M), premiumTextOutTokens: BigInt(0.25 * M), economyImages: 120, advancedImages: 30, adaptivePosts: 3000, maxPostChars: 5000, storedMedia: 200, premiumModels: true, storageMb: 20000, displayOrder: 4 },
-    { key: "agency", name: "Agency", monthlyPrice: 7900, annualPrice: 79000, maxAccounts: 100, maxWorkspaces: 30, maxUsers: 10, monthlyUnits: 15000, textInTokens: BigInt(6 * M), textOutTokens: BigInt(2 * M), premiumTextInTokens: BigInt(1.5 * M), premiumTextOutTokens: BigInt(0.5 * M), economyImages: 200, advancedImages: 75, adaptivePosts: 10000, maxPostChars: 10000, storedMedia: 1000, premiumModels: true, storageMb: 100000, displayOrder: 5 },
-    // Business/Enterprise: custom-priced (contact sales). Unlimited STANDARD posting
-    // (monthlyUnits is effectively uncapped — publishing via the free APIs costs ~0),
-    // while AI generation + adaptive posts stay on a large but metered allowance to
-    // protect margin. features.custom drives a "Custom" label in the UI.
-    { key: "enterprise", name: "Business", monthlyPrice: 0, annualPrice: 0, maxAccounts: 1000, maxWorkspaces: 1000, maxUsers: 25, monthlyUnits: 1000000, textInTokens: BigInt(10 * M), textOutTokens: BigInt(4 * M), premiumTextInTokens: BigInt(2.5 * M), premiumTextOutTokens: BigInt(1 * M), economyImages: 1000, advancedImages: 300, adaptivePosts: 1000000, maxPostChars: 20000, storedMedia: 5000, premiumModels: true, storageMb: 500000, features: { custom: true, unlimitedPosting: true } as any, displayOrder: 6 },
+    plan({ key: "free", name: "Free", price: 0, acc: 3, ws: 1, users: 1, ai: 30, prem: 0, eco: 5, adv: 0, gb: 5, chars: 1800, media: 10, posts: 30, units: 90, order: 0 }),
+    plan({ key: "solo", name: "Solo", price: 500, acc: 3, ws: 1, users: 1, ai: 150, prem: 0, eco: 25, adv: 0, gb: 20, chars: 2400, media: 50, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
+    plan({ key: "starter", name: "Starter", price: 900, acc: 10, ws: 3, users: 2, ai: 300, prem: 0, eco: 50, adv: 0, gb: 50, chars: 2700, media: 200, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
+    plan({ key: "creator", name: "Creator", price: 1900, acc: 25, ws: 6, users: 5, ai: 600, prem: 100, eco: 100, adv: 10, gb: 100, chars: 3000, media: 500, posts: UNL_POSTS, units: UNL_UNITS, order: 3 }),
+    plan({ key: "growth", name: "Growth", price: 3900, acc: 60, ws: 15, users: 10, ai: 1200, prem: 150, eco: 200, adv: 30, gb: 200, chars: 5000, media: 2000, posts: UNL_POSTS, units: UNL_UNITS, order: 4 }),
+    plan({ key: "agency", name: "Agency", price: 7900, acc: 150, ws: 50, users: 25, ai: 2500, prem: 350, eco: 350, adv: 80, gb: 400, chars: 10000, media: 5000, posts: UNL_POSTS, units: UNL_UNITS, order: 5 }),
+    // Business/Enterprise: custom-priced (contact sales), quoted from $199/mo. features.custom drives
+    // the "Custom" label in the UI; these are the default limits a $199 deal starts from.
+    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 500, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 800, adv: 250, gb: 1000, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
   ];
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
   }
 
-  // ---- AppSumo lifetime tiers (economy text, no included images) ----
+  // ---- Lifetime tiers (direct pre-order + AppSumo). Economy text only; images via add-ons.
+  // Net payout covers 3 years of full use with >50% margin on Haiku 5.5 rates (direct ~70%,
+  // AppSumo at a 65% payout ~55%). Neither competitor sells a lifetime plan.
+  const ltd = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; chars: number; media: number; posts: number; units: number; order: number }) => {
+    const t = tok(o.ai);
+    return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, storedMedia: o.media, displayOrder: o.order };
+  };
   const ltds = [
-    { key: "ltd_starter", name: "LTD Starter", oneTimePrice: 4900, maxAccounts: 5, maxWorkspaces: 2, maxUsers: 1, monthlyUnits: 300, textInTokens: BigInt(0.15 * M), textOutTokens: BigInt(0.06 * M), adaptivePosts: 300, maxPostChars: 1500, storedMedia: 25, displayOrder: 0 },
-    { key: "ltd_pro", name: "LTD Professional", oneTimePrice: 8900, maxAccounts: 15, maxWorkspaces: 5, maxUsers: 2, monthlyUnits: 1000, textInTokens: BigInt(0.3 * M), textOutTokens: BigInt(0.12 * M), adaptivePosts: 1000, maxPostChars: 3000, storedMedia: 100, displayOrder: 1 },
-    { key: "ltd_agency", name: "LTD Agency", oneTimePrice: 14900, maxAccounts: 40, maxWorkspaces: 15, maxUsers: 5, monthlyUnits: 2000, textInTokens: BigInt(0.6 * M), textOutTokens: BigInt(0.24 * M), adaptivePosts: 3000, maxPostChars: 5000, storedMedia: 500, displayOrder: 2 },
+    ltd({ key: "ltd_starter", name: "LTD Starter", price: 6900, acc: 10, ws: 3, users: 1, ai: 150, chars: 2700, media: 100, posts: 1000, units: 5000, order: 0 }),
+    ltd({ key: "ltd_pro", name: "LTD Professional", price: 12900, acc: 25, ws: 8, users: 3, ai: 400, chars: 3000, media: 300, posts: 3000, units: 15000, order: 1 }),
+    ltd({ key: "ltd_agency", name: "LTD Agency", price: 22900, acc: 60, ws: 20, users: 6, ai: 700, chars: 5000, media: 1000, posts: 10000, units: 50000, order: 2 }),
   ];
   for (const l of ltds) {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
@@ -110,6 +131,8 @@ async function main() {
     { key: "growth_pack", name: "Growth Pack", price: 1999, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), advancedImages: 30, adaptivePosts: 15, extraAccounts: 5, extraWorkspaces: 2, displayOrder: 3 },
     { key: "pro_pack", name: "Professional Pack", price: 3999, textInTokens: BigInt(2 * M), textOutTokens: BigInt(0.8 * M), advancedImages: 70, adaptivePosts: 40, extraAccounts: 10, extraUsers: 3, premiumModels: true, displayOrder: 4 },
     { key: "agency_pack", name: "Agency Pack", price: 6999, textInTokens: BigInt(4 * M), textOutTokens: BigInt(1.5 * M), advancedImages: 120, adaptivePosts: 100, extraAccounts: 20, extraUsers: 5, premiumModels: true, displayOrder: 5 },
+    // 100 images for $9 (Postly charges $30 for 100). ~83% margin at gpt-image-1 low quality.
+    { key: "image_pack", name: "Image Pack", price: 900, economyImages: 100, displayOrder: 6 },
   ];
   for (const a of addons) {
     await db.addOnBundle.upsert({ where: { key: a.key }, update: a, create: a });

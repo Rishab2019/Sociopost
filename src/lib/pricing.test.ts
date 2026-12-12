@@ -23,41 +23,41 @@ describe("pricing", () => {
     expect(monthlyCost(a, DEFAULT_RATES, "economy")).toBeLessThan(monthlyCost(a, DEFAULT_RATES, "premium"));
   });
 
-  it("adaptive-post allowances keep >50% margin on every paid plan", () => {
-    // An adaptive post's marginal cost is free-API publishing + a little infra.
-    // Even at a conservative $0.50 each, every plan clears >50% margin.
-    const perAdaptive = 0.5;
-    const plans = [
-      { price: 9, adaptive: 2 },
-      { price: 19, adaptive: 4 },
-      { price: 39, adaptive: 8 },
-      { price: 79, adaptive: 30 },
-    ];
-    for (const p of plans) expect(margin(p.price, p.adaptive * perAdaptive)).toBeGreaterThan(0.5);
+  it("free plan costs well under $1 a month at full use", () => {
+    // Free: 30 AI posts (2,000 in + 800 out each), 5 economy images, 5 GB, infra.
+    const cost = monthlyCost({ inTokens: 30 * 2000, outTokens: 30 * 800, economyImages: 5, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 + 5 * 0.015;
+    expect(cost).toBeLessThan(1);
   });
 
-  it("monthly plans keep >50% margin even at full economy + full premium text", () => {
-    // Worst case: a user spends BOTH their economy allowance and their (smaller,
-    // 25%) premium allowance in full, plus all images + infra + storage.
-    const infra = 0.08, r = DEFAULT_RATES;
+  it("monthly and annual plans keep >50% margin at full use of every allowance", () => {
+    // Worst case: a user spends ALL of their economy and premium text, every image,
+    // all storage, plus infra per seat and a 4.5% payment fee (Razorpay intl + GST).
+    // Allowances mirror prisma/seed.ts: one AI post = 2,000 in + 800 out tokens.
+    const infra = 0.08, r = DEFAULT_RATES, fee = 0.045;
+    const t = (posts: number) => [posts * 2000, posts * 800];
     const plans = [
-      // price, eco in/out, premium in/out, ecoImg, advImg, users, storageGb
-      { price: 19, eco: [1.5e6, 0.6e6], prem: [0.375e6, 0.15e6], eImg: 60, aImg: 0, users: 2, gb: 5 }, // Creator
-      { price: 39, eco: [3e6, 1e6], prem: [0.75e6, 0.25e6], eImg: 120, aImg: 30, users: 5, gb: 20 }, // Growth
-      { price: 79, eco: [6e6, 2e6], prem: [1.5e6, 0.5e6], eImg: 200, aImg: 75, users: 10, gb: 100 }, // Agency
+      // price, AI posts, premium AI posts, ecoImg, advImg, seats, storageGb
+      { price: 5, ai: 150, prem: 0, eImg: 25, aImg: 0, users: 1, gb: 20 }, // Solo
+      { price: 9, ai: 300, prem: 0, eImg: 50, aImg: 0, users: 2, gb: 50 }, // Starter
+      { price: 19, ai: 600, prem: 100, eImg: 100, aImg: 10, users: 5, gb: 100 }, // Creator
+      { price: 39, ai: 1200, prem: 150, eImg: 200, aImg: 30, users: 10, gb: 200 }, // Growth
+      { price: 79, ai: 2500, prem: 350, eImg: 350, aImg: 80, users: 25, gb: 400 }, // Agency
+      { price: 199, ai: 6000, prem: 1000, eImg: 800, aImg: 250, users: 25, gb: 1000 }, // Business (from)
     ];
     for (const p of plans) {
-      const ecoCost = monthlyCost({ inTokens: p.eco[0], outTokens: p.eco[1], economyImages: p.eImg, advancedImages: p.aImg }, r, "economy");
-      const premCost = monthlyCost({ inTokens: p.prem[0], outTokens: p.prem[1], economyImages: 0, advancedImages: 0 }, r, "premium");
-      const storage = p.gb * 0.015; // R2 $/GB-month
-      const cost = ecoCost + premCost + infra * p.users + storage;
-      expect(margin(p.price, cost)).toBeGreaterThan(0.5);
+      const [ei, eo] = t(p.ai - p.prem), [pi, po] = t(p.prem);
+      for (const price of [p.price, (p.price * 10) / 12]) { // monthly and annual (2 months free)
+        const ecoCost = monthlyCost({ inTokens: ei, outTokens: eo, economyImages: p.eImg, advancedImages: p.aImg }, r, "economy");
+        const premCost = monthlyCost({ inTokens: pi, outTokens: po, economyImages: 0, advancedImages: 0 }, r, "premium");
+        const cost = ecoCost + premCost + infra * p.users + p.gb * 0.015 + price * fee;
+        expect(margin(price, cost)).toBeGreaterThan(0.5);
+      }
     }
   });
 
   it("LTD net payout covers multiple years at a small monthly cost", () => {
-    // LTD Starter: $49 net ~65% = $31.85; economy text 0.15M/0.06M (cut 40%) + $0.08 infra.
-    const monthly = monthlyCost({ inTokens: 0.15e6, outTokens: 0.06e6, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;
-    expect(ltdYearsCovered(49 * 0.65, monthly)).toBeGreaterThan(15);
+    // LTD Starter: $69 at a 65% AppSumo payout = $44.85; 150 AI posts/mo economy + $0.08 infra.
+    const monthly = monthlyCost({ inTokens: 150 * 2000, outTokens: 150 * 800, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;
+    expect(ltdYearsCovered(69 * 0.65, monthly)).toBeGreaterThan(15);
   });
 });

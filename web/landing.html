@@ -211,7 +211,7 @@
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
-  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with a monthly AI allowance included.</p></div>
+  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with a monthly AI allowance included. Add images any time with add-ons.</p></div>
   <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
   <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Checkout by Razorpay. Your lifetime code is emailed after payment. Redeem it in the app under Plans → Redeem.</p>
 </div>
@@ -221,7 +221,7 @@
     <div>
       <div class="sec-head" style="margin-bottom:0">
         <h2>Need more than Agency?</h2>
-        <p>The Business plan comes with custom limits, a large AI allowance and room for 25+ seats. Tell us about your team and we'll reply with pricing.</p>
+        <p>Business starts at $199/mo with 500 accounts, unlimited brands and seats, and 6,000 AI posts a month. Tell us about your team and we'll shape the limits around it.</p>
       </div>
       <ul class="checks" id="bizChecks"></ul>
     </div>
@@ -398,9 +398,9 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   ].map(([i,h,p])=>`<div class="feat"><div class="fi">${ic(i)}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
 
   document.getElementById('bizChecks').innerHTML = [
-    'Unlimited scheduled posts and connected accounts',
-    'Workspaces for every brand you manage',
-    '25+ team seats and priority support',
+    'Unlimited scheduling across 500+ accounts',
+    'A workspace for every brand you manage',
+    'Unlimited team seats and priority support',
   ].map(t=>`<li>${ic('check')}<span>${t}</span></li>`).join('');
 
   // ---------- Pricing (live data from /api/plans) ----------
@@ -409,10 +409,15 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   const PRICING = { plans: [], ltds: [] };
   let BILLING = 'monthly';
   const POPULAR = 'growth';
-  const CAPTIONS = { free:'Try it with one account', solo:'For one person, one brand', starter:'Creators getting started', creator:'Growing creators', growth:'Growing businesses', agency:'Agencies and teams', enterprise:'Custom limits for large teams' };
-  const LTD_CAPTIONS = ['Posting plus economy AI', 'More accounts and AI for growing brands', 'Room for clients and a small team'];
+  const CAPTIONS = { free:'Try it on up to 3 accounts', solo:'For one person, one brand', starter:'Creators getting started', creator:'Growing creators', growth:'Growing businesses', agency:'Agencies and teams', enterprise:'From $199/mo, limits built around your team' };
+  const LTD_CAPTIONS = ['Pay once: posting plus AI writing', 'More accounts and AI for growing brands', 'Room for clients and a small team'];
   const num = n => Number(n||0).toLocaleString();
   const money = cents => '$' + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
+  const UNLIMITED = 100000;
+  // One AI post ~ 2,000 input tokens (economy + premium allowances combined).
+  const aiPosts = p => Math.round((Number(p.textInTokens||0) + Number(p.premiumTextInTokens||0)) / 2000);
+  const gb = mb => mb >= 1000000 ? (mb/1000000).toLocaleString()+' TB' : (mb/1000).toLocaleString()+' GB';
+  const plural = (n, w) => `${num(n)} ${w}${Number(n)===1?'':'s'}`;
 
   function renderSeg(){
     const hasAnnual = PRICING.plans.some(p => p.annualPrice > 0);
@@ -439,11 +444,11 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <div class="price-amt">${amt}<small> ${sub}</small></div>
       <div class="price-desc">${CAPTIONS[p.key]||''}</div>
       <ul>
-        <li>${ic('check')} ${custom?'Unlimited':num(p.maxAccounts)} account${p.maxAccounts>1||custom?'s':''}</li>
-        <li>${ic('check')} ${custom?'Unlimited':num(p.adaptivePosts)} adaptive posts / mo</li>
-        <li>${ic('check')} ${custom?'Custom':num(p.monthlyUnits)} AI credits / mo</li>
-        <li>${ic('check')} ${p.premiumModels?'Premium + economy AI':'Economy AI'}</li>
-        <li>${ic('check')} All 20 networks</li>
+        <li>${ic('check')} ${custom?num(p.maxAccounts)+'+ accounts':plural(p.maxAccounts,'account')} · ${custom?'unlimited brands':plural(p.maxWorkspaces,'brand')}</li>
+        <li>${ic('check')} ${p.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(p.adaptivePosts)+' scheduled posts / mo'}</li>
+        <li>${ic('check')} ${num(aiPosts(p))} AI posts / mo${p.premiumModels?' · premium AI':''}</li>
+        <li>${ic('check')} ${(p.economyImages+p.advancedImages)>0?num(p.economyImages+p.advancedImages)+' AI images / mo':'Bring your own images'}</li>
+        <li>${ic('check')} ${p.maxUsers>=1000?'Unlimited seats':plural(p.maxUsers,'seat')} · ${gb(p.storageMb)} storage</li>
       </ul>
       ${cta}
     </div>`;
@@ -455,10 +460,10 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <div class="price-amt">${money(t.oneTimePrice)}<small> once</small></div>
       <div class="price-desc">${LTD_CAPTIONS[i]||''}</div>
       <ul>
-        <li>${ic('check')} ${num(t.maxAccounts)} accounts · ${num(t.maxWorkspaces)} workspaces</li>
-        <li>${ic('check')} ${num(t.adaptivePosts)} adaptive posts / mo</li>
-        <li>${ic('check')} ${num(t.monthlyUnits)} AI credits / mo</li>
-        <li>${ic('check')} ${num(t.maxUsers)} team seat${t.maxUsers>1?'s':''} · all 20 networks</li>
+        <li>${ic('check')} ${plural(t.maxAccounts,'account')} · ${plural(t.maxWorkspaces,'brand')}</li>
+        <li>${ic('check')} ${num(t.adaptivePosts)} scheduled posts / mo</li>
+        <li>${ic('check')} ${num(aiPosts(t))} AI posts / mo</li>
+        <li>${ic('check')} ${plural(t.maxUsers,'seat')} · all 20 networks</li>
       </ul>
       ${PAYMENTS_ON
         ? `<button type="button" class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" onclick="preorder('${t.key}','${(t.name||'').replace(/'/g,'')}')">Get it for life</button>`
