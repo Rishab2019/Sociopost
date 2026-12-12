@@ -19,6 +19,7 @@ import { mediaRouter } from "./modules/media/media.routes";
 import { publicRouter } from "./modules/public/public.routes";
 import { automationsRouter } from "./modules/automations/automations.routes";
 import { analyticsRouter } from "./modules/analytics/analytics.routes";
+import { trackRouter } from "./modules/analytics/track.routes";
 import { billingRouter, razorpayWebhook } from "./modules/billing/billing.routes";
 
 // Make Prisma BigInt fields JSON-serializable (token allowances are BigInt).
@@ -60,6 +61,9 @@ app.post("/api/billing/webhook/razorpay", ...razorpayWebhook);
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "sociopost", env: env.nodeEnv }));
+
+// Public analytics collection — own lenient limiter, mounted before the global one.
+app.use("/api/track", trackRouter);
 
 app.use("/api", apiLimiter);
 app.use("/api/auth", authRouter);

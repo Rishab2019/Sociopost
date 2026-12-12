@@ -168,7 +168,7 @@ function creditVals(){ const c=state.credits||{}; return {
 };}
 
 // ---------- navigation ----------
-function navigate(p){ state.page=p; state.sidebarOpen=false; render(); const c=document.querySelector('.content'); if(c)c.scrollTop=0; }
+function navigate(p){ state.page=p; state.sidebarOpen=false; render(); const c=document.querySelector('.content'); if(c)c.scrollTop=0; try{ if(window.spPageview)window.spPageview('/app#'+p); }catch(_){} }
 function toggleDark(){ state.dark=!state.dark; localStorage.setItem('sp_dark',state.dark?'1':'0'); document.documentElement.classList.toggle('dark',state.dark); render(); }
 function toggleSidebar(){ state.sidebarOpen=!state.sidebarOpen; render(); }
 function logout(){ API.setToken(''); API.setWs(''); state.user=null; renderAuth('login'); }
@@ -546,9 +546,10 @@ function LinkBio(){ return Topbar('Link in bio')+`<div class="content"><div clas
 
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
-  <div class="anav">${[['overview','grid','Overview'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
+  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
   <div id="adm_body">${comingSoon('shield','Loading admin…','')}</div></div></div>`; }
 async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!box)return;
+  if(state.adminTab==='traffic'){ return renderAdminTraffic(box); }
   const [usage,users,codes,enquiries]=await Promise.all([API.adminUsage().catch(()=>[]),API.adminUsers().catch(()=>[]),API.adminCodes().catch(()=>[]),API.adminEnquiries().catch(()=>[])]);
   state.admin={usage,users,codes,enquiries};
   const tab=state.adminTab;
@@ -558,6 +559,26 @@ async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!b
   } else if(tab==='codes'){ box.innerHTML=`<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Generate codes</span></div><div class="flex ac gap2 wrap-f" style="align-items:flex-end"><div style="flex:1;min-width:150px"><label class="fl">Tier</label><select id="adm_tier"><option value="ltd_starter">LTD Starter</option><option value="ltd_pro">LTD Professional</option><option value="ltd_agency">LTD Agency</option></select></div><div style="width:110px"><label class="fl">Count</label><input id="adm_count" type="number" value="10" min="1" max="500"></div><button class="btn btn-primary" onclick="doGenCodes()">Generate</button></div><div id="adm_gen" class="txs muted3 mt2"></div></div>
       <div class="tw"><table><thead><tr><th>Code</th><th>Tier</th><th>Status</th><th></th></tr></thead><tbody>${codes.length?codes.slice(0,60).map(c=>`<tr><td><code class="tsm" style="background:var(--surface-2);padding:3px 7px;border-radius:5px">${esc(c.code)}</code></td><td>${esc(c.ltdTier&&c.ltdTier.name||'')}</td><td>${badge(c.status)}</td><td>${c.status==='available'?`<button class="btn btn-danger btn-sm" onclick="doRevokeCode('${c.id}')">Revoke</button>`:''}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No codes yet.</td></tr>`}</tbody></table></div>`;
   } else { box.innerHTML=`<div class="card">${enquiries.length?enquiries.slice(0,50).map(e=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="flex ac" style="justify-content:space-between"><span class="tsm fsb">${esc(e.name||e.email||'Enquiry')}</span>${e.handled?'<span class="badge b-pos"><span class="dot"></span>handled</span>':'<span class="badge b-warn"><span class="dot"></span>new</span>'}</div><div class="txs muted3">${esc(e.email||'')} · ${new Date(e.createdAt).toLocaleDateString()}</div>${e.message?`<div class="txs mt1">${esc(String(e.message).slice(0,160))}</div>`:''}</div>`).join(''):comingSoon('message','No enquiries yet','Business enquiries from your landing page will appear here.')}</div>`; }
+}
+state.admTrafficDays = state.admTrafficDays || 14;
+async function admSetDays(d){ state.admTrafficDays=Number(d)||14; renderAdminTraffic(document.getElementById('adm_body')); }
+async function renderAdminTraffic(box){ if(!box)return; box.innerHTML=comingSoon('chart','Loading analytics…','');
+  const a=await API.adminAnalytics(state.admTrafficDays).catch(()=>null);
+  if(!a){ box.innerHTML=comingSoon('chart','No analytics yet','Visitor and click data will appear here once there is traffic.'); return; }
+  const t=a.totals||{}; const series=a.series||[];
+  const maxPv=Math.max(1,...series.map(s=>s.pageviews));
+  const bars=series.map(s=>{const h=Math.round((s.pageviews/maxPv)*100);const day=new Date(s.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});return `<div class="abar" title="${day}: ${s.pageviews} views · ${s.visitors} visitors · ${s.signups} signups"><div class="abar-fill" style="height:${h}%"></div></div>`;}).join('');
+  const tiles=[['eye','Visitors',t.visitors],['chart','Pageviews',t.pageviews],['cursor','Clicks',t.clicks],['users','Signups',t.signups],['layers','Total users',t.totalUsers]];
+  const list=(title,icon,rows,keyName)=>`<div class="card"><div class="section-row">${ic(icon,'ico-sm')}<span class="card-title">${title}</span></div>${rows&&rows.length?`<div class="tw"><table><tbody>${rows.map(r=>`<tr><td class="tsm" style="max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(r[keyName]||'—'))}</td><td class="txs muted mono" style="text-align:right">${r.count}</td></tr>`).join('')}</tbody></table></div>`:`<div class="txs muted3" style="padding:6px 0">No data yet.</div>`}</div>`;
+  const signups=a.recentSignups||[];
+  box.innerHTML=`
+    <div class="flex ac gap2 mb3" style="justify-content:flex-end">${[7,14,30,90].map(d=>`<button class="btn btn-sm ${state.admTrafficDays===d?'btn-primary':'btn-secondary'}" onclick="admSetDays(${d})">${d}d</button>`).join('')}</div>
+    <div class="stat-row">${tiles.map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${fmt(n||0)}</div></div>`).join('')}</div>
+    <div class="card mb3"><div class="section-row">${ic('chart','ico-sm')}<span class="card-title">Pageviews · last ${a.days} days</span></div><div class="achart">${bars}</div></div>
+    <div class="g-auto mb3" style="align-items:start">${list('Top pages','eye',a.topPages,'path')}${list('Most clicked','cursor',a.topClicks,'label')}${list('Referrers','target',a.referrers,'ref')}</div>
+    <div class="card"><div class="section-row">${ic('users','ico-sm')}<span class="card-title">Recent signups</span><span class="badge b-gray" style="margin-left:auto">${signups.length}</span></div>
+      <div class="tw"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th></tr></thead><tbody>${signups.length?signups.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><span class="tsm fsb">${esc(u.email)}</span></div></td><td class="tsm">${esc(u.name||'—')}</td><td>${u.role==='admin'?'<span class="badge b-accent"><span class="dot"></span>admin</span>':'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No signups in this period.</td></tr>`}</tbody></table></div>
+    </div>`;
 }
 async function doGenCodes(){ await guard(async()=>{ const r=await API.adminGenCodes({tierKey:document.getElementById('adm_tier').value,count:Number(document.getElementById('adm_count').value)||1}); const g=document.getElementById('adm_gen'); if(g)g.textContent=`Generated ${r.created}. Sample: ${(r.sample||[]).join(', ')}`; loadAdmin(); }); }
 async function doRevokeCode(id){ await guard(async()=>{ await API.adminRevokeCode(id); toast('Revoked',''); loadAdmin(); }); }
@@ -623,6 +644,6 @@ window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doC
 window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost;
 window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
-window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.contactUs=contactUs;
+window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.contactUs=contactUs; window.admSetDays=admSetDays;
 
 if(API.isAuthed()) boot(); else renderAuth('login');

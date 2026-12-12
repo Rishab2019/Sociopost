@@ -65,6 +65,7 @@ const API = (() => {
     adminGenCodes: (b) => req("POST", "/admin/codes/generate", b, false),
     adminRevokeCode: (id) => req("POST", `/admin/codes/${id}/revoke`, {}, false),
     adminEnquiries: () => req("GET", "/admin/enquiries", null, false),
+    adminAnalytics: (days) => req("GET", `/admin/analytics?days=${days||14}`, null, false),
     adminWaitlist: () => req("GET", "/admin/waitlist", null, false),
   };
 })();

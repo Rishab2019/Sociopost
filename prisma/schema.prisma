@@ -551,3 +551,27 @@ model BusinessEnquiry {
 
   @@index([createdAt])
 }
+
+// Lightweight product analytics for the admin dashboard: who visited, what they
+// clicked, where they came from. Collected from the landing page and the app via
+// a public, rate-limited endpoint. No raw PII: IPs are stored only as a salted
+// hash; email is captured only for explicit signup events.
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  type      String // "pageview" | "click" | "signup" | "cta"
+  area      String? // "landing" | "app"
+  path      String? // page path or SPA route
+  label     String? // element/event label (for clicks & named events)
+  ref       String? // referrer host
+  sessionId String? // anonymous visitor id (client-generated, localStorage)
+  userId    String? // set when the visitor is signed in
+  email     String? // only for signup events
+  ua        String? // user agent (truncated)
+  ipHash    String? // salted hash of IP — never the raw address
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([createdAt])
+  @@index([sessionId])
+  @@index([path])
+}

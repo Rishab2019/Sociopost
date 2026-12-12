@@ -91,3 +91,74 @@ adminRouter.get("/usage", async (_req, res) => {
   const agg = await prisma.aIUsageLog.groupBy({ by: ["modelKey", "kind"], _sum: { inTokens: true, outTokens: true, images: true, providerCostUsd: true }, _count: true });
   res.json(agg);
 });
+
+// ---- Product analytics: visitors, clicks, signups (for the admin dashboard) ----
+adminRouter.get("/analytics", async (req, res) => {
+  const days = Math.min(90, Math.max(1, Number(req.query.days) || 14));
+  const since = new Date(Date.now() - days * 86_400_000);
+
+  const [
+    pageviews,
+    clicks,
+    visitorsRow,
+    signupsCount,
+    recentSignups,
+    totalUsers,
+    topPages,
+    topClicks,
+    referrers,
+    dailyTraffic,
+    dailySignups,
+  ] = await Promise.all([
+    prisma.analyticsEvent.count({ where: { type: "pageview", createdAt: { gte: since } } }),
+    prisma.analyticsEvent.count({ where: { type: "click", createdAt: { gte: since } } }),
+    prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(DISTINCT "sessionId")::int AS n FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND "sessionId" IS NOT NULL`,
+    prisma.user.count({ where: { createdAt: { gte: since } } }),
+    prisma.user.findMany({
+      where: { createdAt: { gte: since } },
+      select: { id: true, email: true, name: true, role: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    }),
+    prisma.user.count(),
+    prisma.analyticsEvent.groupBy({ by: ["path"], where: { type: "pageview", createdAt: { gte: since }, path: { not: null } }, _count: { _all: true }, orderBy: { _count: { path: "desc" } }, take: 10 }),
+    prisma.analyticsEvent.groupBy({ by: ["label"], where: { type: "click", createdAt: { gte: since }, label: { not: null } }, _count: { _all: true }, orderBy: { _count: { label: "desc" } }, take: 10 }),
+    prisma.analyticsEvent.groupBy({ by: ["ref"], where: { type: "pageview", createdAt: { gte: since }, ref: { not: null } }, _count: { _all: true }, orderBy: { _count: { ref: "desc" } }, take: 8 }),
+    prisma.$queryRaw<{ d: Date; pv: number; vis: number }[]>`SELECT date_trunc('day', "createdAt") AS d, COUNT(*) FILTER (WHERE type = 'pageview')::int AS pv, COUNT(DISTINCT "sessionId")::int AS vis FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} GROUP BY d ORDER BY d`,
+    prisma.$queryRaw<{ d: Date; n: number }[]>`SELECT date_trunc('day', "createdAt") AS d, COUNT(*)::int AS n FROM "User" WHERE "createdAt" >= ${since} GROUP BY d ORDER BY d`,
+  ]);
+
+  // Merge the two daily series into one array of {date, pageviews, visitors, signups}.
+  const byDay = new Map<string, { date: string; pageviews: number; visitors: number; signups: number }>();
+  for (let i = 0; i < days; i++) {
+    const d = new Date(since.getTime() + i * 86_400_000);
+    const key = d.toISOString().slice(0, 10);
+    byDay.set(key, { date: key, pageviews: 0, visitors: 0, signups: 0 });
+  }
+  for (const r of dailyTraffic) {
+    const key = new Date(r.d).toISOString().slice(0, 10);
+    const row = byDay.get(key);
+    if (row) { row.pageviews = Number(r.pv); row.visitors = Number(r.vis); }
+  }
+  for (const r of dailySignups) {
+    const key = new Date(r.d).toISOString().slice(0, 10);
+    const row = byDay.get(key);
+    if (row) row.signups = Number(r.n);
+  }
+
+  res.json({
+    days,
+    totals: {
+      visitors: visitorsRow[0]?.n ?? 0,
+      pageviews,
+      clicks,
+      signups: signupsCount,
+      totalUsers,
+    },
+    series: Array.from(byDay.values()),
+    topPages: topPages.map((p) => ({ path: p.path, count: p._count._all })),
+    topClicks: topClicks.map((c) => ({ label: c.label, count: c._count._all })),
+    referrers: referrers.map((r) => ({ ref: r.ref, count: r._count._all })),
+    recentSignups,
+  });
+});
