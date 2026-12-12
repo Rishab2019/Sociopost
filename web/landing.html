@@ -65,7 +65,11 @@
   .card .k{font-family:"Space Grotesk";font-weight:700;color:var(--accent);font-size:15px}
   .alt{background:var(--bg2)}
   /* Pricing */
-  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .ptoggle{display:inline-flex;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:30px}
+  .ptoggle button{border:none;background:transparent;font:inherit;font-weight:600;font-size:14px;color:var(--ink2);padding:9px 20px;border-radius:999px;cursor:pointer}
+  .ptoggle button.on{background:var(--accent);color:#fff}
+  .ptoggle .save{font-size:11px;color:var(--ok);font-weight:700;margin-left:4px}
+  .tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
   @media(max-width:860px){.tiers{grid-template-columns:1fr}}
   .tier{border:1px solid var(--line);border-radius:var(--radius);padding:26px;display:flex;flex-direction:column;background:#fff}
   .tier.feat{border:2px solid var(--accent);position:relative}
@@ -225,11 +229,15 @@
 
 <section id="pricing"><div class="wrap">
   <div class="sec-head">
-    <h2>Lifetime deals — pay once, use forever</h2>
-    <p id="pricingSub">Back SocioPost early and lock in a lifetime plan. Codes are emailed instantly; redeem them in the app after you sign up.</p>
+    <h2>Simple pricing that scales with you</h2>
+    <p id="pricingSub">Start free and upgrade as you grow — or grab a one-time lifetime deal while they last.</p>
+  </div>
+  <div class="ptoggle" id="pToggle">
+    <button data-view="monthly" class="on" onclick="setPricing('monthly')">Monthly</button>
+    <button data-view="lifetime" onclick="setPricing('lifetime')">Lifetime <span class="save">pay once</span></button>
   </div>
   <div class="tiers" id="tiers"><p style="color:var(--mute)">Loading plans…</p></div>
-  <p style="font-size:13px;color:var(--mute);margin-top:18px">Secure checkout by Razorpay. One-time payment. A lifetime code is emailed on success — redeem it under Plans → Redeem.</p>
+  <p id="payNote" style="font-size:13px;color:var(--mute);margin-top:18px;display:none">Secure checkout by Razorpay. A lifetime code is emailed on success — redeem it under Plans → Redeem.</p>
   <div style="margin-top:28px;background:var(--ink,#0b1020);color:#fff;border-radius:14px;padding:24px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
     <div>
       <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px">Business — Custom</div>
@@ -302,36 +310,88 @@
   let PAYMENTS_ON = false;
   async function loadConfig(){ try{ PAYMENTS_ON = !!(await (await fetch("/api/public/config")).json()).paymentsEnabled; }catch{ PAYMENTS_ON = false; } }
 
-  // Load LTD tiers from the public API.
-  const fmtPrice = (cents, cur) => (cur === "INR" ? "₹" : "$") + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
-  async function loadTiers(){
+  // Pricing: load subscription plans + lifetime tiers, render by selected view.
+  const fmtPrice = (cents) => "$" + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
+  const PRICING = { plans: [], ltds: [] };
+  let VIEW = "monthly";
+  const POPULAR = "creator"; // the recommended plan, highlighted as "Most popular"
+  const num = (n) => Number(n||0).toLocaleString();
+
+  async function loadPricing(){
     await loadConfig();
-    const el = document.getElementById("tiers");
-    if(!PAYMENTS_ON){
-      const sub = document.getElementById("pricingSub");
-      if(sub) sub.textContent = "These lifetime plans open at launch. Pre-orders aren't live yet — join the waitlist and we'll email you the moment they do.";
-    }
+    const sub = document.getElementById("pricingSub");
+    if(!PAYMENTS_ON && sub) sub.textContent = "We're still building — plans open at launch. Join the waitlist and we'll email you the moment they do.";
     try{
-      const tiers = await (await fetch("/api/public/ltds")).json();
-      if(!tiers.length){ el.innerHTML = '<p style="color:var(--mute)">Plans open soon — join the waitlist below.</p>'; return; }
-      el.innerHTML = tiers.map((t,i)=>`
-        <div class="tier ${i===1?'feat':''}">
-          <h3>${t.name}</h3>
-          <div class="price">${fmtPrice(t.price,"USD")} <small>one-time</small></div>
-          <ul>
-            <li><b>${t.maxAccounts}</b> connected accounts</li>
-            <li><b>${t.maxUsers}</b> team seat${t.maxUsers>1?'s':''}</li>
-            <li><b>${t.adaptivePosts}</b> adaptive posts / month</li>
-            <li><b>${t.storedMedia}</b> saved media</li>
-            <li>Economy AI text included</li>
-          </ul>
-          ${PAYMENTS_ON
-            ? `<button class="btn btn-primary" onclick="preorder('${t.key}','${t.name.replace(/'/g,"")}')">Get ${t.name} for life</button>`
-            : `<a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>`}
-        </div>`).join("");
-    }catch(e){ el.innerHTML = '<p style="color:var(--mute)">Could not load plans. Join the waitlist below and we will email you.</p>'; }
+      const data = await (await fetch("/api/plans")).json();
+      PRICING.plans = (data.plans||[]).filter(p=>p.active!==false);
+      PRICING.ltds = data.ltds||[];
+    }catch(e){ /* leave empty; render shows a fallback */ }
+    renderPricing();
   }
-  loadTiers();
+
+  function setPricing(view){
+    VIEW = view;
+    document.querySelectorAll("#pToggle button").forEach(b=>b.classList.toggle("on", b.dataset.view===view));
+    renderPricing();
+  }
+  window.setPricing = setPricing;
+
+  function planCard(p){
+    const custom = p.key === "enterprise" || (p.features && p.features.custom);
+    const free = p.key === "free";
+    const feat = p.key === POPULAR;
+    const priceHtml = custom ? `Custom` : (free ? `Free` : `${fmtPrice(p.monthlyPrice)} <small>/mo</small>`);
+    const cta = free
+      ? `<a class="btn btn-primary" href="/app">Start free</a>`
+      : custom
+        ? `<a class="btn btn-ghost" href="#contact">Contact us</a>`
+        : `<a class="btn ${feat?'btn-primary':'btn-ghost'}" href="#waitlist">${PAYMENTS_ON?`Choose ${p.name}`:'Notify me at launch'}</a>`;
+    return `<div class="tier ${feat?'feat':''}">
+      <h3>${p.name}</h3>
+      <div class="price">${priceHtml}</div>
+      <ul>
+        <li><b>${custom?'Unlimited':num(p.maxAccounts)}</b> connected accounts</li>
+        <li><b>${num(p.maxUsers)}</b> team seat${p.maxUsers>1?'s':''}</li>
+        <li><b>${custom?'Custom':num(p.monthlyUnits)}</b> AI credits / month</li>
+        <li>${p.premiumModels?'Premium + economy AI':'Economy AI text'}</li>
+        <li>Up to <b>20</b> networks</li>
+      </ul>
+      ${cta}
+    </div>`;
+  }
+
+  function ltdCard(t,i){
+    const feat = i === 1;
+    return `<div class="tier ${feat?'feat':''}">
+      <h3>${t.name.replace(/^LTD /,'')}</h3>
+      <div class="price">${fmtPrice(t.oneTimePrice)} <small>one-time</small></div>
+      <ul>
+        <li><b>${num(t.maxAccounts)}</b> connected accounts</li>
+        <li><b>${num(t.maxUsers)}</b> team seat${t.maxUsers>1?'s':''}</li>
+        <li><b>${num(t.monthlyUnits)}</b> AI credits / month</li>
+        <li><b>${num(t.storedMedia)}</b> saved media</li>
+        <li>Pay once · yours for life</li>
+      </ul>
+      ${PAYMENTS_ON
+        ? `<button class="btn ${feat?'btn-primary':'btn-ghost'}" onclick="preorder('${t.key}','${(t.name||'').replace(/'/g,"")}')">Get it for life</button>`
+        : `<a class="btn ${feat?'btn-primary':'btn-ghost'}" href="#waitlist">Notify me at launch</a>`}
+    </div>`;
+  }
+
+  function renderPricing(){
+    const el = document.getElementById("tiers");
+    const note = document.getElementById("payNote");
+    if(VIEW === "lifetime"){
+      if(note) note.style.display = PAYMENTS_ON ? "block" : "none";
+      if(!PRICING.ltds.length){ el.innerHTML = '<p style="color:var(--mute)">Lifetime deals open soon — join the waitlist below.</p>'; return; }
+      el.innerHTML = PRICING.ltds.map(ltdCard).join("");
+    } else {
+      if(note) note.style.display = "none";
+      if(!PRICING.plans.length){ el.innerHTML = '<p style="color:var(--mute)">Plans open soon — join the waitlist below.</p>'; return; }
+      el.innerHTML = PRICING.plans.map(planCard).join("");
+    }
+  }
+  loadPricing();
 
   // Pre-order: ask for email, create a Razorpay order, open checkout.
   // (Only reachable when payments are enabled; otherwise the server returns 503.)
