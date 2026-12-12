@@ -314,7 +314,7 @@
   const fmtPrice = (cents) => "$" + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
   const PRICING = { plans: [], ltds: [] };
   let VIEW = "monthly";
-  const POPULAR = "creator"; // the recommended plan, highlighted as "Most popular"
+  const POPULAR = "growth"; // the recommended plan, highlighted as "Most popular"
   const num = (n) => Number(n||0).toLocaleString();
 
   async function loadPricing(){
@@ -350,6 +350,7 @@
       <h3>${p.name}</h3>
       <div class="price">${priceHtml}</div>
       <ul>
+        <li><b>${custom?'Unlimited':num(p.adaptivePosts)}</b> adaptive posts / month</li>
         <li><b>${custom?'Unlimited':num(p.maxAccounts)}</b> connected accounts</li>
         <li><b>${num(p.maxUsers)}</b> team seat${p.maxUsers>1?'s':''}</li>
         <li><b>${custom?'Custom':num(p.monthlyUnits)}</b> AI credits / month</li>
@@ -366,6 +367,7 @@
       <h3>${t.name.replace(/^LTD /,'')}</h3>
       <div class="price">${fmtPrice(t.oneTimePrice)} <small>one-time</small></div>
       <ul>
+        <li><b>${num(t.adaptivePosts)}</b> adaptive posts / month</li>
         <li><b>${num(t.maxAccounts)}</b> connected accounts</li>
         <li><b>${num(t.maxUsers)}</b> team seat${t.maxUsers>1?'s':''}</li>
         <li><b>${num(t.monthlyUnits)}</b> AI credits / month</li>
