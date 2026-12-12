@@ -120,6 +120,8 @@
   /* features */
   .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
   @media(max-width:860px){.grid3{grid-template-columns:1fr}}
+  .grid3.grid2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:860px){.grid3.grid2{grid-template-columns:1fr}}
   .card{border:1px solid var(--line);border-radius:var(--radius);padding:24px;background:var(--bg)}
   .card h3{font-size:18px;font-weight:600;margin-bottom:8px}
   .card p{color:var(--ink2);font-size:15px;margin:0}
@@ -175,7 +177,7 @@
     <a class="btn btn-primary" href="#waitlist">Join the waitlist</a>
     <a class="btn btn-ghost" href="#how">See how it works</a>
   </div>
-  <p class="hero-note">Built for creators and businesses · No payment taken yet</p>
+  <p class="hero-note">Built for creators and businesses</p>
   <div class="fan">
     <div class="composer">
       <div class="cap">Compose once</div>
@@ -248,13 +250,11 @@
   <div class="sec-head">
     <h2>Why SocioPost is different</h2>
   </div>
-  <div class="grid3">
+  <div class="grid3 grid2">
     <div class="card"><h3>Adaptive posts</h3><p>One idea, reshaped for each network automatically — <span class="k">not copy-pasted.</span></p></div>
     <div class="card"><h3>AI on a budget</h3><p>Economy and premium models with spend guardrails, so AI help stays <span class="k">genuinely affordable.</span></p></div>
     <div class="card"><h3>20 networks, one queue</h3><p>Schedule, retry and track every platform <span class="k">in a single calendar.</span></p></div>
-    <div class="card"><h3>Never fakes a publish</h3><p>If a platform needs a step it can't take, it tells you — <span class="k">honest by design.</span></p></div>
     <div class="card"><h3>Private with your media</h3><p>Post images are used and discarded; you only store what you choose to reuse. <span class="k">Lean and private.</span></p></div>
-    <div class="card"><h3>Secure by default</h3><p>Encrypted tokens, no social passwords stored, signed payments. <span class="k">The boring stuff, done right.</span></p></div>
   </div>
 </div></section>
 
