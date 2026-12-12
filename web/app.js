@@ -447,9 +447,17 @@ function editDraft(id){ const p=(state.posts||[]).find(x=>String(x.id)===String(
 function cancelEdit(){ state.editingId=null; state.composeText=''; state.variants={}; state.composeMedia=[]; state.composeTarget='all'; navigate('scheduled'); state.scheduledTab='drafts'; render(); }
 async function deleteDraft(id){ if(!confirm('Delete this draft? This cannot be undone.'))return; await guard(async()=>{ await API.deletePost(id); state.posts=(await API.posts()).map(mapPost); toast('Deleted','Draft removed.','success'); render(); }); }
 async function doPost(action){ if(!state.composeAccounts.length)return toast('Pick an account','','');
-  const dests=destList();
   if(action!=='draft'){ const cap=planCap(); if(cap>0){ const outs=[state.composeText||'',...state.composeAccounts.map(id=>state.variants[id]!=null?state.variants[id]:(state.composeText||''))]; const longest=outs.reduce((m,x)=>Math.max(m,(x||'').length),0); if(longest>cap)return toast('Over plan limit',`This post is ${longest} characters — your plan allows ${cap} characters per post. Shorten it or upgrade.`,'warning'); } }
-  if(action==='schedule'){ const d=document.getElementById('c_date').value,ti=document.getElementById('c_time').value||'09:00'; if(!d)return toast('Pick a date','Choose a date to schedule.','warning'); const iso=new Date(`${d}T${ti}`).toISOString(); dests.forEach(x=>x.scheduledAt=iso); }
+  let iso=null;
+  if(action==='schedule'){ const d=document.getElementById('c_date').value,ti=document.getElementById('c_time').value||'09:00'; if(!d)return toast('Pick a date','Choose a date to schedule.','warning'); iso=new Date(`${d}T${ti}`).toISOString(); }
+  if(action==='draft'){ return executePost('draft', null); }
+  // Publish / schedule: show a final review the user confirms before anything goes out.
+  state.reviewAction=action; state.reviewSched=iso; state.modal='review'; renderModal();
+}
+function confirmPost(){ const a=state.reviewAction, iso=state.reviewSched; closeModal(); executePost(a, iso); }
+async function executePost(action, iso){
+  const dests=destList();
+  if(action==='schedule' && iso) dests.forEach(x=>x.scheduledAt=iso);
   const editId=state.editingId;
   await guard(async()=>{
     if(editId && action==='draft'){
@@ -465,6 +473,23 @@ async function doPost(action){ if(!state.composeAccounts.length)return toast('Pi
     state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits();
     if(editId&&action==='draft')state.scheduledTab='drafts';
     navigate('scheduled'); pollPosts(); }); }
+function ReviewModal(){ const action=state.reviewAction; const accs=state.composeAccounts.map(id=>accById(id)).filter(Boolean);
+  const custom=state.composeAccounts.filter(id=>state.variants[id]!=null).length;
+  const whenLabel = action==='schedule' && state.reviewSched ? new Date(state.reviewSched).toLocaleString() : 'Immediately';
+  const cap=(state.composeText||'');
+  return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" style="max-width:520px">
+    <div class="card-head"><span class="card-title">Review before ${action==='schedule'?'scheduling':'publishing'}</span><button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button></div>
+    <div class="txs muted3 mb2">Check everything looks right. Nothing is sent until you confirm.</div>
+    <div class="card mb3"><div class="flex ac" style="justify-content:space-between"><span class="tsm muted">Posting to</span><span class="tsm fb">${accs.length} account${accs.length===1?'':'s'}</span></div>
+      <div class="chips mt2" style="gap:6px">${accs.map(a=>`<span class="ptoggle">${plat(a.p,'pl-xs')} <span class="trunc" style="max-width:110px">${esc(a.name)}</span></span>`).join('')}</div>
+      ${custom?`<div class="txs muted3 mt2">${custom} account${custom===1?' has a':'s have'} customized caption.</div>`:''}
+    </div>
+    ${state.composeMedia.length?`<div class="chips mb3" style="gap:8px">${state.composeMedia.map(m=>m.url?`<img src="${m.url}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`:`<div style="width:60px;height:60px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:var(--bg2)">${ic('image')}</div>`).join('')}</div>`:''}
+    <div class="card mb3"><div class="txs muted3 mb1">Caption</div><div class="tsm" style="line-height:1.55;white-space:pre-wrap;max-height:180px;overflow:auto">${esc(cap)||'<span style="color:var(--mute)">(no caption)</span>'}</div></div>
+    <div class="flex ac mb3" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><span class="tsm muted">${action==='schedule'?'Scheduled for':'Goes out'}</span><span class="tsm fb">${esc(whenLabel)}</span></div>
+    <div class="note mb3">${ic('info')}<span>Captions are checked by content review before going live. You can still edit after scheduling.</span></div>
+    <div class="flex gap2" style="justify-content:flex-end"><button class="btn btn-secondary" onclick="closeModal()">Back to edit</button><button class="btn btn-primary" onclick="confirmPost()">${ic(action==='schedule'?'clock':'send','ico-sm')} ${action==='schedule'?'Confirm & schedule':'Confirm & publish'}</button></div>
+  </div></div>`; }
 
 // ---------- AI ----------
 function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
@@ -680,7 +705,7 @@ async function doRevokeCode(id){ await guard(async()=>{ await API.adminRevokeCod
 
 // ---------- modals ----------
 function closeModal(){ state.modal=null; const m=document.getElementById('modal-root'); if(m)m.remove(); }
-function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='upgrade'?UpgradeModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
+function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='upgrade'?UpgradeModal():state.modal==='review'?ReviewModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
 function ConnectModal(){ const ready=state.platforms.filter(p=>READY_NOW.includes(p.key)); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">Connect a network</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb">
@@ -737,7 +762,7 @@ window.renderAuth=renderAuth; window.doLogin=doLogin; window.doSignup=doSignup; 
 window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=toggleSidebar; window.logout=logout;
 window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal;
 window.byokSave=byokSave; window.byokRemove=byokRemove;
-window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost;
+window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost; window.confirmPost=confirmPost;
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
 window.onUploadMedia=onUploadMedia; window.composeGenImage=composeGenImage; window.removeMedia=removeMedia;
 window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;

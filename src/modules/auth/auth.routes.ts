@@ -8,7 +8,7 @@ import { authGuard } from "../../middleware/auth";
 import { authLimiter } from "../../middleware/rateLimit";
 import { AppError } from "../../middleware/error";
 import { hashPassword as hashPw } from "../../lib/auth";
-import { sendPasswordReset, sendVerification } from "../../lib/email";
+import { sendPasswordReset, sendVerification, sendWelcome } from "../../lib/email";
 
 export const authRouter = Router();
 
@@ -50,7 +50,7 @@ authRouter.post("/register", authLimiter, validate(registerSchema), async (req, 
     include: { memberships: { include: { workspace: true } } },
   });
 
-  await sendVerification(email, verifyToken, process.env.APP_URL || "http://localhost:4000");
+  await sendVerification(email, verifyToken, process.env.APP_URL || "http://localhost:4000", name);
   const token = signToken({ sub: user.id, role: user.role });
   res.status(201).json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role }, workspaces: user.memberships.map((m) => ({ id: m.workspaceId, name: m.workspace.name, role: m.memberRole })) });
 });
@@ -83,11 +83,15 @@ authRouter.get("/verify", async (req, res) => {
   const token = req.query.token as string;
   const row = await prisma.verificationToken.findUnique({ where: { token } });
   if (!row || row.kind !== "email_verify" || row.usedAt || row.expiresAt < new Date()) throw new AppError(400, "Invalid or expired token");
-  await prisma.$transaction([
+  const [user] = await prisma.$transaction([
     prisma.user.update({ where: { id: row.userId }, data: { emailVerified: true } }),
     prisma.verificationToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
   ]);
-  res.json({ ok: true, verified: true });
+  const base = process.env.APP_URL || "http://localhost:4000";
+  // Send the welcome email once the address is confirmed (fire-and-forget).
+  sendWelcome(user.email, user.name ?? undefined, base).catch(() => {});
+  // Clicked from an email: land the person in the app rather than showing raw JSON.
+  res.redirect(`${base}/app?verified=1`);
 });
 
 // ---- Password reset ----
@@ -98,7 +102,7 @@ authRouter.post("/forgot-password", authLimiter, validate(forgotSchema), async (
   // Always 200 — never reveal whether an email exists.
   if (user) {
     const t = await prisma.verificationToken.create({ data: { userId: user.id, token: randomToken(), kind: "password_reset", expiresAt: new Date(Date.now() + 36e5) } });
-    await sendPasswordReset(email, t.token, process.env.APP_URL || "http://localhost:4000");
+    await sendPasswordReset(email, t.token, process.env.APP_URL || "http://localhost:4000", user.name ?? undefined);
   }
   res.json({ ok: true });
 });

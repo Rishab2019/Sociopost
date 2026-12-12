@@ -9,21 +9,39 @@ import { logger } from "../../lib/logger";
 import { applyAddon, applySubscription, markWebhook } from "./billing.service";
 import { prisma as db } from "../../lib/prisma";
 import { randomCode } from "../../lib/crypto";
-import { sendEmail } from "../../lib/email";
+import { sendEmail, sendReceipt } from "../../lib/email";
+
+// Format a minor-unit amount (cents/paise) for a receipt, by currency.
+function fmtMoney(minor: number, currency: string): string {
+  const major = (minor || 0) / 100;
+  const sym: Record<string, string> = { USD: "$", INR: "₹", EUR: "€", GBP: "£" };
+  const s = sym[currency] || "";
+  return `${s}${major.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${s ? "" : " " + currency}`;
+}
+const todayLabel = () => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+
+// Look up a workspace's owner email + name so a receipt can be addressed.
+async function workspaceBuyer(workspaceId: string): Promise<{ email: string; name?: string } | null> {
+  const m = await prisma.workspaceMember.findFirst({ where: { workspaceId }, orderBy: { memberRole: "asc" }, include: { user: { select: { email: true, name: true } } } });
+  return m?.user ? { email: m.user.email, name: m.user.name ?? undefined } : null;
+}
 
 // Fulfil an early-bird LTD pre-order: mint a redeem code for the tier and email
 // it to the buyer, who redeems it in-app after signing up. Idempotency is handled
 // by markWebhook upstream, so this runs once per paid order.
-async function fulfilPreorder(tierKey: string, email: string) {
+async function fulfilPreorder(tierKey: string, email: string, amount = 0, ref = "") {
   const tier = await db.ltdTier.findUnique({ where: { key: tierKey } });
   if (!tier) return;
   const code = randomCode("PRE");
   await db.appSumoCode.create({ data: { code, ltdTierId: tier.id, status: "available" } });
-  await sendEmail(
-    email,
-    `Your SocioPost ${tier.name} lifetime code`,
-    `Thanks for backing SocioPost! Redeem this code in the app to unlock your ${tier.name} lifetime plan:\n\n${code}\n\nSign up at the app, then go to Plans → Redeem.`,
-  );
+  await sendReceipt(email, {
+    itemName: `${tier.name} (lifetime)`,
+    amountLabel: fmtMoney(amount || tier.oneTimePrice, RZP_CURRENCY),
+    dateLabel: todayLabel(),
+    reference: ref || `pre_${Date.now()}`,
+    redeemCode: code,
+    note: "Sign up (or log in) at the app, then go to Plans → Redeem and enter this code to unlock your lifetime plan.",
+  });
 }
 
 // Razorpay is the sole payment provider. Checkout creates an Order; the browser
@@ -120,9 +138,21 @@ export const razorpayWebhook = [
       const notes = order?.notes || payment?.notes || {};
       const amount = order?.amount ?? payment?.amount ?? 0;
       const ref = order?.id || payment?.id;
-      if (notes.kind === "subscription") await applySubscription(notes.workspaceId, notes.key, ref, amount, "razorpay");
-      else if (notes.kind === "addon") await applyAddon(notes.workspaceId, notes.key, ref, "razorpay");
-      else if (notes.kind === "preorder") await fulfilPreorder(notes.tier, notes.email);
+      if (notes.kind === "subscription") {
+        await applySubscription(notes.workspaceId, notes.key, ref, amount, "razorpay");
+        const buyer = await workspaceBuyer(notes.workspaceId);
+        const plan = await prisma.plan.findUnique({ where: { key: notes.key } });
+        if (buyer && plan) {
+          await sendReceipt(buyer.email, {
+            name: buyer.name,
+            itemName: `${plan.name} plan`,
+            amountLabel: fmtMoney(amount, RZP_CURRENCY),
+            dateLabel: todayLabel(),
+            reference: ref,
+          }).catch(() => {});
+        }
+      } else if (notes.kind === "addon") await applyAddon(notes.workspaceId, notes.key, ref, "razorpay");
+      else if (notes.kind === "preorder") await fulfilPreorder(notes.tier, notes.email, amount, ref);
       else logger.warn({ event: event.event, ref }, "razorpay webhook: no actionable notes");
     }
     res.json({ received: true });
