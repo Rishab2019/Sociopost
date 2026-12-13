@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet" />
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="/pay.js" defer></script>
 <style>
   :root{
     --paper:#f7f7f4;--surface:#fff;--surface-2:#f2f2ee;--surface-3:#ebebe6;
@@ -161,6 +162,24 @@
     .feats,.price-grid,.split,.band,.fr{grid-template-columns:1fr}
     .band{padding:36px 24px}
   }
+  /* Payment modal */
+  #payModal{position:fixed;inset:0;z-index:1000;display:none}
+  #payModal.on{display:block}
+  .pm-backdrop{position:absolute;inset:0;background:rgba(20,21,26,.45);backdrop-filter:blur(2px)}
+  .pm-card{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:calc(100% - 32px);max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px;box-shadow:0 24px 64px rgba(20,21,26,.28);max-height:90vh;overflow:auto}
+  .pm-x{position:absolute;top:12px;right:14px;background:none;border:none;font-size:26px;line-height:1;color:var(--ink-3);cursor:pointer;padding:2px 6px}
+  .pm-x:hover{color:var(--ink)}
+  .pm-title{font-family:var(--disp,inherit);font-size:19px;font-weight:700;letter-spacing:-.02em}
+  .pm-amt{color:var(--accent-ink);font-weight:600;margin:4px 0 16px}
+  .pm-lbl{display:block;font-size:12px;color:var(--ink-2);margin-bottom:6px}
+  .pm-input{margin-bottom:4px}
+  .pm-or{display:flex;align-items:center;gap:10px;margin:16px 0 12px;color:var(--ink-3);font-size:12px}
+  .pm-or::before,.pm-or::after{content:"";flex:1;height:1px;background:var(--line)}
+  .pm-wallets{margin:8px 0;min-height:0}
+  .pm-wallets:empty{margin:0}
+  .pm-msg{min-height:18px;font-size:13px;margin-top:8px;text-align:center}
+  .pm-trust{margin-top:14px;font-size:11.5px;color:var(--ink-3);text-align:center}
+  .pm-done{width:52px;height:52px;margin:4px auto 10px;border-radius:50%;background:var(--pos-wash);color:var(--pos);font-size:28px;display:flex;align-items:center;justify-content:center;font-weight:700}
 </style>
 </head>
 <body>
@@ -405,7 +424,8 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
 
   // ---------- Pricing (live data from /api/plans) ----------
   let PAYMENTS_ON = false;
-  async function loadConfig(){ try{ PAYMENTS_ON = !!(await (await fetch('/api/public/config')).json()).paymentsEnabled; }catch{ PAYMENTS_ON = false; } }
+  let CONFIG = {};
+  async function loadConfig(){ try{ CONFIG = await (await fetch('/api/public/config')).json(); PAYMENTS_ON = !!CONFIG.paymentsEnabled; }catch{ CONFIG = {}; PAYMENTS_ON = false; } }
   const PRICING = { plans: [], ltds: [] };
   let BILLING = 'monthly';
   const POPULAR = 'growth';
@@ -468,7 +488,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <li>${ic('check')} All 20 networks, for life</li>
       </ul>
       ${PAYMENTS_ON
-        ? `<button type="button" class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" onclick="preorder('${t.key}','${(t.name||'').replace(/'/g,'')}')">Get it for life</button>`
+        ? `<button type="button" class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" onclick="preorder('${t.key}','${(t.name||'').replace(/'/g,'')}',${t.oneTimePrice})">Get it for life</button>`
         : `<a class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" href="#waitlist">Notify me at launch</a>`}
     </div>`;
   }
@@ -493,27 +513,107 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   }
   loadPricing();
 
-  // Pre-order: ask for email, create a Razorpay order, open checkout.
-  // (Only reachable when payments are enabled; otherwise the server returns 503.)
-  async function preorder(tier, name){
+  // ---------- Pre-order payment modal (Razorpay for India, PayPal + Google Pay global) ----------
+  const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e||'');
+
+  function payModalEl(){
+    let m = document.getElementById('payModal');
+    if(m) return m;
+    m = document.createElement('div');
+    m.id = 'payModal';
+    m.innerHTML = `
+      <div class="pm-backdrop" onclick="closePay()"></div>
+      <div class="pm-card" role="dialog" aria-modal="true" aria-label="Checkout">
+        <button class="pm-x" onclick="closePay()" aria-label="Close">&times;</button>
+        <div class="pm-title" id="pmTitle">Complete your purchase</div>
+        <div class="pm-amt" id="pmAmt"></div>
+        <label class="pm-lbl" for="pmEmail">Email — your lifetime code is sent here after payment</label>
+        <input id="pmEmail" class="pm-input" type="email" placeholder="you@example.com" autocomplete="email" />
+        <button id="pmRzp" class="btn btn-primary btn-full" style="margin-top:10px">Pay with card / UPI / Google Pay</button>
+        <div class="pm-or" id="pmOr"><span>or pay internationally</span></div>
+        <div id="pmPaypal" class="pm-wallets"></div>
+        <div id="pmGpay" class="pm-wallets"></div>
+        <div id="pmMsg" class="pm-msg"></div>
+        <div class="pm-trust">🔒 Payments are processed securely. We never see your card details.</div>
+      </div>`;
+    document.body.appendChild(m);
+    return m;
+  }
+
+  let PAY_CTX = null; // { tier, name, price, email }
+
+  async function preorder(tier, name, price){
     if(!PAYMENTS_ON){ alert("Pre-orders aren't open yet. Join the waitlist and we'll email you."); location.hash = '#waitlist'; return; }
-    const email = prompt(`Enter your email to pre-order ${name} (your lifetime code is emailed after payment):`);
-    if(!email) return;
+    PAY_CTX = { tier, name, price };
+    const m = payModalEl();
+    document.getElementById('pmTitle').textContent = `${name} — Lifetime`;
+    document.getElementById('pmAmt').textContent = '$' + (price/100).toLocaleString(undefined,{maximumFractionDigits:2}) + ' · one-time';
+    document.getElementById('pmMsg').textContent = '';
+    document.getElementById('pmEmail').value = '';
+    m.classList.add('on');
+    setTimeout(()=>document.getElementById('pmEmail').focus(), 50);
+
+    // Razorpay button (India / cards / UPI / Google Pay inside its modal)
+    const rzpBtn = document.getElementById('pmRzp');
+    rzpBtn.style.display = (CONFIG.razorpayEnabled && window.Razorpay) ? 'block' : 'none';
+    rzpBtn.onclick = payRazorpay;
+
+    // PayPal + Google Pay (global)
+    const avail = window.SocioPay ? await window.SocioPay.available() : {paypal:false};
+    document.getElementById('pmOr').style.display = (avail.paypal && rzpBtn.style.display!=='none') ? 'flex' : 'none';
+    const ppWrap = document.getElementById('pmPaypal'), gpWrap = document.getElementById('pmGpay');
+    ppWrap.innerHTML = ''; gpWrap.innerHTML = '';
+    if(avail.paypal){
+      const value = (price/100).toFixed(2), currency = CONFIG.paypalCurrency || 'USD';
+      const common = {
+        createOrder: async () => {
+          const email = document.getElementById('pmEmail').value.trim();
+          if(!emailOk(email)){ showPayMsg('Please enter a valid email first.', true); throw new Error('email required'); }
+          PAY_CTX.email = email;
+          const res = await fetch('/api/public/paypal/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email, tier})});
+          const r = await res.json();
+          if(!r.orderId){ showPayMsg(r.message || r.error || "Couldn't start PayPal checkout.", true); throw new Error('no order'); }
+          return r.orderId;
+        },
+        onApprove: async (orderId) => {
+          showPayMsg('Confirming payment…');
+          const res = await fetch('/api/public/paypal/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId})});
+          const r = await res.json();
+          if(r.ok) paySuccess(); else showPayMsg(r.error || 'Payment could not be confirmed.', true);
+        },
+        onError: (e) => { if(e && e.message!=='email required' && e.message!=='no order') showPayMsg('Payment didn’t go through. Please try another method.', true); },
+        amount: { value, currency },
+      };
+      window.SocioPay.renderPayPal(ppWrap, common);
+      window.SocioPay.renderGooglePay(gpWrap, common);
+    }
+  }
+
+  async function payRazorpay(){
+    const email = document.getElementById('pmEmail').value.trim();
+    if(!emailOk(email)){ showPayMsg('Please enter a valid email first.', true); return; }
+    PAY_CTX.email = email;
+    showPayMsg('Starting checkout…');
     try{
-      const res = await fetch('/api/public/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,tier})});
+      const res = await fetch('/api/public/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email, tier:PAY_CTX.tier})});
       const r = await res.json();
-      if(r.disabled){ alert(r.message || "Pre-orders aren't open yet. You're on the list."); location.hash = '#waitlist'; return; }
-      if(r.simulated){ alert('Checkout is in test mode (no live Razorpay keys yet). In production this opens payment and emails your code.'); return; }
+      if(r.disabled){ showPayMsg(r.message || "Pre-orders aren't open yet.", true); return; }
+      if(r.simulated){ showPayMsg('Checkout is in test mode (no live Razorpay keys yet).', true); return; }
       if(r.provider==='razorpay' && r.orderId && window.Razorpay){
+        showPayMsg('');
         new window.Razorpay({
           key:r.keyId, order_id:r.orderId, amount:r.amount, currency:r.currency,
           name:'SocioPost', description:r.name, prefill:{email},
-          handler:()=>alert('Payment received! Check your email for your lifetime redeem code.')
+          handler:()=>paySuccess()
         }).open();
-      } else { alert("Couldn't start checkout. Please try the waitlist instead."); }
-    }catch(e){ alert('Something went wrong starting checkout. Please join the waitlist.'); }
+      } else showPayMsg("Couldn't start checkout. Please try PayPal instead.", true);
+    }catch(e){ showPayMsg('Something went wrong. Please try another method.', true); }
   }
-  window.preorder = preorder;
+
+  function showPayMsg(t, err){ const el=document.getElementById('pmMsg'); if(!el) return; el.textContent=t||''; el.style.color = err ? 'var(--neg)' : 'var(--ink-3)'; }
+  function paySuccess(){ showPayMsg(''); const c=document.querySelector('#payModal .pm-card'); if(c) c.innerHTML = `<div class="pm-done">✓</div><div class="pm-title">Payment received!</div><p style="color:var(--ink-3);text-align:center;margin:8px 0 16px">Check your email for your lifetime redeem code. Sign up or log in, then go to <b>Plans → Redeem</b> to unlock it.</p><a class="btn btn-primary btn-full" href="/app">Open SocioPost</a>`; }
+  function closePay(){ const m=document.getElementById('payModal'); if(m) m.classList.remove('on'); }
+  window.preorder = preorder; window.closePay = closePay;
 
   // Business enquiry -> /api/public/enquiry (stored + emailed to admin).
   document.getElementById('bizForm').addEventListener('submit', async (e)=>{

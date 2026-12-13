@@ -66,6 +66,8 @@ const API = (() => {
     redeem: (code) => req("POST", "/appsumo/redeem", { code }),
     analytics: () => req("GET", "/analytics"),
     checkout: (b) => req("POST", "/billing/checkout", b),
+    paypalCreateOrder: (b) => req("POST", "/billing/paypal/create-order", b),
+    paypalCapture: (orderId) => req("POST", "/billing/paypal/capture", { orderId }),
     // admin (role=admin only; backend enforces)
     adminUsage: () => req("GET", "/admin/usage", null, false),
     adminUsers: () => req("GET", "/admin/users", null, false),

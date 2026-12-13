@@ -21,7 +21,7 @@ import { automationsRouter } from "./modules/automations/automations.routes";
 import { analyticsRouter } from "./modules/analytics/analytics.routes";
 import { trackRouter } from "./modules/analytics/track.routes";
 import { brandRouter } from "./modules/brand/brand.routes";
-import { billingRouter, razorpayWebhook } from "./modules/billing/billing.routes";
+import { billingRouter, razorpayWebhook, paypalWebhook } from "./modules/billing/billing.routes";
 
 // Make Prisma BigInt fields JSON-serializable (token allowances are BigInt).
 (BigInt.prototype as any).toJSON = function () {
@@ -41,14 +41,14 @@ app.use(
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
         // 'unsafe-inline' is needed for the served pages' inline event handlers
         // and the landing page's inline script/styles; plus Razorpay + Google Fonts.
-        "script-src": ["'self'", "'unsafe-inline'", "https://checkout.razorpay.com"],
+        "script-src": ["'self'", "'unsafe-inline'", "https://checkout.razorpay.com", "https://*.paypal.com", "https://*.paypalobjects.com", "https://pay.google.com"],
         // Allow inline event handlers (onclick=...) used throughout the SPA.
         // Without this, helmet's default script-src-attr 'none' blocks every button.
         "script-src-attr": ["'unsafe-inline'"],
         "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         "font-src": ["'self'", "https://fonts.gstatic.com"],
-        "frame-src": ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com"],
-        "connect-src": ["'self'", "https://*.razorpay.com", "https://lumberjack.razorpay.com"],
+        "frame-src": ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com", "https://*.paypal.com", "https://pay.google.com"],
+        "connect-src": ["'self'", "https://*.razorpay.com", "https://lumberjack.razorpay.com", "https://*.paypal.com", "https://api-m.paypal.com", "https://api-m.sandbox.paypal.com", "https://pay.google.com", "https://google.com"],
         "img-src": ["'self'", "data:", "blob:", "https:"],
       },
     },
@@ -58,6 +58,7 @@ app.use(cors({ origin: env.corsOrigins, credentials: true }));
 
 // Payment webhooks need the RAW body for signature verification — mount before json().
 app.post("/api/billing/webhook/razorpay", ...razorpayWebhook);
+app.post("/api/billing/webhook/paypal", ...paypalWebhook);
 
 app.use(express.json({ limit: "1mb" }));
 

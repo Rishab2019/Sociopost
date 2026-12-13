@@ -10,6 +10,7 @@ import { applyAddon, applySubscription, markWebhook } from "./billing.service";
 import { prisma as db } from "../../lib/prisma";
 import { randomCode } from "../../lib/crypto";
 import { sendEmail, sendReceipt } from "../../lib/email";
+import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture, verifyWebhook as ppVerify } from "../../lib/paypal";
 
 // Format a minor-unit amount (cents/paise) for a receipt, by currency.
 function fmtMoney(minor: number, currency: string): string {
@@ -44,9 +45,38 @@ async function fulfilPreorder(tierKey: string, email: string, amount = 0, ref = 
   });
 }
 
-// Razorpay is the sole payment provider. Checkout creates an Order; the browser
-// completes payment with Razorpay Checkout; entitlements are granted ONLY by the
-// signed webhook below — never from a frontend "success".
+// Grant entitlements from the notes carried on an order/capture. Provider-agnostic:
+// used by the Razorpay webhook and by the PayPal capture + webhook. Must only ever
+// be reached AFTER a server-confirmed payment. Idempotency is the caller's job
+// (markWebhook), so this does the grant + receipt and nothing else.
+async function grantFromNotes(notes: any, amount: number, ref: string, provider: string, currency: string) {
+  if (notes?.kind === "subscription") {
+    await applySubscription(notes.workspaceId, notes.key, ref, amount, provider);
+    const buyer = await workspaceBuyer(notes.workspaceId);
+    const plan = await prisma.plan.findUnique({ where: { key: notes.key } });
+    if (buyer && plan) {
+      await sendReceipt(buyer.email, {
+        name: buyer.name,
+        itemName: `${plan.name} plan`,
+        amountLabel: fmtMoney(amount, currency),
+        dateLabel: todayLabel(),
+        reference: ref,
+      }).catch(() => {});
+    }
+  } else if (notes?.kind === "addon") {
+    await applyAddon(notes.workspaceId, notes.key, ref, provider);
+  } else if (notes?.kind === "preorder") {
+    await fulfilPreorder(notes.tier, notes.email, amount, ref);
+  } else {
+    logger.warn({ ref, provider }, "webhook/capture: no actionable notes");
+  }
+}
+
+// Payment providers: Razorpay for India (UPI/cards/Google Pay in its modal),
+// PayPal for global/international (PayPal balance + card + Google Pay button).
+// Checkout creates an order; entitlements are granted ONLY after the server
+// confirms the payment (signed webhook, or a server-side PayPal capture) —
+// never from a frontend "success".
 export const billingRouter = Router();
 billingRouter.use(authGuard, workspaceGuard);
 
@@ -138,22 +168,80 @@ export const razorpayWebhook = [
       const notes = order?.notes || payment?.notes || {};
       const amount = order?.amount ?? payment?.amount ?? 0;
       const ref = order?.id || payment?.id;
-      if (notes.kind === "subscription") {
-        await applySubscription(notes.workspaceId, notes.key, ref, amount, "razorpay");
-        const buyer = await workspaceBuyer(notes.workspaceId);
-        const plan = await prisma.plan.findUnique({ where: { key: notes.key } });
-        if (buyer && plan) {
-          await sendReceipt(buyer.email, {
-            name: buyer.name,
-            itemName: `${plan.name} plan`,
-            amountLabel: fmtMoney(amount, RZP_CURRENCY),
-            dateLabel: todayLabel(),
-            reference: ref,
-          }).catch(() => {});
-        }
-      } else if (notes.kind === "addon") await applyAddon(notes.workspaceId, notes.key, ref, "razorpay");
-      else if (notes.kind === "preorder") await fulfilPreorder(notes.tier, notes.email, amount, ref);
-      else logger.warn({ event: event.event, ref }, "razorpay webhook: no actionable notes");
+      await grantFromNotes(notes, amount, ref, "razorpay", RZP_CURRENCY);
+    }
+    res.json({ received: true });
+  },
+];
+
+// ================= PayPal (global / international) =================
+const PP_CURRENCY = process.env.PAYPAL_CURRENCY || "USD";
+
+// Create a PayPal order for a subscription/add-on. Notes ride on the order's
+// custom_id and come back on capture + webhook — that's how we know what to grant.
+billingRouter.post("/paypal/create-order", validate(checkoutSchema), async (req, res) => {
+  if (!paymentsEnabled()) return res.status(503).json({ disabled: true, error: "Payments are temporarily disabled while we finish building SocioPost." });
+  if (!paypalConfigured()) return res.status(503).json({ error: "PayPal is not configured" });
+  const b = req.body as z.infer<typeof checkoutSchema>;
+  const key = b.kind === "subscription" ? b.planKey : b.bundleKey;
+  if (!key) return res.status(422).json({ error: "planKey or bundleKey required" });
+  const { amount, name } = await resolveAmount(b.kind, key, b.interval);
+  const notes: Record<string, string> = { workspaceId: req.workspaceId!, kind: b.kind, key, interval: b.interval };
+  try {
+    const order = await ppCreateOrder({ amountMinor: amount, currency: PP_CURRENCY, description: `SocioPost — ${name}`, notes });
+    res.json({ provider: "paypal", orderId: order.id, amount, currency: PP_CURRENCY, name });
+  } catch (e: any) {
+    res.status(502).json({ error: e?.message || "Could not create PayPal order" });
+  }
+});
+
+// Capture a PayPal order after the buyer approves it in the PayPal popup. The
+// SERVER calls PayPal to capture and reads the status — the browser is not
+// trusted. Entitlement is granted here (idempotent) and again by the webhook.
+billingRouter.post("/paypal/capture", async (req, res) => {
+  if (!paymentsEnabled()) return res.status(503).json({ error: "Payments disabled" });
+  if (!paypalConfigured()) return res.status(503).json({ error: "PayPal is not configured" });
+  const orderId = String((req.body as any)?.orderId || "");
+  if (!orderId) return res.status(422).json({ error: "orderId required" });
+  try {
+    const cap = await ppCapture(orderId);
+    if (!cap.ok) return res.status(402).json({ error: "Payment not completed", status: cap.status });
+    // Bind the grant to THIS workspace — ignore any workspaceId that might differ
+    // from the authenticated caller for subscription/addon notes.
+    const notes = { ...(cap.notes || {}) } as any;
+    if (notes.kind === "subscription" || notes.kind === "addon") notes.workspaceId = req.workspaceId!;
+    const ref = cap.captureId || orderId;
+    if (await markWebhook("paypal", `capture:${ref}`)) {
+      await grantFromNotes(notes, cap.amountMinor ?? 0, ref, "paypal", cap.currency || PP_CURRENCY);
+    }
+    res.json({ ok: true, status: cap.status, reference: ref });
+  } catch (e: any) {
+    logger.warn({ err: e?.message }, "paypal capture route error");
+    res.status(502).json({ error: "Could not capture PayPal payment" });
+  }
+});
+
+// ---- PayPal webhook (signature verified via PayPal's API over the raw body) ----
+// Redundant with the capture grant above; both are idempotent via markWebhook.
+export const paypalWebhook = [
+  raw({ type: "application/json" }),
+  async (req: Request, res: Response) => {
+    if (!process.env.PAYPAL_WEBHOOK_ID) return res.status(503).send("PayPal webhook not configured");
+    const rawBody = req.body.toString();
+    const ok = await ppVerify(req.headers as Record<string, string | undefined>, rawBody).catch(() => false);
+    if (!ok) return res.status(400).send("Bad signature");
+
+    const event = JSON.parse(rawBody);
+    // Only act when money is actually captured.
+    if (event.event_type === "PAYMENT.CAPTURE.COMPLETED") {
+      const resource = event.resource || {};
+      const ref = resource.id || event.id;
+      if (!(await markWebhook("paypal", `capture:${ref}`))) return res.json({ received: true, duplicate: true });
+      let notes: any = {};
+      if (resource.custom_id) { try { notes = JSON.parse(resource.custom_id); } catch { /* ignore */ } }
+      const amount = resource.amount?.value ? Math.round(parseFloat(resource.amount.value) * 100) : 0;
+      const currency = resource.amount?.currency_code || PP_CURRENCY;
+      await grantFromNotes(notes, amount, ref, "paypal", currency);
     }
     res.json({ received: true });
   },

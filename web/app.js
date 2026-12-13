@@ -134,6 +134,7 @@ const state = {
   composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, composeMedia:[], aiText:'', aiBusy:false, genImg:null, editingId:null,
   admin:{users:[],codes:[],usage:[],enquiries:[]},
   brand:null, brandDrafts:[], brandBusy:false,
+  payCfg:{},
 };
 if(state.dark) document.documentElement.classList.add('dark');
 
@@ -157,6 +158,7 @@ async function loadData(){
   state.credits=credits||{};
   state.platforms=platforms||[];
   state.plans=(plansResp&&plansResp.plans)||[]; state.addons=(plansResp&&plansResp.addons)||[];
+  try{ state.payCfg=await (await fetch('/api/public/config')).json(); }catch(_){ state.payCfg={}; }
   state.posts=(posts||[]).map(mapPost);
   const conn=state.accounts.filter(a=>a.status==='connected').map(a=>a.id);
   state.composeAccounts=conn.length?conn:[];
@@ -730,12 +732,76 @@ function ConnectModal(){ const ready=state.platforms.filter(p=>READY_NOW.include
 function contactUs(){ try{ window.open('/#contact','_blank'); }catch(e){ window.location.href='/#contact'; } }
 let upgradeMsg='';
 function showUpgrade(msg){ upgradeMsg=msg||'Upgrade to continue'; state.modal='upgrade'; renderModal(); }
-function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); const live=!!state.payCfg.paymentsEnabled; return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
-  <div class="mb"><div class="note mb3">${ic('bolt')}<span>You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access.</span></div>
-    ${paid.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' chars/post':''}</div></div><span class="mono fb">$${(p.monthlyPrice/100).toFixed(0)}/mo</span></div>`).join('')}
+  <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan — upgrade takes effect instantly after payment.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
+    ${paid.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' chars/post':''}</div></div><div class="flex ac gap2"><span class="mono fb">$${(p.monthlyPrice/100).toFixed(0)}/mo</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(p.name)}',${p.monthlyPrice})">Choose</button>`:''}</div></div>`).join('')}
     <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
   </div></div></div>`; }
+
+// ---------- In-app subscription checkout (Razorpay India / PayPal + Google Pay global) ----------
+let PAY_PLAN=null;
+function inAppPayModal(){
+  let m=document.getElementById('appPay'); if(m) return m;
+  m=document.createElement('div'); m.id='appPay';
+  m.innerHTML=`<div class="overlay" onclick="if(event.target===this)closeAppPay()"><div class="modal" style="max-width:380px">
+    <div class="mh"><span class="mt" id="apTitle">Checkout</span><button class="iconbtn" onclick="closeAppPay()">${ic('x')}</button></div>
+    <div class="mb">
+      <div class="fb" id="apAmt" style="color:var(--accent,#1f45ff);margin-bottom:12px"></div>
+      <button id="apRzp" class="btn btn-primary btn-full">Pay with card / UPI / Google Pay</button>
+      <div id="apOr" class="flex ac" style="gap:10px;margin:14px 0 10px;color:var(--muted3,#8a8d96);font-size:12px"><span style="flex:1;height:1px;background:var(--line)"></span>or pay internationally<span style="flex:1;height:1px;background:var(--line)"></span></div>
+      <div id="apPaypal"></div><div id="apGpay" style="margin-top:8px"></div>
+      <div id="apMsg" style="min-height:18px;font-size:13px;text-align:center;margin-top:10px"></div>
+      <div style="font-size:11.5px;color:var(--muted3,#8a8d96);text-align:center;margin-top:12px">🔒 Processed securely. We never see your card details.</div>
+    </div></div></div>`;
+  document.body.appendChild(m); return m;
+}
+function closeAppPay(){ const m=document.getElementById('appPay'); if(m) m.remove(); }
+function apMsg(t,err){ const el=document.getElementById('apMsg'); if(el){ el.textContent=t||''; el.style.color=err?'var(--neg,#bd352a)':'var(--muted3,#8a8d96)'; } }
+
+async function payPlan(planKey,name,priceCents){
+  PAY_PLAN={planKey,name,priceCents};
+  inAppPayModal();
+  document.getElementById('apTitle').textContent=`${name} plan`;
+  document.getElementById('apAmt').textContent='$'+(priceCents/100).toFixed(0)+' / month';
+  apMsg('');
+  const rzp=document.getElementById('apRzp');
+  rzp.style.display=(state.payCfg.razorpayEnabled && window.Razorpay)?'block':'none';
+  rzp.onclick=payPlanRazorpay;
+  const avail = window.SocioPay ? await window.SocioPay.available() : {paypal:false};
+  document.getElementById('apOr').style.display=(avail.paypal && rzp.style.display!=='none')?'flex':'none';
+  const pp=document.getElementById('apPaypal'), gp=document.getElementById('apGpay'); pp.innerHTML=''; gp.innerHTML='';
+  if(avail.paypal){
+    const value=(priceCents/100).toFixed(2), currency=state.payCfg.paypalCurrency||'USD';
+    const common={
+      createOrder: async()=>{ const r=await API.paypalCreateOrder({kind:'subscription',planKey,interval:'monthly'}); if(!r.orderId){ apMsg(r.error||"Couldn't start PayPal.",true); throw new Error('no order'); } return r.orderId; },
+      onApprove: async(orderId)=>{ apMsg('Confirming payment…'); try{ const r=await API.paypalCapture(orderId); if(r.ok) await payPlanDone(); else apMsg(r.error||'Could not confirm payment.',true); }catch(e){ apMsg(e.message||'Could not confirm payment.',true); } },
+      onError: (e)=>{ if(e&&e.message!=='no order') apMsg("Payment didn't go through. Try another method.",true); },
+      amount:{value,currency},
+    };
+    window.SocioPay.renderPayPal(pp,common);
+    window.SocioPay.renderGooglePay(gp,common);
+  }
+}
+async function payPlanRazorpay(){
+  apMsg('Starting checkout…');
+  try{
+    const r=await API.checkout({kind:'subscription',planKey:PAY_PLAN.planKey,interval:'monthly'});
+    if(r.disabled){ apMsg(r.error||'Payments are disabled.',true); return; }
+    if(r.simulated){ apMsg('Test mode — no live Razorpay keys yet.',true); return; }
+    if(r.provider==='razorpay' && r.orderId && window.Razorpay){
+      apMsg('');
+      new window.Razorpay({ key:r.keyId, order_id:r.orderId, amount:r.amount, currency:r.currency, name:'SocioPost', description:r.name, prefill:{email:state.user&&state.user.email||''}, handler:()=>payPlanDone() }).open();
+    } else apMsg("Couldn't start checkout. Try PayPal instead.",true);
+  }catch(e){ apMsg(e.message||'Something went wrong.',true); }
+}
+async function payPlanDone(){
+  // Entitlement is granted server-side; refresh credits/plan and confirm.
+  try{ state.credits=await API.aiCredits(); const me=await API.me(); state.user=me.user; }catch(_){}
+  closeAppPay(); closeModal();
+  toast('You’re upgraded!',`Your ${PAY_PLAN?PAY_PLAN.name:''} plan is now active.`,'success');
+  render();
+}
 
 // ---------- render ----------
 const PAGES={dashboard:Dashboard,accounts:Accounts,compose:Compose,calendar:Calendar,scheduled:Scheduled,'ai-text':AIText,'ai-image':AIImage,media:Media,automations:Automations,linkbio:LinkBio,profile:Profile};
@@ -781,6 +847,7 @@ window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDra
 window.onUploadMedia=onUploadMedia; window.composeGenImage=composeGenImage; window.removeMedia=removeMedia;
 window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
 window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.contactUs=contactUs; window.admSetDays=admSetDays;
+window.payPlan=payPlan; window.closeAppPay=closeAppPay;
 window.brandSave=brandSave; window.brandAnalyze=brandAnalyze; window.brandGenerate=brandGenerate; window.brandToCompose=brandToCompose;
 
 if(API.isAuthed()) boot(); else renderAuth('login');
