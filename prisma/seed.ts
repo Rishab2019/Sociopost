@@ -123,6 +123,18 @@ async function main() {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
   }
 
+  // ---- Temporary $1 live-payment test tier (toggled by ENABLE_DOLLAR_TEST) ----
+  // When the flag is on, create a $1 one-time tier for verifying the real
+  // capture -> webhook -> entitlement flow cheaply. When off, remove it so it
+  // never appears in production. Safe to delete: it owns no workspaces/codes.
+  const DOLLAR_TEST_KEY = "ltd_test_dollar";
+  if (process.env.ENABLE_DOLLAR_TEST === "true") {
+    const testTier = ltd({ key: DOLLAR_TEST_KEY, name: "$1 Live Test", price: 100, acc: 1, ws: 1, users: 1, ai: 1, img: 0, gb: 1, chars: 2000, media: 1, posts: 1, units: 1, order: 99 });
+    await db.ltdTier.upsert({ where: { key: DOLLAR_TEST_KEY }, update: testTier, create: testTier });
+  } else {
+    await db.ltdTier.deleteMany({ where: { key: DOLLAR_TEST_KEY } });
+  }
+
   // ---- Add-on bundles (allowances tuned for >50% margin even on premium routing) ----
   const addons = [
     { key: "mini_boost", name: "Mini Boost", price: 299, textInTokens: BigInt(0.2 * M), textOutTokens: BigInt(0.06 * M), economyImages: 8, adaptivePosts: 2, displayOrder: 0 },
