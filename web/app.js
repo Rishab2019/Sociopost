@@ -421,6 +421,20 @@ async function doValidate(){ if(!state.composeAccounts.length)return toast('Pick
   const box=document.getElementById('c_vres'); box.innerHTML=`<div style="margin:10px 0">${r.results.map(x=>`<div class="flex ac gap2" style="padding:6px 0;border-top:1px solid var(--line)"><span class="badge ${x.ok?'b-pos':'b-neg'}"><span class="dot"></span>${x.ok?'OK':'Blocked'}</span><span class="tsm">${esc(x.platform||'')} ${esc(x.handle||'')}</span></div>${(x.errors||[]).map(e=>`<div class="txs" style="color:var(--neg);padding-left:2px">✕ ${esc(e)}</div>`).join('')}${(x.warnings||[]).map(w=>`<div class="txs" style="color:var(--warn);padding-left:2px">⚠ ${esc(w)}</div>`).join('')}`).join('')}</div>`; }); }
 function newPost(){ state.editingId=null; state.composeText=''; state.variants={}; state.composeMedia=[]; state.composeTarget='all'; navigate('compose'); }
 // Upload a File/Blob to object storage via a presigned URL, return the attachable media ref.
+// Shrink a raster image before upload: cap the longest side and re-encode as WebP
+// (far smaller than PNG/JPEG). Falls back to the original if WebP isn't supported.
+async function compressImage(src, maxDim, quality){ maxDim=maxDim||1600; quality=quality||0.82;
+  try{
+    const url=typeof src==='string'?src:URL.createObjectURL(src);
+    const img=await new Promise((res,rej)=>{const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url;});
+    let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height; const sc=Math.min(1, maxDim/Math.max(w,h));
+    w=Math.max(1,Math.round(w*sc)); h=Math.max(1,Math.round(h*sc));
+    const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h);
+    const out=await new Promise(res=>c.toBlob(res,'image/webp',quality));
+    if(typeof src!=='string')URL.revokeObjectURL(url);
+    return (out&&out.size)? out : (typeof src==='string'? await (await fetch(src)).blob() : src);
+  }catch(e){ return typeof src==='string'? await (await fetch(src)).blob() : src; }
+}
 async function uploadBlob(blob, filename, kind){
   const ct=blob.type||'image/png';
   const sign=await API.mediaSign({filename, contentType:ct, kind});
@@ -431,10 +445,10 @@ async function uploadBlob(blob, filename, kind){
   return {key:sign.key, url:URL.createObjectURL(blob), kind, id:asset&&asset.id};
 }
 async function onUploadMedia(input){ const f=input.files&&input.files[0]; if(!f)return; if(!/^image\//.test(f.type)){input.value='';return toast('Images only','Pick an image file.','warning');}
-  await guard(async()=>{ const m=await uploadBlob(f, f.name||'upload.png', 'image'); state.composeMedia.push(m); toast('Added','Image attached to your post.','success'); render(); }); input.value=''; }
+  await guard(async()=>{ const webp=await compressImage(f); const name=(f.name||'upload').replace(/\.[^.]+$/,'')+'.webp'; const m=await uploadBlob(webp, name, 'image'); state.composeMedia.push(m); toast('Added','Image attached (optimized).','success'); render(); }); input.value=''; }
 async function composeGenImage(){ const el=document.getElementById('cm_prompt'); const p=(el&&el.value||'').trim(); if(!p)return toast('Describe it','Type what the image should show.','warning');
   await guard(async()=>{ const tier=(creditVals().adv>0)?'advanced':'economy'; toast('Generating',tier==='advanced'?'Creating with Nano Banana 2…':'Creating your image…','info');
-    const r=await API.aiImage({prompt:p, tier}); const blob=await (await fetch(r.url)).blob(); const m=await uploadBlob(blob,'ai-image.png','image'); state.composeMedia.push(m); state.credits=await API.aiCredits(); toast('Added','AI image attached.','success'); render(); }); }
+    const r=await API.aiImage({prompt:p, tier}); const webp=await compressImage(r.url,1600,0.85); const m=await uploadBlob(webp,'ai-image.webp','image'); state.composeMedia.push(m); state.credits=await API.aiCredits(); toast('Added','AI image attached (optimized).','success'); render(); }); }
 function removeMedia(key){ state.composeMedia=state.composeMedia.filter(m=>m.key!==key); render(); }
 function editDraft(id){ const p=(state.posts||[]).find(x=>String(x.id)===String(id)); if(!p)return;
   state.editingId=id; state.composeText=p.text||''; state.composeTarget='all'; state.variants={};
