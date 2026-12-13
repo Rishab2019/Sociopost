@@ -2,19 +2,43 @@ import nodemailer from "nodemailer";
 import { logger } from "./logger";
 import { verifyEmailHtml, welcomeEmailHtml, receiptEmailHtml, passwordResetEmailHtml, type ReceiptData } from "./emailTemplates";
 
-// Transactional email. If SMTP isn't configured, logs the message instead of
-// sending — so verification/receipt flows work end-to-end in development.
+// Transactional email. Prefers Brevo's HTTP API (port 443 — works on hosts like
+// Render that block outbound SMTP ports). Falls back to SMTP if only SMTP_URL is
+// set, and to logging if neither is configured.
 const smtpUrl = process.env.SMTP_URL || "";
+const brevoKey = process.env.BREVO_API_KEY || "";
 const from = process.env.MAIL_FROM || "SocioPost <no-reply@sociopostai.com>";
 
 const transport = smtpUrl ? nodemailer.createTransport(smtpUrl) : null;
 
+// Split "Name <email@x>" into Brevo's { name, email } sender shape.
+function parseFrom(f: string): { name?: string; email: string } {
+  const m = f.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  if (m) return { name: m[1].replace(/^"|"$/g, "").trim() || undefined, email: m[2].trim() };
+  return { email: f.trim() };
+}
+
 export async function sendEmail(to: string, subject: string, text: string, html?: string): Promise<void> {
-  if (!transport) {
-    logger.info({ to, subject }, "[email:dev] (SMTP not configured — logging instead of sending)");
+  // 1) Brevo HTTP API (recommended — not blocked by SMTP port filtering).
+  if (brevoKey) {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": brevoKey, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ sender: parseFrom(from), to: [{ email: to }], subject, htmlContent: html || undefined, textContent: text }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Brevo API ${res.status}: ${body.slice(0, 400)}`);
+    }
     return;
   }
-  await transport.sendMail({ from, to, subject, text, html });
+  // 2) SMTP fallback.
+  if (transport) {
+    await transport.sendMail({ from, to, subject, text, html });
+    return;
+  }
+  // 3) Nothing configured — log instead of sending (dev).
+  logger.info({ to, subject }, "[email:dev] (no email transport configured — logging instead of sending)");
 }
 
 export async function sendVerification(to: string, token: string, baseUrl: string, name?: string) {
