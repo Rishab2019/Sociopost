@@ -2,6 +2,7 @@ import express, { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { validate } from "../../middleware/validate";
+import { strictLimiter, honeypot } from "../../middleware/rateLimit";
 import { logger } from "../../lib/logger";
 import { sendEmail } from "../../lib/email";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture } from "../../lib/paypal";
@@ -19,7 +20,7 @@ const waitlistSchema = z.object({
 });
 
 // Join the waitlist (idempotent on email).
-publicRouter.post("/waitlist", validate(waitlistSchema), async (req, res) => {
+publicRouter.post("/waitlist", strictLimiter, honeypot(), validate(waitlistSchema), async (req, res) => {
   const b = req.body as z.infer<typeof waitlistSchema>;
   const row = await prisma.waitlist.upsert({
     where: { email: b.email.toLowerCase() },
@@ -40,7 +41,7 @@ const preorderSchema = z.object({
 // Early-bird LTD pre-order. Creates a Razorpay Order; the webhook fulfils it by
 // minting a redeem code and emailing it (see billing.routes preorder branch).
 // No entitlement/code is created here — payment must be confirmed first.
-publicRouter.post("/preorder", validate(preorderSchema), async (req, res) => {
+publicRouter.post("/preorder", strictLimiter, honeypot(), validate(preorderSchema), async (req, res) => {
   // Payments kill-switch (same as billing). Off unless PAYMENTS_ENABLED="true".
   if (process.env.PAYMENTS_ENABLED !== "true") {
     // Still capture the lead so the "working on this" visitor isn't lost.
@@ -92,7 +93,7 @@ const PP_CURRENCY = process.env.PAYPAL_CURRENCY || "USD";
 // Early-bird LTD pre-order via PayPal (global buyers). Creates a PayPal order;
 // fulfilment (mint redeem code + email) happens on the signed PayPal webhook,
 // keyed by the capture id. No code is created here — payment must clear first.
-publicRouter.post("/paypal/preorder", validate(preorderSchema), async (req, res) => {
+publicRouter.post("/paypal/preorder", strictLimiter, honeypot(), validate(preorderSchema), async (req, res) => {
   if (process.env.PAYMENTS_ENABLED !== "true") {
     const parsed = preorderSchema.safeParse(req.body);
     if (parsed.success) {
@@ -128,7 +129,7 @@ publicRouter.post("/paypal/preorder", validate(preorderSchema), async (req, res)
 
 // Capture the PayPal pre-order after approval. Server confirms the capture; the
 // webhook mints + emails the redeem code (idempotent on the capture id).
-publicRouter.post("/paypal/capture", async (req, res) => {
+publicRouter.post("/paypal/capture", strictLimiter, async (req, res) => {
   if (process.env.PAYMENTS_ENABLED !== "true") return res.status(503).json({ error: "Payments disabled" });
   if (!paypalConfigured()) return res.status(503).json({ error: "PayPal is not configured" });
   const orderId = String((req.body as any)?.orderId || "");
@@ -153,7 +154,7 @@ const enquirySchema = z.object({
 });
 
 // Business ("Contact us") enquiry — stored and emailed to the admin inbox.
-publicRouter.post("/enquiry", validate(enquirySchema), async (req, res) => {
+publicRouter.post("/enquiry", strictLimiter, honeypot(), validate(enquirySchema), async (req, res) => {
   const b = req.body as z.infer<typeof enquirySchema>;
   const row = await prisma.businessEnquiry.create({
     data: { email: b.email.toLowerCase(), name: b.name, company: b.company, seats: b.seats, message: b.message, source: b.source || "landing" },

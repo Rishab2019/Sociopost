@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
+import { aiLimiter } from "../../middleware/rateLimit";
 import { getBalances } from "../credits/credits.service";
 import { generateImage, generateText } from "./ai.service";
 import { listKeys, removeKey, setKey, AiProvider } from "./byok.service";
@@ -35,7 +36,7 @@ const textSchema = z.object({
 });
 
 // 402 here is the signal the client turns into the "Upgrade to continue" popup.
-aiRouter.post("/text", validate(textSchema), async (req, res) => {
+aiRouter.post("/text", aiLimiter, validate(textSchema), async (req, res) => {
   const b = req.body as z.infer<typeof textSchema>;
   const out = await generateText({ workspaceId: req.workspaceId!, userId: req.userId!, prompt: b.prompt, system: b.system, tier: b.tier });
   res.json(out);
@@ -43,7 +44,7 @@ aiRouter.post("/text", validate(textSchema), async (req, res) => {
 
 const imageSchema = z.object({ prompt: z.string().min(1), tier: z.enum(["economy", "advanced"]).optional() });
 
-aiRouter.post("/image", validate(imageSchema), async (req, res) => {
+aiRouter.post("/image", aiLimiter, validate(imageSchema), async (req, res) => {
   const b = req.body as z.infer<typeof imageSchema>;
   const out = await generateImage({ workspaceId: req.workspaceId!, userId: req.userId!, prompt: b.prompt, tier: b.tier });
   res.json(out);

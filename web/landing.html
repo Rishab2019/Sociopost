@@ -183,6 +183,9 @@
 </style>
 </head>
 <body>
+<!-- Honeypot: hidden from real users; bots that fill it are silently rejected server-side. -->
+<input type="text" id="hp_company_site" name="company_site" tabindex="-1" autocomplete="off" aria-hidden="true"
+  style="position:absolute!important;left:-9999px!important;top:-9999px!important;width:1px;height:1px;opacity:0;pointer-events:none" />
 <nav class="pubnav">
   <a class="brand" href="/" id="brandTop"></a>
   <div class="pubnav-links">
@@ -515,6 +518,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
 
   // ---------- Pre-order payment modal (Razorpay for India, PayPal + Google Pay global) ----------
   const emailOk = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e||'');
+  const hp = () => { const el = document.getElementById('hp_company_site'); return el ? el.value : ''; };
 
   function payModalEl(){
     let m = document.getElementById('payModal');
@@ -570,7 +574,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
           const email = document.getElementById('pmEmail').value.trim();
           if(!emailOk(email)){ showPayMsg('Please enter a valid email first.', true); throw new Error('email required'); }
           PAY_CTX.email = email;
-          const res = await fetch('/api/public/paypal/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email, tier})});
+          const res = await fetch('/api/public/paypal/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email, tier, company_site:hp()})});
           const r = await res.json();
           if(!r.orderId){ showPayMsg(r.message || r.error || "Couldn't start PayPal checkout.", true); throw new Error('no order'); }
           return r.orderId;
@@ -595,7 +599,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     PAY_CTX.email = email;
     showPayMsg('Starting checkout…');
     try{
-      const res = await fetch('/api/public/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email, tier:PAY_CTX.tier})});
+      const res = await fetch('/api/public/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email, tier:PAY_CTX.tier, company_site:hp()})});
       const r = await res.json();
       if(r.disabled){ showPayMsg(r.message || "Pre-orders aren't open yet.", true); return; }
       if(r.simulated){ showPayMsg('Checkout is in test mode (no live Razorpay keys yet).', true); return; }
@@ -624,7 +628,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       const res = await fetch('/api/public/enquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
         name:document.getElementById('bizName').value, email:document.getElementById('bizEmail').value,
         company:document.getElementById('bizCompany').value, seats:document.getElementById('bizSeats').value,
-        message:document.getElementById('bizMsg').value, source:'app-landing'
+        message:document.getElementById('bizMsg').value, source:'app-landing', company_site:hp()
       })});
       if(!res.ok) throw new Error();
       out.style.color = 'var(--pos)'; out.textContent = "Thanks, we'll be in touch soon.";
@@ -639,7 +643,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     const msg = document.getElementById('wlMsg');
     msg.className = 'msg'; msg.textContent = 'Joining…';
     try{
-      const res = await fetch('/api/public/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,source:'landing'})});
+      const res = await fetch('/api/public/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,source:'landing',company_site:hp()})});
       if(!res.ok) throw new Error();
       msg.className = 'msg ok'; msg.textContent = "You're on the list! We'll email you when early access opens.";
       document.getElementById('wlEmail').value = '';

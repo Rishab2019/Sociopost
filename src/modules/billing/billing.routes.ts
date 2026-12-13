@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
+import { strictLimiter } from "../../middleware/rateLimit";
 import { logger } from "../../lib/logger";
 import { applyAddon, applySubscription, markWebhook } from "./billing.service";
 import { prisma as db } from "../../lib/prisma";
@@ -108,7 +109,7 @@ async function resolveAmount(kind: string, key: string, interval: string): Promi
 // while the product is still being built.
 const paymentsEnabled = () => process.env.PAYMENTS_ENABLED === "true";
 
-billingRouter.post("/checkout", validate(checkoutSchema), async (req, res) => {
+billingRouter.post("/checkout", strictLimiter, validate(checkoutSchema), async (req, res) => {
   if (!paymentsEnabled()) return res.status(503).json({ disabled: true, error: "Payments are temporarily disabled while we finish building SocioPost." });
   const b = req.body as z.infer<typeof checkoutSchema>;
   const key = b.kind === "subscription" ? b.planKey : b.bundleKey;
@@ -179,7 +180,7 @@ const PP_CURRENCY = process.env.PAYPAL_CURRENCY || "USD";
 
 // Create a PayPal order for a subscription/add-on. Notes ride on the order's
 // custom_id and come back on capture + webhook — that's how we know what to grant.
-billingRouter.post("/paypal/create-order", validate(checkoutSchema), async (req, res) => {
+billingRouter.post("/paypal/create-order", strictLimiter, validate(checkoutSchema), async (req, res) => {
   if (!paymentsEnabled()) return res.status(503).json({ disabled: true, error: "Payments are temporarily disabled while we finish building SocioPost." });
   if (!paypalConfigured()) return res.status(503).json({ error: "PayPal is not configured" });
   const b = req.body as z.infer<typeof checkoutSchema>;
@@ -198,7 +199,7 @@ billingRouter.post("/paypal/create-order", validate(checkoutSchema), async (req,
 // Capture a PayPal order after the buyer approves it in the PayPal popup. The
 // SERVER calls PayPal to capture and reads the status — the browser is not
 // trusted. Entitlement is granted here (idempotent) and again by the webhook.
-billingRouter.post("/paypal/capture", async (req, res) => {
+billingRouter.post("/paypal/capture", strictLimiter, async (req, res) => {
   if (!paymentsEnabled()) return res.status(503).json({ error: "Payments disabled" });
   if (!paypalConfigured()) return res.status(503).json({ error: "PayPal is not configured" });
   const orderId = String((req.body as any)?.orderId || "");
