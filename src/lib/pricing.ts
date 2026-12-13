@@ -10,7 +10,7 @@ export interface Rates {
 }
 
 export const DEFAULT_RATES: Rates = {
-  ecoIn: 0.15, ecoOut: 0.6, premIn: 2, premOut: 10, ecoImg: 0.03, advImg: 0.06,
+  ecoIn: 0.15, ecoOut: 0.6, premIn: 2, premOut: 10, ecoImg: 0.04, advImg: 0.08, // Google 1K image list price + 18% GST
 };
 
 export interface Allowance {

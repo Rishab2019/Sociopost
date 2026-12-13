@@ -75,8 +75,9 @@ async function main() {
 
   // ---- Subscription plans ----
   // Priced to give more than socialpost.ai and Postly at every paid tier (Dec 2026 comparison).
-  // Allowances are sized so gross margin stays above ~70% even if a customer uses ALL of it,
-  // on Claude Haiku 5.5 / Sonnet 5.5 rates. One "AI post" ~ 2,000 input + 800 output tokens.
+  // Allowances are sized so gross margin stays above 50% (monthly and annual) even if a customer
+  // uses ALL of it, on Claude Haiku 5.5 / Sonnet 5.5 text rates and Google's listed 1K image
+  // prices plus 18% GST (about $0.04 Nano Banana 2 Lite, $0.08 Nano Banana 2). One "AI post" ~ 2,000 input + 800 output tokens.
   // Scheduling/publishing runs on the platforms' free APIs, so paid plans get it unlimited
   // (fair use; X still needs the workspace's own keys). AI text, images and storage are metered.
   const UNL_POSTS = 100000; // adaptivePosts >= this renders as "Unlimited scheduling"
@@ -96,12 +97,12 @@ async function main() {
     plan({ key: "free", name: "Free", price: 0, acc: 3, ws: 1, users: 1, ai: 30, prem: 0, eco: 5, adv: 0, gb: 5, chars: 1800, media: 10, posts: 30, units: 90, order: 0 }),
     plan({ key: "solo", name: "Solo", price: 500, acc: 3, ws: 1, users: 1, ai: 150, prem: 0, eco: 25, adv: 0, gb: 20, chars: 2400, media: 50, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
     plan({ key: "starter", name: "Starter", price: 900, acc: 10, ws: 3, users: 2, ai: 300, prem: 0, eco: 50, adv: 0, gb: 50, chars: 2700, media: 200, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
-    plan({ key: "creator", name: "Creator", price: 1900, acc: 25, ws: 6, users: 5, ai: 600, prem: 100, eco: 100, adv: 10, gb: 100, chars: 3000, media: 500, posts: UNL_POSTS, units: UNL_UNITS, order: 3 }),
-    plan({ key: "growth", name: "Growth", price: 3900, acc: 60, ws: 15, users: 10, ai: 1200, prem: 150, eco: 200, adv: 30, gb: 200, chars: 5000, media: 2000, posts: UNL_POSTS, units: UNL_UNITS, order: 4 }),
-    plan({ key: "agency", name: "Agency", price: 7900, acc: 150, ws: 50, users: 25, ai: 2500, prem: 350, eco: 350, adv: 80, gb: 400, chars: 10000, media: 5000, posts: UNL_POSTS, units: UNL_UNITS, order: 5 }),
+    plan({ key: "creator", name: "Creator", price: 1900, acc: 25, ws: 6, users: 5, ai: 600, prem: 100, eco: 70, adv: 6, gb: 100, chars: 3000, media: 500, posts: UNL_POSTS, units: UNL_UNITS, order: 3 }),
+    plan({ key: "growth", name: "Growth", price: 3900, acc: 60, ws: 15, users: 10, ai: 1200, prem: 150, eco: 140, adv: 20, gb: 200, chars: 5000, media: 2000, posts: UNL_POSTS, units: UNL_UNITS, order: 4 }),
+    plan({ key: "agency", name: "Agency", price: 7900, acc: 150, ws: 50, users: 25, ai: 2500, prem: 350, eco: 250, adv: 45, gb: 400, chars: 10000, media: 5000, posts: UNL_POSTS, units: UNL_UNITS, order: 5 }),
     // Business/Enterprise: custom-priced (contact sales), quoted from $199/mo. features.custom drives
     // the "Custom" label in the UI; these are the default limits a $199 deal starts from.
-    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 500, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 800, adv: 250, gb: 1000, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
+    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 500, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 600, adv: 200, gb: 1000, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
   ];
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
@@ -143,7 +144,7 @@ async function main() {
     { key: "growth_pack", name: "Growth Pack", price: 1999, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), advancedImages: 30, adaptivePosts: 15, extraAccounts: 5, extraWorkspaces: 2, displayOrder: 3 },
     { key: "pro_pack", name: "Professional Pack", price: 3999, textInTokens: BigInt(2 * M), textOutTokens: BigInt(0.8 * M), advancedImages: 70, adaptivePosts: 40, extraAccounts: 10, extraUsers: 3, premiumModels: true, displayOrder: 4 },
     { key: "agency_pack", name: "Agency Pack", price: 6999, textInTokens: BigInt(4 * M), textOutTokens: BigInt(1.5 * M), advancedImages: 120, adaptivePosts: 100, extraAccounts: 20, extraUsers: 5, premiumModels: true, displayOrder: 5 },
-    // 100 images for $9 (Postly charges $30 for 100). ~67% margin even at the cautious $0.03 an image (gpt-image-2.5 low is $0.006).
+    // 100 images for $9 (Postly charges $30 for 100). ~51% margin at $0.04 an image (Nano Banana 2 Lite at 1K plus GST).
     { key: "image_pack", name: "Image Pack", price: 900, economyImages: 100, displayOrder: 6 },
   ];
   for (const a of addons) {
@@ -183,8 +184,8 @@ async function main() {
     // Live image models (Google), tiered by plan:
     //   economy (cheap plans) = Nano Banana 2 Lite (gemini-3.1-flash-lite-image) — fastest/cheapest.
     //   advanced (premium plans) = Nano Banana 2 (gemini-3.1-flash-image) — the full workhorse.
-    { providerId: google.id, key: "gemini-3.1-flash-lite-image-eco", kind: "image", tier: "economy", perImageUsd: 0.01, enabled: true },
-    { providerId: google.id, key: "gemini-3.1-flash-image-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.04, enabled: true },
+    { providerId: google.id, key: "gemini-3.1-flash-lite-image-eco", kind: "image", tier: "economy", perImageUsd: 0.04, enabled: true },
+    { providerId: google.id, key: "gemini-3.1-flash-image-adv", kind: "image", tier: "advanced_image", perImageUsd: 0.08, enabled: true },
   ];
   for (const m of models) {
     await db.aIModel.upsert({ where: { key: m.key }, update: m, create: m });
