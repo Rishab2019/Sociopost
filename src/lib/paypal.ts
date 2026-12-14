@@ -79,25 +79,17 @@ export async function createOrder(input: CreateOrderInput): Promise<{ id: string
 export interface CaptureResult {
   ok: boolean;
   status: string;
+  // PayPal's error issue code when the capture was refused, e.g.
+  // INSTRUMENT_DECLINED (buyer should pick another card) or ORDER_ALREADY_CAPTURED.
+  issue?: string;
   captureId?: string;
   amountMinor?: number;
   currency?: string;
   notes?: Record<string, string>;
 }
 
-// Server-side capture. This is the authoritative confirmation that money moved —
-// we call PayPal ourselves and read the status, we do NOT trust the browser.
-export async function captureOrder(orderId: string): Promise<CaptureResult> {
-  const token = await accessToken();
-  const resp = await fetch(`${paypalBase}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-  });
-  const j: any = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    logger.warn({ status: resp.status, body: j }, "paypal capture failed");
-    return { ok: false, status: j?.name || `HTTP_${resp.status}` };
-  }
+// Read the capture out of an order body (from capture or a plain order lookup).
+function readOrder(j: any): CaptureResult {
   const pu = j?.purchase_units?.[0];
   const cap = pu?.payments?.captures?.[0];
   const status = cap?.status || j?.status || "UNKNOWN";
@@ -112,6 +104,41 @@ export async function captureOrder(orderId: string): Promise<CaptureResult> {
     currency: cap?.amount?.currency_code,
     notes,
   };
+}
+
+// Look up an order as it stands now (used when a capture is retried and PayPal
+// says the order was already captured, so the buyer isn't told it failed).
+export async function getOrder(orderId: string): Promise<CaptureResult> {
+  const token = await accessToken();
+  const resp = await fetch(`${paypalBase}/v2/checkout/orders/${encodeURIComponent(orderId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const j: any = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    logger.warn({ status: resp.status, body: j }, "paypal get order failed");
+    return { ok: false, status: j?.name || `HTTP_${resp.status}` };
+  }
+  return readOrder(j);
+}
+
+// Server-side capture. This is the authoritative confirmation that money moved —
+// we call PayPal ourselves and read the status, we do NOT trust the browser.
+export async function captureOrder(orderId: string): Promise<CaptureResult> {
+  const token = await accessToken();
+  const resp = await fetch(`${paypalBase}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+  });
+  const j: any = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const issue: string | undefined = j?.details?.[0]?.issue;
+    logger.warn({ status: resp.status, body: j }, "paypal capture failed");
+    // A double click or a retried request: the money already moved, so read the
+    // order and report it as it really is.
+    if (issue === "ORDER_ALREADY_CAPTURED") return getOrder(orderId);
+    return { ok: false, status: j?.name || `HTTP_${resp.status}`, issue };
+  }
+  return readOrder(j);
 }
 
 // Verify a webhook using PayPal's verify-webhook-signature API. Requires the

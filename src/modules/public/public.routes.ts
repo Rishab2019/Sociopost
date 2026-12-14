@@ -6,6 +6,7 @@ import { strictLimiter, honeypot } from "../../middleware/rateLimit";
 import { logger } from "../../lib/logger";
 import { sendEmail } from "../../lib/email";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture } from "../../lib/paypal";
+import { captureFailure, fulfilPayPalCapture } from "../billing/fulfil";
 
 // Public, unauthenticated endpoints for the pre-launch landing page:
 // waitlist capture and an early-bird LTD pre-order via Razorpay. No login
@@ -127,8 +128,10 @@ publicRouter.post("/paypal/preorder", strictLimiter, honeypot(), validate(preord
   }
 });
 
-// Capture the PayPal pre-order after approval. Server confirms the capture; the
-// webhook mints + emails the redeem code (idempotent on the capture id).
+// Capture the PayPal pre-order after approval. Server confirms the capture, then
+// mints + emails the redeem code right away (the webhook does the same as a
+// backup; both are idempotent on the capture id). The code is also returned so
+// the buyer sees it on screen.
 publicRouter.post("/paypal/capture", strictLimiter, async (req, res) => {
   if (process.env.PAYMENTS_ENABLED !== "true") return res.status(503).json({ error: "Payments disabled" });
   if (!paypalConfigured()) return res.status(503).json({ error: "PayPal is not configured" });
@@ -136,8 +139,14 @@ publicRouter.post("/paypal/capture", strictLimiter, async (req, res) => {
   if (!orderId) return res.status(422).json({ error: "orderId required" });
   try {
     const cap = await ppCapture(orderId);
-    if (!cap.ok) return res.status(402).json({ error: "Payment not completed", status: cap.status });
-    res.json({ ok: true, status: cap.status });
+    if (!cap.ok) {
+      const f = captureFailure(cap, "PayPal is still clearing this payment. Your lifetime code is emailed as soon as it clears.");
+      return res.status(f.code).json(f.body);
+    }
+    // Only lifetime pre-orders are fulfilled from this unauthenticated route;
+    // plan and add-on orders are captured through the signed-in billing route.
+    if ((cap.notes as any)?.kind !== "preorder") return res.json({ ok: true, status: cap.status, reference: cap.captureId || orderId });
+    res.json(await fulfilPayPalCapture(cap, cap.notes, orderId, PP_CURRENCY));
   } catch (e: any) {
     logger.warn({ err: e?.message }, "paypal preorder capture error");
     res.status(502).json({ error: "Could not capture PayPal payment" });

@@ -19,9 +19,13 @@ const nmin = (a: number, b: number) => Math.min(a, b);
  *  - DOWNGRADE (to a lower plan, mid-cycle)   -> clamp each balance down to the new allowance,
  *    period kept. (Usually you'd schedule this for period end; clamping is the safe interim.)
  */
-export async function applySubscription(workspaceId: string, planKey: string, providerRef: string, amount: number, provider: string) {
+export async function applySubscription(workspaceId: string, planKey: string, providerRef: string, amount: number, provider: string, interval: string = "monthly") {
   const plan = await prisma.plan.findUnique({ where: { key: planKey } });
   if (!plan) throw new AppError(404, "Unknown plan");
+  // Already applied for this payment (a second webhook event, or a retry after a
+  // partial failure): never grant twice.
+  if (await alreadyApplied(providerRef)) return;
+  const periodDays = interval === "annual" ? 366 : 31;
 
   await prisma.$transaction(async (tx) => {
     const ws = await tx.workspace.findUnique({ where: { id: workspaceId }, include: { plan: true } });
@@ -79,7 +83,7 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
       });
     }
 
-    await tx.purchase.create({ data: { workspaceId, kind: "subscription", amount, provider, providerRef, status: "active", periodEnd: new Date(Date.now() + 31 * 864e5) } });
+    await tx.purchase.create({ data: { workspaceId, kind: "subscription", amount, provider, providerRef, status: "active", periodEnd: new Date(Date.now() + periodDays * 864e5) } });
   });
 }
 
@@ -87,6 +91,7 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
 export async function applyAddon(workspaceId: string, bundleKey: string, providerRef: string, provider: string) {
   const bundle = await prisma.addOnBundle.findUnique({ where: { key: bundleKey } });
   if (!bundle) throw new AppError(404, "Unknown bundle");
+  if (await alreadyApplied(providerRef)) return;
 
   await prisma.entitlement.update({
     where: { workspaceId },
@@ -107,6 +112,11 @@ export async function applyAddon(workspaceId: string, bundleKey: string, provide
   await prisma.purchase.create({ data: { workspaceId, bundleId: bundle.id, kind: "addon_one_time", amount: bundle.price, provider, providerRef, status: "active" } });
 }
 
+async function alreadyApplied(providerRef: string): Promise<boolean> {
+  if (!providerRef) return false;
+  return !!(await prisma.purchase.findUnique({ where: { providerRef } }));
+}
+
 /** Idempotency: record a webhook event; returns false if already processed. */
 export async function markWebhook(provider: string, eventId: string): Promise<boolean> {
   try {
@@ -115,4 +125,9 @@ export async function markWebhook(provider: string, eventId: string): Promise<bo
   } catch {
     return false; // unique violation -> already handled
   }
+}
+
+/** Undo markWebhook when fulfilment failed, so the provider's retry can finish it. */
+export async function unmarkWebhook(provider: string, eventId: string): Promise<void> {
+  await prisma.webhookEvent.deleteMany({ where: { provider, eventId } });
 }
