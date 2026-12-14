@@ -52,7 +52,8 @@ export interface GrantResult { redeemCode?: string }
 // Must only ever be reached AFTER a server-confirmed payment.
 export async function grantFromNotes(notes: any, amount: number, ref: string, provider: string, currency: string): Promise<GrantResult> {
   if (notes?.kind === "subscription") {
-    await applySubscription(notes.workspaceId, notes.key, ref, amount, provider, notes.interval);
+    // false = this payment was already applied earlier, so its receipt went out then.
+    if (!(await applySubscription(notes.workspaceId, notes.key, ref, amount, provider, notes.interval))) return {};
     const buyer = await workspaceBuyer(notes.workspaceId);
     const plan = await prisma.plan.findUnique({ where: { key: notes.key } });
     if (buyer && plan) {
@@ -62,12 +63,24 @@ export async function grantFromNotes(notes: any, amount: number, ref: string, pr
         amountLabel: fmtMoney(amount, currency),
         dateLabel: todayLabel(),
         reference: ref,
-      }).catch(() => {});
+      }).catch((e: any) => logger.warn({ err: e?.message, ref }, "plan receipt email failed"));
     }
     return {};
   }
   if (notes?.kind === "addon") {
-    await applyAddon(notes.workspaceId, notes.key, ref, provider);
+    if (!(await applyAddon(notes.workspaceId, notes.key, ref, provider))) return {};
+    const buyer = await workspaceBuyer(notes.workspaceId);
+    const bundle = await prisma.addOnBundle.findUnique({ where: { key: notes.key } });
+    if (buyer && bundle) {
+      await sendReceipt(buyer.email, {
+        name: buyer.name,
+        itemName: `${bundle.name} (add-on pack)`,
+        amountLabel: fmtMoney(amount || bundle.price, currency),
+        dateLabel: todayLabel(),
+        reference: ref,
+        note: "The extra allowance from this pack is already added to your workspace.",
+      }).catch((e: any) => logger.warn({ err: e?.message, ref }, "add-on receipt email failed"));
+    }
     return {};
   }
   if (notes?.kind === "preorder") {

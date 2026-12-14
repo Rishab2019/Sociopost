@@ -19,12 +19,12 @@ const nmin = (a: number, b: number) => Math.min(a, b);
  *  - DOWNGRADE (to a lower plan, mid-cycle)   -> clamp each balance down to the new allowance,
  *    period kept. (Usually you'd schedule this for period end; clamping is the safe interim.)
  */
-export async function applySubscription(workspaceId: string, planKey: string, providerRef: string, amount: number, provider: string, interval: string = "monthly") {
+export async function applySubscription(workspaceId: string, planKey: string, providerRef: string, amount: number, provider: string, interval: string = "monthly"): Promise<boolean> {
   const plan = await prisma.plan.findUnique({ where: { key: planKey } });
   if (!plan) throw new AppError(404, "Unknown plan");
   // Already applied for this payment (a second webhook event, or a retry after a
   // partial failure): never grant twice.
-  if (await alreadyApplied(providerRef)) return;
+  if (await alreadyApplied(providerRef)) return false;
   const periodDays = interval === "annual" ? 366 : 31;
 
   await prisma.$transaction(async (tx) => {
@@ -85,13 +85,14 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
 
     await tx.purchase.create({ data: { workspaceId, kind: "subscription", amount, provider, providerRef, status: "active", periodEnd: new Date(Date.now() + periodDays * 864e5) } });
   });
+  return true;
 }
 
 /** Apply an add-on bundle: top up credits and bump entitlement extras. */
-export async function applyAddon(workspaceId: string, bundleKey: string, providerRef: string, provider: string) {
+export async function applyAddon(workspaceId: string, bundleKey: string, providerRef: string, provider: string): Promise<boolean> {
   const bundle = await prisma.addOnBundle.findUnique({ where: { key: bundleKey } });
   if (!bundle) throw new AppError(404, "Unknown bundle");
-  if (await alreadyApplied(providerRef)) return;
+  if (await alreadyApplied(providerRef)) return false;
 
   await prisma.entitlement.update({
     where: { workspaceId },
@@ -110,6 +111,7 @@ export async function applyAddon(workspaceId: string, bundleKey: string, provide
     `addon:${bundleKey}`,
   );
   await prisma.purchase.create({ data: { workspaceId, bundleId: bundle.id, kind: "addon_one_time", amount: bundle.price, provider, providerRef, status: "active" } });
+  return true;
 }
 
 async function alreadyApplied(providerRef: string): Promise<boolean> {
