@@ -235,7 +235,7 @@
 
   <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with unlimited scheduling and a monthly allowance of our AI for writing posts. Connect your own Claude, ChatGPT or Gemini key for unlimited writing once it runs out, and your own ChatGPT or Gemini key for unlimited images.</p></div>
   <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
-  <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Checkout by Razorpay. Your lifetime code is emailed after payment. Redeem it in the app under Plans → Redeem.</p>
+  <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Pay once with PayPal or a card. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code".</p>
 </div>
 
 <div class="sec" id="contact">
@@ -461,7 +461,9 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       ? `<a class="btn btn-secondary btn-full" href="/app">Start free</a>`
       : custom
         ? `<a class="btn btn-secondary btn-full" href="#contact">Contact us</a>`
-        : `<a class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" href="#waitlist">${PAYMENTS_ON?`Choose ${p.name}`:'Notify me at launch'}</a>`;
+        : PAYMENTS_ON
+          ? `<a class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" href="/app?buy=${encodeURIComponent(p.key)}&interval=${annual?'annual':'monthly'}">Choose ${p.name}</a>`
+          : `<a class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" href="#waitlist">Notify me at launch</a>`;
     return `<div class="price ${feat?'feat-plan':''}">
       <div class="price-name">${p.name}${feat?`<span class="badge b-accent"><span class="dot"></span>Popular</span>`:''}</div>
       <div class="price-amt">${amt}<small> ${sub}</small></div>
@@ -502,7 +504,9 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   function renderLtds(){
     const el = document.getElementById('ltds');
     el.innerHTML = PRICING.ltds.length ? PRICING.ltds.map(ltdCard).join('') : '<p class="muted3">Lifetime deals open soon. Join the waitlist below.</p>';
-    document.getElementById('payNote').style.display = PAYMENTS_ON && PRICING.ltds.length ? 'block' : 'none';
+    const note = document.getElementById('payNote');
+    note.style.display = PAYMENTS_ON && PRICING.ltds.length ? 'block' : 'none';
+    if(CONFIG.razorpayEnabled) note.textContent = 'Pay once with PayPal, a card, or UPI in India. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code".';
   }
   async function loadPricing(){
     await loadConfig();
@@ -581,15 +585,25 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         },
         onApprove: async (orderId) => {
           showPayMsg('Confirming payment…');
-          const res = await fetch('/api/public/paypal/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId})});
-          const r = await res.json();
-          if(r.ok) paySuccess(); else showPayMsg(r.error || 'Payment could not be confirmed.', true);
+          let r = {};
+          try{
+            const res = await fetch('/api/public/paypal/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId})});
+            r = await res.json().catch(()=>({}));
+          }catch(_){ r = { error: 'We could not reach the server to confirm your payment. If PayPal shows it as paid, your code will be emailed to you.' }; }
+          if(r.ok) return paySuccess(r);
+          if(r.pending){ showPayMsg(r.error || 'PayPal is still clearing this payment. Your code is emailed when it clears.'); return; }
+          showPayMsg(r.error || 'Payment could not be confirmed.', true);
+          if(r.restart) return { restart: true };
         },
+        onCancel: () => showPayMsg("Payment cancelled. You haven't been charged."),
         onError: (e) => { if(e && e.message!=='email required' && e.message!=='no order') showPayMsg('Payment didn’t go through. Please try another method.', true); },
         amount: { value, currency },
       };
-      window.SocioPay.renderPayPal(ppWrap, common);
+      const shown = await window.SocioPay.renderPayPal(ppWrap, common);
       window.SocioPay.renderGooglePay(gpWrap, common);
+      if(!shown && rzpBtn.style.display==='none') showPayMsg("PayPal couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.", true);
+    } else if(rzpBtn.style.display==='none'){
+      showPayMsg("Checkout isn't available right now. Please contact us and we'll sort it out.", true);
     }
   }
 
@@ -615,7 +629,18 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   }
 
   function showPayMsg(t, err){ const el=document.getElementById('pmMsg'); if(!el) return; el.textContent=t||''; el.style.color = err ? 'var(--neg)' : 'var(--ink-3)'; }
-  function paySuccess(){ showPayMsg(''); const c=document.querySelector('#payModal .pm-card'); if(c) c.innerHTML = `<div class="pm-done">✓</div><div class="pm-title">Payment received!</div><p style="color:var(--ink-3);text-align:center;margin:8px 0 16px">Check your email for your lifetime redeem code. Sign up or log in, then go to <b>Plans → Redeem</b> to unlock it.</p><a class="btn btn-primary btn-full" href="/app">Open SocioPost</a>`; }
+  function paySuccess(r){
+    r = r || {};
+    showPayMsg('');
+    const c=document.querySelector('#payModal .pm-card'); if(!c) return;
+    const code = r.redeemCode && /^[A-Z0-9-]+$/.test(r.redeemCode) ? r.redeemCode : '';
+    const body = code
+      ? `Your lifetime code is <b style="font-family:monospace;color:var(--ink)">${code}</b>. We've also emailed it to you. Open SocioPost to unlock it now.`
+      : r.delayed
+        ? `Your payment went through${r.reference?` (reference ${String(r.reference).replace(/[^A-Za-z0-9-]/g,'')})`:''}. Your lifetime code is on its way by email. If it doesn't arrive soon, contact us with this reference.`
+        : `Check your email for your lifetime code, then open SocioPost and choose <b>Redeem a code</b>.`;
+    c.innerHTML = `<div class="pm-done">✓</div><div class="pm-title">Payment received!</div><p style="color:var(--ink-3);text-align:center;margin:8px 0 16px">${body}</p><a class="btn btn-primary btn-full" href="/app${code?`?redeem=${encodeURIComponent(code)}`:''}">Open SocioPost</a>`;
+  }
   function closePay(){ const m=document.getElementById('payModal'); if(m) m.classList.remove('on'); }
   window.preorder = preorder; window.closePay = closePay;
 

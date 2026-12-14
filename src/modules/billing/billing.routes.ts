@@ -7,71 +7,8 @@ import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { strictLimiter } from "../../middleware/rateLimit";
 import { logger } from "../../lib/logger";
-import { applyAddon, applySubscription, markWebhook } from "./billing.service";
-import { prisma as db } from "../../lib/prisma";
-import { randomCode } from "../../lib/crypto";
-import { sendEmail, sendReceipt } from "../../lib/email";
+import { captureFailure, fulfilOnce, fulfilPayPalCapture, grantFromNotes } from "./fulfil";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture, verifyWebhook as ppVerify } from "../../lib/paypal";
-
-// Format a minor-unit amount (cents/paise) for a receipt, by currency.
-function fmtMoney(minor: number, currency: string): string {
-  const major = (minor || 0) / 100;
-  const sym: Record<string, string> = { USD: "$", INR: "₹", EUR: "€", GBP: "£" };
-  const s = sym[currency] || "";
-  return `${s}${major.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${s ? "" : " " + currency}`;
-}
-const todayLabel = () => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-
-// Look up a workspace's owner email + name so a receipt can be addressed.
-async function workspaceBuyer(workspaceId: string): Promise<{ email: string; name?: string } | null> {
-  const m = await prisma.workspaceMember.findFirst({ where: { workspaceId }, orderBy: { memberRole: "asc" }, include: { user: { select: { email: true, name: true } } } });
-  return m?.user ? { email: m.user.email, name: m.user.name ?? undefined } : null;
-}
-
-// Fulfil an early-bird LTD pre-order: mint a redeem code for the tier and email
-// it to the buyer, who redeems it in-app after signing up. Idempotency is handled
-// by markWebhook upstream, so this runs once per paid order.
-async function fulfilPreorder(tierKey: string, email: string, amount = 0, ref = "") {
-  const tier = await db.ltdTier.findUnique({ where: { key: tierKey } });
-  if (!tier) return;
-  const code = randomCode("PRE");
-  await db.appSumoCode.create({ data: { code, ltdTierId: tier.id, status: "available" } });
-  await sendReceipt(email, {
-    itemName: `${tier.name} (lifetime)`,
-    amountLabel: fmtMoney(amount || tier.oneTimePrice, RZP_CURRENCY),
-    dateLabel: todayLabel(),
-    reference: ref || `pre_${Date.now()}`,
-    redeemCode: code,
-    note: "Sign up (or log in) at the app, then go to Plans → Redeem and enter this code to unlock your lifetime plan.",
-  });
-}
-
-// Grant entitlements from the notes carried on an order/capture. Provider-agnostic:
-// used by the Razorpay webhook and by the PayPal capture + webhook. Must only ever
-// be reached AFTER a server-confirmed payment. Idempotency is the caller's job
-// (markWebhook), so this does the grant + receipt and nothing else.
-async function grantFromNotes(notes: any, amount: number, ref: string, provider: string, currency: string) {
-  if (notes?.kind === "subscription") {
-    await applySubscription(notes.workspaceId, notes.key, ref, amount, provider);
-    const buyer = await workspaceBuyer(notes.workspaceId);
-    const plan = await prisma.plan.findUnique({ where: { key: notes.key } });
-    if (buyer && plan) {
-      await sendReceipt(buyer.email, {
-        name: buyer.name,
-        itemName: `${plan.name} plan`,
-        amountLabel: fmtMoney(amount, currency),
-        dateLabel: todayLabel(),
-        reference: ref,
-      }).catch(() => {});
-    }
-  } else if (notes?.kind === "addon") {
-    await applyAddon(notes.workspaceId, notes.key, ref, provider);
-  } else if (notes?.kind === "preorder") {
-    await fulfilPreorder(notes.tier, notes.email, amount, ref);
-  } else {
-    logger.warn({ ref, provider }, "webhook/capture: no actionable notes");
-  }
-}
 
 // Payment providers: Razorpay for India (UPI/cards/Google Pay in its modal),
 // PayPal for global/international (PayPal balance + card + Google Pay button).
@@ -161,15 +98,18 @@ export const razorpayWebhook = [
     const order = event.payload?.order?.entity;
     const payment = event.payload?.payment?.entity;
     // Prefer the order id for idempotency/notes; fall back to the payment id.
-    const dedupeId = order?.id || payment?.id || crypto.randomUUID();
-    if (!(await markWebhook("razorpay", `${event.event}:${dedupeId}`))) return res.json({ received: true, duplicate: true });
-
+    // order.paid and payment.captured both arrive for one payment, so key on the
+    // order id (payment.order_id on the payment event) to fulfil only once.
+    const dedupeId = order?.id || payment?.order_id || payment?.id || crypto.randomUUID();
     // Only act on a confirmed payment. Notes are set on the order at creation.
     if (event.event === "order.paid" || event.event === "payment.captured") {
       const notes = order?.notes || payment?.notes || {};
       const amount = order?.amount ?? payment?.amount ?? 0;
       const ref = order?.id || payment?.id;
-      await grantFromNotes(notes, amount, ref, "razorpay", RZP_CURRENCY);
+      const out = await fulfilOnce("razorpay", `paid:${dedupeId}`, () => grantFromNotes(notes, amount, ref, "razorpay", RZP_CURRENCY));
+      if (out.state === "duplicate") return res.json({ received: true, duplicate: true });
+      // Non-2xx makes Razorpay retry, so a failed grant gets another go.
+      if (out.state === "failed") return res.status(500).json({ received: true, retry: true });
     }
     res.json({ received: true });
   },
@@ -206,16 +146,15 @@ billingRouter.post("/paypal/capture", strictLimiter, async (req, res) => {
   if (!orderId) return res.status(422).json({ error: "orderId required" });
   try {
     const cap = await ppCapture(orderId);
-    if (!cap.ok) return res.status(402).json({ error: "Payment not completed", status: cap.status });
+    if (!cap.ok) {
+      const f = captureFailure(cap, "PayPal is still clearing this payment. Your plan turns on as soon as it clears, and your receipt is emailed then.");
+      return res.status(f.code).json(f.body);
+    }
     // Bind the grant to THIS workspace — ignore any workspaceId that might differ
     // from the authenticated caller for subscription/addon notes.
     const notes = { ...(cap.notes || {}) } as any;
     if (notes.kind === "subscription" || notes.kind === "addon") notes.workspaceId = req.workspaceId!;
-    const ref = cap.captureId || orderId;
-    if (await markWebhook("paypal", `capture:${ref}`)) {
-      await grantFromNotes(notes, cap.amountMinor ?? 0, ref, "paypal", cap.currency || PP_CURRENCY);
-    }
-    res.json({ ok: true, status: cap.status, reference: ref });
+    res.json(await fulfilPayPalCapture(cap, notes, orderId, PP_CURRENCY));
   } catch (e: any) {
     logger.warn({ err: e?.message }, "paypal capture route error");
     res.status(502).json({ error: "Could not capture PayPal payment" });
@@ -237,12 +176,14 @@ export const paypalWebhook = [
     if (event.event_type === "PAYMENT.CAPTURE.COMPLETED") {
       const resource = event.resource || {};
       const ref = resource.id || event.id;
-      if (!(await markWebhook("paypal", `capture:${ref}`))) return res.json({ received: true, duplicate: true });
       let notes: any = {};
       if (resource.custom_id) { try { notes = JSON.parse(resource.custom_id); } catch { /* ignore */ } }
       const amount = resource.amount?.value ? Math.round(parseFloat(resource.amount.value) * 100) : 0;
       const currency = resource.amount?.currency_code || PP_CURRENCY;
-      await grantFromNotes(notes, amount, ref, "paypal", currency);
+      const out = await fulfilOnce("paypal", `capture:${ref}`, () => grantFromNotes(notes, amount, ref, "paypal", currency));
+      if (out.state === "duplicate") return res.json({ received: true, duplicate: true });
+      // Non-2xx makes PayPal resend the event, so a failed grant gets another go.
+      if (out.state === "failed") return res.status(500).json({ received: true, retry: true });
     }
     res.json({ received: true });
   },

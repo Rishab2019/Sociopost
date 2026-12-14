@@ -41,17 +41,22 @@ app.use(
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
         // 'unsafe-inline' is needed for the served pages' inline event handlers
         // and the landing page's inline script/styles; plus Razorpay + Google Fonts.
-        "script-src": ["'self'", "'unsafe-inline'", "https://checkout.razorpay.com", "https://*.paypal.com", "https://*.paypalobjects.com", "https://pay.google.com"],
+        "script-src": ["'self'", "'unsafe-inline'", "https://checkout.razorpay.com", "https://*.paypal.com", "https://*.paypalobjects.com", "https://*.venmo.com", "https://pay.google.com"],
         // Allow inline event handlers (onclick=...) used throughout the SPA.
         // Without this, helmet's default script-src-attr 'none' blocks every button.
         "script-src-attr": ["'unsafe-inline'"],
-        "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://*.paypal.com", "https://*.paypalobjects.com"],
         "font-src": ["'self'", "https://fonts.gstatic.com"],
-        "frame-src": ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com", "https://*.paypal.com", "https://pay.google.com"],
-        "connect-src": ["'self'", "https://*.razorpay.com", "https://lumberjack.razorpay.com", "https://*.paypal.com", "https://api-m.paypal.com", "https://api-m.sandbox.paypal.com", "https://pay.google.com", "https://google.com"],
+        // PayPal's recommended list (developer.paypal.com/sdk/js/csp) plus Razorpay and Google Pay.
+        "frame-src": ["'self'", "https://api.razorpay.com", "https://checkout.razorpay.com", "https://*.paypal.com", "https://*.paypalobjects.com", "https://*.venmo.com", "https://pay.google.com"],
+        "connect-src": ["'self'", "https://*.razorpay.com", "https://lumberjack.razorpay.com", "https://*.paypal.com", "https://*.paypalobjects.com", "https://*.venmo.com", "https://api-m.paypal.com", "https://api-m.sandbox.paypal.com", "https://pay.google.com", "https://google.com"],
         "img-src": ["'self'", "data:", "blob:", "https:"],
       },
     },
+    // Helmet's default (same-origin) cuts the link between our page and the
+    // PayPal / Google Pay popup, which can stop an approved payment from reaching
+    // the page. PayPal recommends same-origin-allow-popups.
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
   }),
 );
 app.use(cors({ origin: env.corsOrigins, credentials: true }));

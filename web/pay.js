@@ -45,7 +45,9 @@
         encodeURIComponent(c.paypalClientId) +
         "&currency=" + encodeURIComponent(cur) +
         "&intent=capture&components=buttons,googlepay";
-      await loadScript(sdkUrl);
+      // Ad blockers, privacy extensions and some networks block PayPal's script.
+      // Report "not available" so the page can say so instead of showing nothing.
+      try { await loadScript(sdkUrl); } catch (_) { S._sdkPromise = null; return false; }
       // Google Pay JS is best-effort — PayPal buttons still work without it.
       try { await loadScript("https://pay.google.com/gp/p/js/pay.js"); } catch (_) {}
       return !!window.paypal;
@@ -58,10 +60,13 @@
     return { paypal: !!(c && c.paypalClientId), razorpay: !!(c && c.razorpayEnabled), payments: !!(c && c.paymentsEnabled) };
   };
 
-  /* Render PayPal smart buttons into `container`.
-   * opts = { createOrder: async ()=>orderId, onApprove: async (orderId)=>{}, onError: (e)=>{} } */
+  /* Render PayPal smart buttons into `container`. Resolves true when shown.
+   * opts = { createOrder: async ()=>orderId, onApprove: async (orderId)=>result,
+   *          onError: (e)=>{}, onCancel: ()=>{} }
+   * If onApprove resolves to { restart: true } (card declined), PayPal reopens so
+   * the buyer can pick another card or account. */
   S.renderPayPal = async function (container, opts) {
-    const ok = await S.loadSdk();
+    const ok = await S.loadSdk().catch(() => false);
     if (!ok || !window.paypal || !window.paypal.Buttons) return false;
     container.innerHTML = "";
     try {
@@ -69,10 +74,14 @@
         .Buttons({
           style: { layout: "vertical", shape: "rect", label: "paypal", height: 44 },
           createOrder: () => opts.createOrder(),
-          onApprove: async (data) => {
-            try { await opts.onApprove(data.orderID); }
+          onApprove: async (data, actions) => {
+            try {
+              const r = await opts.onApprove(data.orderID);
+              if (r && r.restart && actions && actions.restart) return actions.restart();
+            }
             catch (e) { opts.onError && opts.onError(e); }
           },
+          onCancel: () => { opts.onCancel && opts.onCancel(); },
           onError: (e) => { opts.onError && opts.onError(e); },
         })
         .render(container);
@@ -86,7 +95,7 @@
   /* Render a standalone Google Pay button (Google Pay via PayPal) into `container`.
    * opts additionally needs amount = { value: "19.00", currency: "USD" }. */
   S.renderGooglePay = async function (container, opts) {
-    const ok = await S.loadSdk();
+    const ok = await S.loadSdk().catch(() => false);
     if (!ok || !window.paypal || !window.paypal.Googlepay || !window.google || !window.google.payments) return false;
     try {
       const gp = window.paypal.Googlepay();
