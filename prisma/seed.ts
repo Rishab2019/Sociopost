@@ -102,11 +102,11 @@ async function main() {
   };
   const plans = [
     plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 2, units: 2, perPost: 1, order: 0 }),
-    plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 20, chars: 2400, media: 50, posts: 150, units: 150 * MAX_ACC, perPost: 1, order: 1 }),
-    plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 50, chars: 2700, media: 200, posts: 500, units: 500 * MAX_ACC, perPost: 5, order: 2 }),
-    plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 60, adv: 0, gb: 100, chars: 3000, media: 500, posts: 2000, units: 2000 * MAX_ACC, perPost: 10, order: 3 }),
-    plan({ key: "growth", name: "Growth", price: 3900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 120, adv: 30, gb: 200, chars: 5000, media: 2000, posts: 6000, units: 6000 * MAX_ACC, perPost: 15, order: 4 }),
-    plan({ key: "agency", name: "Agency", price: 7900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 200, adv: 75, gb: 400, chars: 10000, media: 5000, posts: 15000, units: 15000 * MAX_ACC, perPost: 20, order: 5 }),
+    plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 20, chars: 2400, media: 50, posts: 30, units: 30 * MAX_ACC, perPost: 1, order: 1 }),
+    plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 50, chars: 2700, media: 200, posts: 100, units: 100 * MAX_ACC, perPost: 5, order: 2 }),
+    plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 60, adv: 0, gb: 100, chars: 3000, media: 500, posts: 400, units: 400 * MAX_ACC, perPost: 10, order: 3 }),
+    plan({ key: "growth", name: "Growth", price: 3900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 120, adv: 30, gb: 200, chars: 5000, media: 2000, posts: 1200, units: 1200 * MAX_ACC, perPost: 15, order: 4 }),
+    plan({ key: "agency", name: "Agency", price: 7900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 200, adv: 75, gb: 400, chars: 10000, media: 5000, posts: 3000, units: 3000 * MAX_ACC, perPost: 20, order: 5 }),
     // Business/Enterprise: custom-priced (contact sales), quoted from $199/mo. features.custom drives
     // the "Custom" label in the UI; these are the default limits a $199 deal starts from.
     { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 20, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 600, adv: 200, gb: 1000, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, perPost: 20, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
