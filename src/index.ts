@@ -3,8 +3,10 @@ import "express-async-errors"; // make Express 4 forward async route errors to e
 import cors from "cors";
 import helmet from "helmet";
 import path from "node:path";
+import { readFile } from "node:fs/promises";
 import { env } from "./config/env";
 import { logger } from "./lib/logger";
+import { siteOrigin, robotsTxt, sitemapXml, normalizeVerificationCode, injectVerificationTag } from "./lib/seo";
 import { apiLimiter } from "./middleware/rateLimit";
 import { errorHandler, notFound } from "./middleware/error";
 import { authRouter } from "./modules/auth/auth.routes";
@@ -95,7 +97,21 @@ const webDir = path.join(__dirname, "..", "web");
 // Always revalidate the HTML shell so a new deploy is picked up immediately
 // (no stale cached page serving an old app.js).
 const HTML_NO_CACHE = "no-cache, no-store, must-revalidate";
-app.get("/", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "landing.html")); });
+// Search engines: robots.txt, sitemap.xml, and the Google Search Console
+// ownership tag (set GOOGLE_SITE_VERIFICATION to the code Search Console gives).
+const origin = siteOrigin(process.env.APP_URL);
+const googleVerification = normalizeVerificationCode(process.env.GOOGLE_SITE_VERIFICATION);
+if (process.env.GOOGLE_SITE_VERIFICATION && !googleVerification) {
+  logger.warn("GOOGLE_SITE_VERIFICATION is set but not a valid code; the verification tag is not added");
+}
+app.get("/robots.txt", (_req, res) => { res.type("text/plain").send(robotsTxt(origin)); });
+app.get("/sitemap.xml", (_req, res) => { res.type("application/xml").send(sitemapXml(origin)); });
+app.get("/", async (_req, res) => {
+  res.setHeader("Cache-Control", HTML_NO_CACHE);
+  if (!googleVerification) return res.sendFile(path.join(webDir, "landing.html"));
+  const html = await readFile(path.join(webDir, "landing.html"), "utf8");
+  res.type("html").send(injectVerificationTag(html, googleVerification));
+});
 app.get("/app", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "index.html")); });
 // Static JS/CSS: force the browser to revalidate (fast 304 when unchanged, fresh
 // bytes the moment a deploy changes them) instead of silently serving a stale copy.
