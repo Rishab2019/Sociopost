@@ -101,7 +101,7 @@ async function main() {
     };
   };
   const plans = [
-    plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 10, units: 10, perPost: 1, order: 0 }),
+    plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 2, units: 2, perPost: 1, order: 0 }),
     plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 20, chars: 2400, media: 50, posts: 150, units: 150 * MAX_ACC, perPost: 1, order: 1 }),
     plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 50, chars: 2700, media: 200, posts: 500, units: 500 * MAX_ACC, perPost: 5, order: 2 }),
     plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 60, adv: 0, gb: 100, chars: 3000, media: 500, posts: 2000, units: 2000 * MAX_ACC, perPost: 10, order: 3 }),
