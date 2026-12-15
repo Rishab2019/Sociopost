@@ -10,6 +10,7 @@ import { validateForPlatform } from "../integrations/validate";
 import { SPECS } from "../integrations/specs";
 import * as credits from "../credits/credits.service";
 import { moderateText } from "../moderation/moderation.service";
+import { isFreePlan } from "../../lib/freePlan";
 
 export const postsRouter = Router();
 postsRouter.use(authGuard, workspaceGuard);
@@ -59,6 +60,14 @@ postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
   const accountIds = b.destinations.map((d) => d.accountId);
   const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId } });
   if (accounts.length !== accountIds.length) throw new AppError(400, "One or more accounts are invalid for this workspace");
+
+  // Free publishes now only; scheduling comes with paid plans. A draft keeps no
+  // send time on Free, so it can't be scheduled later through this route either.
+  const wantsTime = b.action === "schedule" || b.destinations.some((d) => d.scheduledAt);
+  if (wantsTime && (await isFreePlan(req.workspaceId!))) {
+    if (b.action === "schedule") throw new AppError(402, "Scheduling comes with paid plans. Publish now, or upgrade to schedule posts.");
+    b.destinations.forEach((d) => { delete d.scheduledAt; });
+  }
 
   // AI safety review before anything goes live (publish or schedule). Drafts skip it.
   if (b.action !== "draft") {

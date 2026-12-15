@@ -470,10 +470,13 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <div class="price-desc">${CAPTIONS[p.key]||''}</div>
       <ul>
         <li>${ic('check')} ${custom?num(p.maxAccounts)+'+ accounts':plural(p.maxAccounts,'account')} · ${custom?'unlimited brands':plural(p.maxWorkspaces,'brand')}</li>
-        <li>${ic('check')} ${p.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(p.adaptivePosts)+' scheduled posts / mo'}</li>
+        ${p.key==='free'?`<li>${ic('check')} ${num(p.adaptivePosts)} posts / mo, published right away (no scheduling)</li>
+        <li>${ic('check')} Write your own posts, up to ${num(p.maxPostChars)} characters (no AI)</li>
+        <li>${ic('check')} Upload your own images to any post</li>
+        <li>${ic('check')} ${plural(p.maxUsers,'seat')} · no media library</li>`:`<li>${ic('check')} ${p.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(p.adaptivePosts)+' scheduled posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(p))} AI posts / mo${p.premiumModels?' · premium AI':''}</li>
         <li>${ic('check')} ${(p.economyImages+p.advancedImages)>0?num(p.economyImages+p.advancedImages)+' AI images / mo':'Bring your own images'}</li>
-        <li>${ic('check')} ${p.maxUsers>=1000?'Unlimited seats':plural(p.maxUsers,'seat')} · ${gb(p.storageMb)} storage</li>
+        <li>${ic('check')} ${p.maxUsers>=1000?'Unlimited seats':plural(p.maxUsers,'seat')} · ${gb(p.storageMb)} storage</li>`}
       </ul>
       ${cta}
     </div>`;

@@ -28,10 +28,10 @@ describe("pricing", () => {
     expect(monthlyCost(a, DEFAULT_RATES, "economy")).toBeLessThan(monthlyCost(a, DEFAULT_RATES, "premium"));
   });
 
-  it("free plan costs well under $1 a month at full use", () => {
-    // Free: 30 AI posts (2,000 in + 800 out each), no AI images, 5 GB, infra.
-    const cost = monthlyCost({ inTokens: 30 * 2000, outTokens: 30 * 800, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 + 5 * 0.015;
-    expect(cost).toBeLessThan(1);
+  it("free plan costs only its seat: no AI, no images, no storage", () => {
+    // Free: no AI writing, no AI images, no media library or storage quota; infra per seat only.
+    const cost = monthlyCost({ inTokens: 0, outTokens: 0, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;
+    expect(cost).toBeCloseTo(0.08, 5);
   });
 
   it("monthly and annual plans keep >50% margin at full use of every allowance", () => {

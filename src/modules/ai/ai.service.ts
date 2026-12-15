@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma";
+import { isFreePlan } from "../../lib/freePlan";
 import { AppError } from "../../middleware/error";
 import * as credits from "../credits/credits.service";
 import { getWorkspaceKeys } from "./byok.service";
@@ -72,6 +73,9 @@ export async function generateText(params: {
   } catch (err) {
     // Included allowance used up: carry on with the user's own key if they have one.
     if (outOfCredit(err) && byok) return runByokText(ctx, byok);
+    if (outOfCredit(err) && (await isFreePlan(workspaceId))) {
+      throw new AppError(402, "AI writing comes with paid plans. Upgrade to write posts with AI, or connect your own Claude, ChatGPT or Gemini key. You can still write and publish your own posts.");
+    }
     if (outOfCredit(err)) {
       throw new AppError(402, `${(err as Error).message}. Add AI posts, or connect your own Claude, ChatGPT or Gemini key for unlimited writing.`);
     }
@@ -117,10 +121,6 @@ async function runByokImage(
 }
 
 /** Free = the "free" plan, or no plan and no lifetime tier. */
-async function isFreePlan(workspaceId: string): Promise<boolean> {
-  const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { plan: { select: { key: true } }, ltdTierId: true } });
-  return !ws?.ltdTierId && (!ws?.plan || ws.plan.key === "free");
-}
 
 export async function generateImage(params: {
   workspaceId: string;

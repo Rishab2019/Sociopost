@@ -388,15 +388,15 @@ function Compose(){
           <div class="flex gap2 wrap-f ac">
             <label class="btn btn-secondary btn-sm" style="cursor:pointer">${ic('image','ico-sm')} Upload image<input type="file" accept="image/*" style="display:none" onchange="onUploadMedia(this)"></label>
           </div>
-          <div class="flex gap2 ac mt2"><input id="cm_prompt" placeholder="…or describe an image to generate with AI" style="flex:1" onkeydown="if(event.key==='Enter')composeGenImage()"><button class="btn btn-secondary btn-sm" onclick="composeGenImage()">${ic('wand','ico-sm')} Generate</button></div>
+          ${freeNoImages()?`<div class="txs muted3 mt2">AI images come with paid plans.</div>`:`<div class="flex gap2 ac mt2"><input id="cm_prompt" placeholder="…or describe an image to generate with AI" style="flex:1" onkeydown="if(event.key==='Enter')composeGenImage()"><button class="btn btn-secondary btn-sm" onclick="composeGenImage()">${ic('wand','ico-sm')} Generate</button></div>`}
         </div>
         <div class="card"><div class="section-row">${ic('clock','ico-sm')}<span class="card-title">When</span></div>
-          <div class="fr"><div class="fg"><label class="fl">Date</label><input type="date" id="c_date"></div><div class="fg"><label class="fl">Time</label><input type="time" id="c_time" value="09:00"></div></div>
+          ${isFree()?`<div class="note mb2">${ic('info')}<span>Free posts go out right away. Scheduling comes with paid plans. <a onclick="showUpgrade('Upgrade to schedule posts')" style="color:var(--accent-ink);font-weight:600">See plans →</a></span></div>`:`<div class="fr"><div class="fg"><label class="fl">Date</label><input type="date" id="c_date"></div><div class="fg"><label class="fl">Time</label><input type="time" id="c_time" value="09:00"></div></div>`}
           <div id="c_vres"></div>
           <div class="flex gap2 wrap-f mt2">
             <button class="btn btn-secondary" onclick="doValidate()">Preflight check</button>
             <button class="btn btn-secondary" onclick="doPost('draft')">Save draft</button>
-            <button class="btn btn-secondary" onclick="doPost('schedule')">${ic('clock','ico-sm')} Schedule</button>
+            ${isFree()?'':`<button class="btn btn-secondary" onclick="doPost('schedule')">${ic('clock','ico-sm')} Schedule</button>`}
             <button class="btn btn-primary" onclick="doPost('publish')">${ic('send','ico-sm')} Publish now</button>
           </div></div>
       </div>
@@ -410,7 +410,7 @@ function Compose(){
   </div></div>`;
 }
 function planCap(){ const c=state.credits||{}; return Number(c.maxPostChars)||0; }
-function ccPlan(n){ const cap=planCap(); if(!cap)return ''; const cls=n>cap?'danger':n>cap*0.9?'warn':''; return `  ·  <span class="${cls}">Plan ${n}/${cap} chars</span>`; }
+function ccPlan(n){ const cap=planCap(); if(!cap)return ''; const cls=n>cap?'danger':n>cap*0.9?'warn':''; return `  ·  <span class="${cls}">Plan ${n}/${cap} characters</span>`; }
 function ccText(target,t){ const n=(t||'').length; if(target==='all'){ const ps=[...new Set(state.composeAccounts.map(id=>{const a=accById(id);return a&&a.p;}).filter(Boolean))]; return ps.map(p=>{const L=LIMITS[p]||3000,cls=n>L?'danger':n>L*0.9?'warn':'';return `<span class="${cls}">${platName(p)} ${n}/${L}</span>`;}).join('  ·  ')+ccPlan(n); } const a=accById(target); const L=LIMITS[a?a.p:'ig']||3000,cls=n>L?'danger':n>L*0.9?'warn':''; return `<span class="${cls}">${a?esc(a.name):''} ${n}/${L}</span>`+ccPlan(n); }
 function editContent(el){ const tg=state.composeTarget||'all'; if(tg==='all')state.composeText=el.value; else state.variants[tg]=el.value; const c=document.getElementById('cc'); if(c)c.innerHTML=ccText(tg,el.value); }
 function resetVariant(id){ delete state.variants[id]; toast('Reset','Back to shared caption.','info'); render(); }
@@ -511,6 +511,7 @@ function ReviewModal(){ const action=state.reviewAction; const accs=state.compos
 function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
   <div class="content"><div class="wrap">
     ${PageHead('AI Content','Draft with Claude, ChatGPT or Gemini for a network and tone, then send it to the composer.',`<span class="badge ${byokStatus().byokText?'b-pos':'b-accent'}"><span class="dot"></span>${byokBadgeText('text')||cv.textK+'k tokens left'}</span>`)}
+    ${freeNoText()?`<div class="note mb3">${ic('info')}<span>AI writing comes with paid plans. You can still write and publish your own posts. <a onclick="showUpgrade('Upgrade to write posts with AI')" style="color:var(--accent-ink);font-weight:600">See plans →</a> Or connect your own Claude, ChatGPT or Gemini key below.</span></div>`:''}
     ${byokGroup('text')}
     <div class="g-5-7">
       <div class="card"><div class="section-row">${ic('wand','ico-sm')}<span class="card-title">Brief</span></div>
@@ -562,7 +563,9 @@ async function byokSave(provider,cap){ const el=document.getElementById('byok_'+
 async function byokRemove(provider){ await guard(async()=>{ await API.aiKeyRemove(provider); state.credits=await API.aiCredits(); toast('Disconnected','Your key was removed.','info'); render(); }); }
 
 // Free has no included AI images; uploads still work. True when on Free with none left and no own image key.
-function freeNoImages(){ const c=state.credits||{}, cv=creditVals(); return (!c.planKey||c.planKey==='free') && (cv.eco+cv.adv)===0 && !byokStatus().byokImage; }
+function isFree(){ const c=state.credits||{}; return !c.planKey||c.planKey==='free'; }
+function freeNoText(){ const c=state.credits||{}; return isFree() && Number(c.textInRemaining||0)===0 && Number(c.textOutRemaining||0)===0 && !byokStatus().byokText; }
+function freeNoImages(){ const c=state.credits||{}, cv=creditVals(); return isFree() && (cv.eco+cv.adv)===0 && !byokStatus().byokImage; }
 function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
   <div class="content"><div class="wrap">
     ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge ${byokStatus().byokImage?'b-pos':'b-accent'}"><span class="dot"></span>${byokBadgeText('image')||(cv.eco+cv.adv)+' image credits'}</span>`)}
@@ -611,7 +614,7 @@ function Scheduled(){
     ${tab==='drafts'?draftRetentionNote():''}
     ${list.length?list.map(p=>`<div class="q"><div class="q-when">${p.at?`<div class="q-date">${p.at.slice(5,10)}</div><div class="q-time">${p.at.slice(11)}</div>`:`<div class="q-time">No date</div>`}</div>
       <div class="q-body"><div class="q-text" style="-webkit-line-clamp:3">${esc(p.text||'(no caption)')}</div><div class="q-meta">${p.plat.map(x=>plat(x,'pl-sm')).join('')}</div>
-        ${p.status==='draft'&&draftExpiry(p)?`<div class="txs muted3 mt1">Deleted automatically on ${esc(fmtDT(draftExpiry(p)))} unless you schedule or publish it</div>`:''}
+        ${p.status==='draft'&&draftExpiry(p)?`<div class="txs muted3 mt1">Deleted automatically on ${esc(fmtDT(draftExpiry(p)))} unless you ${isFree()?'publish':'schedule or publish'} it</div>`:''}
         ${(p.status==='draft'||p.status==='failed')?`<div class="flex gap2 mt2">${p.status==='draft'?`<button class="btn btn-ghost btn-sm" onclick="editDraft('${p.id}')">${ic('edit','ico-sm')} Edit</button>`:''}<button class="btn btn-ghost btn-sm" onclick="deleteDraft('${p.id}')">${ic('trash','ico-sm')} Delete</button></div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">${badge(p.status)}</div></div>`).join('')
@@ -641,7 +644,7 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">Image credits</span><span class="tsm mono fb">${cv.eco} eco · ${cv.adv} adv</span></div>
     </div>
     <div class="card" style="max-width:560px"><div class="section-row">${ic('layers','ico-sm')}<span class="card-title">Plans</span></div>
-      ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom||p.adaptivePosts>=100000?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' chars/post':''}</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
+      ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom||p.adaptivePosts>=100000?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
       <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan to get?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
       ${state.payCfg&&state.payCfg.paymentsEnabled?`<div class="flex ac gap2 mt3"><button class="btn btn-primary btn-sm" onclick="showUpgrade('Choose a plan')">${ic('bolt','ico-sm')} Upgrade</button><button class="btn btn-secondary btn-sm" onclick="redeemInApp()">${ic('gift','ico-sm')} Redeem a code</button></div>`:`<div class="note mt3">${ic('info')}<span>Billing opens at launch. Redeem an AppSumo code any time from the login screen.</span></div>`}
     </div>`}
@@ -753,7 +756,7 @@ function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); con
   <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan. It turns on as soon as your payment goes through.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
     ${live&&hasAnnual?`<div class="flex ac gap2 mb3"><button class="btn btn-sm ${iv==='monthly'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('monthly')">Monthly</button><button class="btn btn-sm ${iv==='annual'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('annual')">Yearly · 2 months free</button></div>`:''}
-    ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' chars/post':''}</div></div><div class="flex ac gap2"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(p.name).replace(/'/g,'')}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
+    ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(p.name).replace(/'/g,'')}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
     <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
   </div></div></div>`; }
 

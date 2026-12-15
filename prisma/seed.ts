@@ -94,7 +94,7 @@ async function main() {
     };
   };
   const plans = [
-    plan({ key: "free", name: "Free", price: 0, acc: 3, ws: 1, users: 1, ai: 30, prem: 0, eco: 0, adv: 0, gb: 5, chars: 1800, media: 10, posts: 30, units: 90, order: 0 }),
+    plan({ key: "free", name: "Free", price: 0, acc: 3, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 30, units: 90, order: 0 }),
     plan({ key: "solo", name: "Solo", price: 500, acc: 3, ws: 1, users: 1, ai: 150, prem: 0, eco: 25, adv: 0, gb: 20, chars: 2400, media: 50, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
     plan({ key: "starter", name: "Starter", price: 900, acc: 10, ws: 3, users: 2, ai: 300, prem: 0, eco: 50, adv: 0, gb: 50, chars: 2700, media: 200, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
     plan({ key: "creator", name: "Creator", price: 1900, acc: 25, ws: 6, users: 5, ai: 600, prem: 100, eco: 70, adv: 6, gb: 100, chars: 3000, media: 500, posts: UNL_POSTS, units: UNL_UNITS, order: 3 }),
@@ -107,13 +107,17 @@ async function main() {
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
   }
-  // Free has no AI images (manual uploads still work on every plan). Workspaces
+  // Free publishes now only: no AI writing, no AI images, no media library and no
+  // storage quota (manual uploads still work, kept only for the post). Workspaces
   // copied their allowance at signup, so sync existing Free ones too. Only the
-  // monthly allowance changes; images already in a wallet (including a bought
-  // pack) stay until used, and the next monthly reset refills to 0.
+  // monthly allowance changes; anything already in a wallet (including a bought
+  // pack) stays until used, and the next monthly reset refills to 0.
   await db.entitlement.updateMany({
-    where: { workspace: { plan: { key: "free" } } },
-    data: { economyImages: 0, advancedImages: 0 },
+    where: { workspace: { plan: { key: "free" }, ltdTierId: null } },
+    data: {
+      textInTokens: 0n, textOutTokens: 0n, premiumTextInTokens: 0n, premiumTextOutTokens: 0n,
+      economyImages: 0, advancedImages: 0, storedMedia: 0, storageMb: 0, premiumModels: false,
+    },
   });
 
   // ---- Lifetime tiers (direct pre-order + AppSumo). Economy text only; images via add-ons.
