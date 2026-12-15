@@ -139,9 +139,9 @@ async function main() {
     return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, maxAccountsPerPost: o.perPost, storedMedia: o.media, storageMb: o.gb * 1000, economyImages: o.img, displayOrder: o.order };
   };
   const ltds = [
-    ltd({ key: "ltd_starter", name: "LTD Starter", price: 13900, acc: 10, ws: 3, users: 1, ai: 30, img: 0, gb: 1, chars: 2700, media: 100, posts: 300, units: 300 * MAX_ACC, perPost: 5, order: 0 }),
-    ltd({ key: "ltd_pro", name: "LTD Professional", price: 26900, acc: 20, ws: 8, users: 2, ai: 60, img: 0, gb: 2, chars: 3000, media: 300, posts: 1000, units: 1000 * MAX_ACC, perPost: 10, order: 1 }),
-    ltd({ key: "ltd_agency", name: "LTD Agency", price: 44900, acc: 20, ws: 20, users: 3, ai: 100, img: 0, gb: 5, chars: 5000, media: 1000, posts: 2000, units: 2000 * MAX_ACC, perPost: 20, order: 2 }),
+    ltd({ key: "ltd_starter", name: "LTD Starter", price: 13900, acc: 10, ws: 3, users: 1, ai: 30, img: 0, gb: 1, chars: 2700, media: 100, posts: 60, units: 60 * MAX_ACC, perPost: 5, order: 0 }),
+    ltd({ key: "ltd_pro", name: "LTD Professional", price: 26900, acc: 20, ws: 8, users: 2, ai: 60, img: 0, gb: 2, chars: 3000, media: 300, posts: 200, units: 200 * MAX_ACC, perPost: 10, order: 1 }),
+    ltd({ key: "ltd_agency", name: "LTD Agency", price: 44900, acc: 20, ws: 20, users: 3, ai: 100, img: 0, gb: 5, chars: 5000, media: 1000, posts: 400, units: 400 * MAX_ACC, perPost: 20, order: 2 }),
   ];
   for (const l of ltds) {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
