@@ -86,6 +86,14 @@ openssl rand -hex 32   # TOKEN_ENC_KEY
 - Set `APP_URL` to the final `https://` domain and redeploy.
 - Update each social app's **OAuth redirect URL** to `https://yourdomain.com/api/oauth/<platform>/callback`.
 
+## 6b. Google Search Console
+The server serves `/robots.txt` and `/sitemap.xml` (built from `APP_URL`), so nothing extra is needed for those.
+1. In Search Console, add a property for the site.
+   - **Domain property** (covers www and http too): verify with the DNS TXT record Google shows, added at your domain registrar. No app change needed.
+   - **URL-prefix property** (`https://sociopostai.com/`): pick the **HTML tag** method, copy the `content` value (or the whole tag) into the `GOOGLE_SITE_VERIFICATION` env var on Render, redeploy, then press **Verify**.
+2. Under **Sitemaps**, submit `sitemap.xml`.
+3. Add new public pages to `PUBLIC_PAGES` in `src/lib/seo.ts` so they appear in the sitemap.
+
 ## 7. Post-deploy smoke test
 - `GET /api/health` → `{ ok: true }`.
 - Visit `/` (landing), submit the waitlist form → a row appears in the `Waitlist` table.
