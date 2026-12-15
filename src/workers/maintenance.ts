@@ -48,7 +48,17 @@ export async function resetAllowances() {
  */
 export async function cleanupTransientMedia() {
   const cutoff = new Date(Date.now() - 864e5);
-  const stale = await prisma.mediaAsset.findMany({ where: { transient: true, createdAt: { lt: cutoff } }, take: 500 });
+  // A draft or a post scheduled more than a day ahead still needs its image: skip any
+  // key a not-yet-published destination points at. publish.service purges it once the post finishes.
+  const pending = await prisma.postDestination.findMany({
+    where: { status: { in: [...PENDING_DEST_STATUSES] } },
+    select: { mediaKeys: true },
+  });
+  const inUse = [...keysInUse(pending)];
+  const stale = await prisma.mediaAsset.findMany({
+    where: { transient: true, createdAt: { lt: cutoff }, ...(inUse.length ? { storageKey: { notIn: inUse } } : {}) },
+    take: 500,
+  });
   for (const a of stale) {
     try {
       await deleteObject(a.storageKey);
@@ -58,4 +68,14 @@ export async function cleanupTransientMedia() {
     await prisma.mediaAsset.delete({ where: { id: a.id } });
   }
   if (stale.length) logger.info({ count: stale.length }, "transient media cleaned");
+}
+
+/** Destination states whose media must survive until they publish. */
+export const PENDING_DEST_STATUSES = ["DRAFT", "SCHEDULED", "QUEUED", "PUBLISHING", "RETRY_PENDING"] as const;
+
+/** Storage keys referenced by the given destinations' mediaKeys (a JSON array of strings). */
+export function keysInUse(dests: { mediaKeys: unknown }[]): Set<string> {
+  const out = new Set<string>();
+  for (const d of dests) if (Array.isArray(d.mediaKeys)) for (const k of d.mediaKeys) if (typeof k === "string") out.add(k);
+  return out;
 }
