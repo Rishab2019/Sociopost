@@ -1,5 +1,6 @@
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/error";
+import { draftRetentionDays } from "../../lib/draftRetention";
 
 /**
  * Credit accounting engine.
@@ -36,6 +37,7 @@ export async function getBalances(workspaceId: string) {
   const w = await walletFor(workspaceId);
   const ent = await prisma.entitlement.findUnique({ where: { workspaceId }, select: { maxPostChars: true } });
   const keyRows = await prisma.aiKey.findMany({ where: { workspaceId }, select: { provider: true } });
+  const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { plan: { select: { key: true } }, ltdTier: { select: { key: true } } } });
   const byok = {
     anthropic: keyRows.some((k) => k.provider === "anthropic"),
     openai: keyRows.some((k) => k.provider === "openai"),
@@ -46,6 +48,8 @@ export async function getBalances(workspaceId: string) {
   const activeImage = byok.openai ? "openai" : byok.google ? "google" : null;
   return {
     maxPostChars: ent?.maxPostChars ?? 0,
+    // Days a draft is kept after its last save on this plan; null = until the user deletes it.
+    draftRetentionDays: draftRetentionDays(ws?.plan?.key, ws?.ltdTier?.key),
     // When a provider's own key is connected, it takes over (unmetered) once the
     // included allowance for that kind runs out.
     byok,

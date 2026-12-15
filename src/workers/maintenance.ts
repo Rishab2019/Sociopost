@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma";
 import { deleteObject } from "../lib/storage";
 import { logger } from "../lib/logger";
+import { draftRetentionDays } from "../lib/draftRetention";
 
 const MONTH_MS = 30 * 864e5;
 
@@ -78,4 +79,31 @@ export function keysInUse(dests: { mediaKeys: unknown }[]): Set<string> {
   const out = new Set<string>();
   for (const d of dests) if (Array.isArray(d.mediaKeys)) for (const k of d.mediaKeys) if (typeof k === "string") out.add(k);
   return out;
+}
+
+/**
+ * Delete drafts that have outlived their plan's retention (see lib/draftRetention).
+ * Only posts whose every destination is still a draft are touched. Their images
+ * become unreferenced and are removed by cleanupTransientMedia on a later run.
+ */
+export async function expireDrafts(now = new Date()) {
+  const cutoff = new Date(now.getTime() - 864e5); // no plan keeps drafts less than a day
+  const candidates = await prisma.post.findMany({
+    where: { status: "draft", updatedAt: { lt: cutoff }, destinations: { every: { status: "DRAFT" } } },
+    select: { id: true, updatedAt: true, workspace: { select: { plan: { select: { key: true } }, ltdTier: { select: { key: true } } } } },
+    orderBy: { updatedAt: "asc" },
+    take: 500,
+  });
+  const expired = candidates.filter((p) => isDraftExpired(p.updatedAt, draftRetentionDays(p.workspace?.plan?.key, p.workspace?.ltdTier?.key), now));
+  if (!expired.length) return;
+  const ids = expired.map((p) => p.id);
+  // Destinations go with their post (onDelete: Cascade). Re-checking status and age
+  // skips a draft that was scheduled or saved again since it was read.
+  await prisma.post.deleteMany({ where: { id: { in: ids }, status: "draft", updatedAt: { lt: cutoff } } });
+  logger.info({ count: ids.length }, "expired drafts deleted");
+}
+
+/** True when a draft last saved at `savedAt` is past `days` (null = kept until deleted). */
+export function isDraftExpired(savedAt: Date, days: number | null, now = new Date()): boolean {
+  return days != null && now.getTime() - savedAt.getTime() > days * 864e5;
 }

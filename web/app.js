@@ -147,7 +147,7 @@ function mapPost(p){
   const sched=dz.map(d=>d.scheduledAt).filter(Boolean).map(s=>new Date(s));
   const when = sched.length? new Date(Math.min(...sched.map(d=>d.getTime()))) : (p.createdAt?new Date(p.createdAt):null);
   const dests=dz.map(d=>({accountId:String(d.socialAccountId||(d.socialAccount&&d.socialAccount.id)||''), text:d.text||'', mediaKeys:Array.isArray(d.mediaKeys)?d.mediaKeys:[]})).filter(x=>x.accountId);
-  return {id:p.id, text:p.sharedText||'', plat:plats.length?plats:['ig'], status:sm[p.status]||p.status, at:when?fmtDT(when):null, when, dests};
+  return {id:p.id, text:p.sharedText||'', plat:plats.length?plats:['ig'], status:sm[p.status]||p.status, at:when?fmtDT(when):null, when, dests, savedAt:p.updatedAt?new Date(p.updatedAt):null};
 }
 async function loadData(){
   const [me,accounts,credits,platforms,plansResp,posts]=await Promise.all([
@@ -483,7 +483,7 @@ async function executePost(action, iso){
       await API.createPost({sharedText:state.composeText||'', action, destinations:dests});
       // Editing a draft then scheduling/publishing: remove the original draft.
       if(editId) try{ await API.deletePost(editId); }catch(e){}
-      toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':'', 'success');
+      toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':action==='draft'&&draftDays()?`Kept for ${draftDays()} days on your plan.`:'', 'success');
     }
     state.editingId=null; state.composeText=''; state.variants={}; state.composeMedia=[]; state.composeTarget='all';
     state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits();
@@ -594,6 +594,10 @@ function Calendar(){
       </div></div>
   </div></div>`;
 }
+// Draft retention comes from the plan (server: src/lib/draftRetention.ts). null = kept until deleted.
+function draftDays(){ const d=(state.credits||{}).draftRetentionDays; return (typeof d==='number'&&d>0)?d:null; }
+function draftExpiry(p){ const d=draftDays(); return d&&p.savedAt?new Date(p.savedAt.getTime()+d*864e5):null; }
+function draftRetentionNote(){ const d=draftDays(); return `<div class="note mb3">${ic('info')}<span>${d?`On your plan, drafts and their images are kept for ${d} days after you last save them. Upgrade your plan to keep drafts until you delete them.`:'Your drafts stay until you delete them.'}</span></div>`; }
 function Scheduled(){
   const tab=state.scheduledTab, fmap={upcoming:'scheduled',past:'published',failed:'failed',drafts:'draft'};
   const list=state.posts.filter(p=>p.status===fmap[tab]||(tab==='upcoming'&&p.status==='publishing'));
@@ -601,8 +605,10 @@ function Scheduled(){
   <div class="content"><div class="wrap">
     ${PageHead('Queue','Everything scheduled, published, stuck, or still a draft.')}
     <div class="tabs">${[['upcoming','clock','Upcoming'],['past','checkCircle','Published'],['failed','alert','Failed'],['drafts','file','Drafts']].map(([t,i,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.scheduledTab='${t}';render()">${ic(i)} ${l}</div>`).join('')}</div>
+    ${tab==='drafts'?draftRetentionNote():''}
     ${list.length?list.map(p=>`<div class="q"><div class="q-when">${p.at?`<div class="q-date">${p.at.slice(5,10)}</div><div class="q-time">${p.at.slice(11)}</div>`:`<div class="q-time">No date</div>`}</div>
       <div class="q-body"><div class="q-text" style="-webkit-line-clamp:3">${esc(p.text||'(no caption)')}</div><div class="q-meta">${p.plat.map(x=>plat(x,'pl-sm')).join('')}</div>
+        ${p.status==='draft'&&draftExpiry(p)?`<div class="txs muted3 mt1">Deleted automatically on ${esc(fmtDT(draftExpiry(p)))} unless you schedule or publish it</div>`:''}
         ${(p.status==='draft'||p.status==='failed')?`<div class="flex gap2 mt2">${p.status==='draft'?`<button class="btn btn-ghost btn-sm" onclick="editDraft('${p.id}')">${ic('edit','ico-sm')} Edit</button>`:''}<button class="btn btn-ghost btn-sm" onclick="deleteDraft('${p.id}')">${ic('trash','ico-sm')} Delete</button></div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">${badge(p.status)}</div></div>`).join('')
