@@ -1,4 +1,4 @@
-import { isFreePlan } from "../../lib/freePlan";
+import { isAdminWorkspace, isFreePlan } from "../../lib/freePlan";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/error";
 import { draftRetentionDays } from "../../lib/draftRetention";
@@ -36,7 +36,7 @@ async function walletFor(workspaceId: string, tx: any = prisma) {
 
 export async function getBalances(workspaceId: string) {
   const w = await walletFor(workspaceId);
-  const ent = await prisma.entitlement.findUnique({ where: { workspaceId }, select: { maxPostChars: true } });
+  const ent = await prisma.entitlement.findUnique({ where: { workspaceId }, select: { maxPostChars: true, maxAccountsPerPost: true } });
   const keyRows = await prisma.aiKey.findMany({ where: { workspaceId }, select: { provider: true } });
   const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { plan: { select: { key: true } }, ltdTier: { select: { key: true } } } });
   const byok = {
@@ -49,6 +49,8 @@ export async function getBalances(workspaceId: string) {
   const activeImage = byok.openai ? "openai" : byok.google ? "google" : null;
   return {
     maxPostChars: ent?.maxPostChars ?? 0,
+    // Social accounts one post can go to at once on this plan.
+    maxAccountsPerPost: (await isAdminWorkspace(workspaceId)) ? 100000 : ent?.maxAccountsPerPost ?? 20,
     // Plan key ("free", "solo", ...) or the lifetime tier key; null when neither is set.
     planKey: ws?.plan?.key ?? ws?.ltdTier?.key ?? null,
     // Free publishes now only (no AI, scheduling or library). Same check the API uses.

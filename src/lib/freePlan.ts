@@ -12,3 +12,9 @@ export async function isFreePlan(workspaceId: string): Promise<boolean> {
   if (ws?.members?.length) return false;
   return !ws?.ltdTierId && (!ws?.plan || ws.plan.key === "free");
 }
+
+// True when a site admin belongs to the workspace. Admin workspaces are unlimited.
+export async function isAdminWorkspace(workspaceId: string): Promise<boolean> {
+  const n = await prisma.workspaceMember.count({ where: { workspaceId, user: { role: "ADMIN" } } });
+  return n > 0;
+}

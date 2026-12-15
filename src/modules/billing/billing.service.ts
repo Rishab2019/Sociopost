@@ -40,7 +40,7 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
 
     await tx.workspace.update({ where: { id: workspaceId }, data: { planId: plan.id, ltdTierId: null } });
 
-    const ent = { maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, premiumTextInTokens: plan.premiumTextInTokens, premiumTextOutTokens: plan.premiumTextOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, maxPostChars: plan.maxPostChars, storedMedia: plan.storedMedia, premiumModels: plan.premiumModels, storageMb: plan.storageMb };
+    const ent = { maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, premiumTextInTokens: plan.premiumTextInTokens, premiumTextOutTokens: plan.premiumTextOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, maxPostChars: plan.maxPostChars, maxAccountsPerPost: plan.maxAccountsPerPost, storedMedia: plan.storedMedia, premiumModels: plan.premiumModels, storageMb: plan.storageMb };
     await tx.entitlement.upsert({ where: { workspaceId }, update: ent, create: { workspaceId, ...ent } });
 
     // Full allocation for a fresh subscription / renewal, and for the wallet's first creation.

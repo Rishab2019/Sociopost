@@ -470,7 +470,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <div class="price-amt">${amt}<small> ${sub}</small></div>
       <div class="price-desc">${CAPTIONS[p.key]||''}</div>
       <ul>
-        <li>${ic('check')} ${plural(p.maxAccounts,'account')} · ${custom?'unlimited brands':plural(p.maxWorkspaces,'brand')}</li>
+        <li>${ic('check')} ${plural(p.maxAccounts,'account')}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''} · ${custom?'unlimited brands':plural(p.maxWorkspaces,'brand')}</li>
         ${p.key==='free'?`<li>${ic('check')} ${num(p.adaptivePosts)} posts / mo, published right away (no scheduling)</li>
         <li>${ic('check')} Write your own posts, up to ${num(p.maxPostChars)} characters (no AI)</li>
         <li>${ic('check')} Upload your own images to any post</li>
@@ -489,7 +489,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <div class="price-amt">${money(t.oneTimePrice)}<small> once</small></div>
       <div class="price-desc">${LTD_CAPTIONS[i]||''}</div>
       <ul>
-        <li>${ic('check')} ${plural(t.maxAccounts,'account')} · ${plural(t.maxWorkspaces,'brand')}</li>
+        <li>${ic('check')} ${plural(t.maxAccounts,'account')}${t.maxAccountsPerPost&&t.maxAccountsPerPost<t.maxAccounts?', '+t.maxAccountsPerPost+' per post':''} · ${plural(t.maxWorkspaces,'brand')}</li>
         <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(t))} AI posts${t.economyImages>0?' + '+plural(t.economyImages,'AI image'):''} / mo included</li>
         <li>${ic('check')} ${t.economyImages>0?'Unlimited AI text and images on your own key':'Unlimited AI text on your own key; images on your own ChatGPT or Gemini key'}</li>
