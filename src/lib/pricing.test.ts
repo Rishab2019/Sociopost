@@ -29,8 +29,8 @@ describe("pricing", () => {
   });
 
   it("free plan costs well under $1 a month at full use", () => {
-    // Free: 30 AI posts (2,000 in + 800 out each), 5 economy images, 5 GB, infra.
-    const cost = monthlyCost({ inTokens: 30 * 2000, outTokens: 30 * 800, economyImages: 5, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 + 5 * 0.015;
+    // Free: 30 AI posts (2,000 in + 800 out each), no AI images, 5 GB, infra.
+    const cost = monthlyCost({ inTokens: 30 * 2000, outTokens: 30 * 800, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 + 5 * 0.015;
     expect(cost).toBeLessThan(1);
   });
 

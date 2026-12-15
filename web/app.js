@@ -561,9 +561,12 @@ function byokCard(provider,cap){
 async function byokSave(provider,cap){ const el=document.getElementById('byok_'+provider+'_'+cap); const apiKey=(el&&el.value||'').trim(); if(!apiKey)return toast('Enter a key','Paste your API key first.','warning'); await guard(async()=>{ await API.aiKeySet({provider,apiKey}); state.credits=await API.aiCredits(); toast('Connected',`Your ${BYOK_META[provider].short} key is connected.`,'success'); render(); }); }
 async function byokRemove(provider){ await guard(async()=>{ await API.aiKeyRemove(provider); state.credits=await API.aiCredits(); toast('Disconnected','Your key was removed.','info'); render(); }); }
 
+// Free has no included AI images; uploads still work. True when on Free with none left and no own image key.
+function freeNoImages(){ const c=state.credits||{}, cv=creditVals(); return (!c.planKey||c.planKey==='free') && (cv.eco+cv.adv)===0 && !byokStatus().byokImage; }
 function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
   <div class="content"><div class="wrap">
     ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge ${byokStatus().byokImage?'b-pos':'b-accent'}"><span class="dot"></span>${byokBadgeText('image')||(cv.eco+cv.adv)+' image credits'}</span>`)}
+    ${freeNoImages()?`<div class="note mb3">${ic('info')}<span>AI images come with paid plans. You can still upload your own images to any post. <a onclick="showUpgrade('Upgrade to make AI images')" style="color:var(--accent-ink);font-weight:600">See plans →</a> Or connect your own ChatGPT or Gemini key below.</span></div>`:''}
     ${byokGroup('image')}
     <div class="g-5-7">
       <div class="card"><div class="section-row">${ic('image','ico-sm')}<span class="card-title">Describe it</span></div>

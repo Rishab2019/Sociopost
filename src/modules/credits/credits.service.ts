@@ -48,6 +48,8 @@ export async function getBalances(workspaceId: string) {
   const activeImage = byok.openai ? "openai" : byok.google ? "google" : null;
   return {
     maxPostChars: ent?.maxPostChars ?? 0,
+    // Plan key ("free", "solo", ...) or the lifetime tier key; null when neither is set.
+    planKey: ws?.plan?.key ?? ws?.ltdTier?.key ?? null,
     // Days a draft is kept after its last save on this plan; null = until the user deletes it.
     draftRetentionDays: draftRetentionDays(ws?.plan?.key, ws?.ltdTier?.key),
     // When a provider's own key is connected, it takes over (unmetered) once the

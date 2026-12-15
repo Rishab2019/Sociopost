@@ -116,6 +116,12 @@ async function runByokImage(
   return { url: result.url, model: r.model.modelKey, byok: true };
 }
 
+/** Free = the "free" plan, or no plan and no lifetime tier. */
+async function isFreePlan(workspaceId: string): Promise<boolean> {
+  const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { plan: { select: { key: true } }, ltdTierId: true } });
+  return !ws?.ltdTierId && (!ws?.plan || ws.plan.key === "free");
+}
+
 export async function generateImage(params: {
   workspaceId: string;
   userId: string;
@@ -136,6 +142,9 @@ export async function generateImage(params: {
     await credits.consumeImage(workspaceId, tier, 1, userId);
   } catch (err) {
     if (outOfCredit(err) && byok) return runByokImage(ctx, byok);
+    if (outOfCredit(err) && (await isFreePlan(workspaceId))) {
+      throw new AppError(402, "AI images come with paid plans. Upgrade to make images, or connect your own ChatGPT (OpenAI) or Gemini key. You can still upload your own images to any post.");
+    }
     if (outOfCredit(err)) {
       throw new AppError(402, "You've used this month's included images. Add an image pack, or connect your own ChatGPT (OpenAI) or Gemini key for unlimited images. A Claude key can only write text.");
     }
