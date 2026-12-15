@@ -233,7 +233,7 @@
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
-  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with unlimited scheduling and a monthly allowance of our AI for writing posts. Connect your own Claude, ChatGPT or Gemini key for unlimited writing once it runs out, and your own ChatGPT or Gemini key for unlimited images.</p></div>
+  <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with a set number of posts each month and a monthly allowance of our AI for writing them. Connect your own Claude, ChatGPT or Gemini key for unlimited writing once it runs out, and your own ChatGPT or Gemini key for unlimited images.</p></div>
   <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
   <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Pay once with PayPal or a card. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code".</p>
 </div>
@@ -433,7 +433,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   let BILLING = 'monthly';
   const POPULAR = 'growth';
   const CAPTIONS = { free:'Try it on one account', solo:'For one person, one brand', starter:'Creators getting started', creator:'Growing creators', growth:'Growing businesses', agency:'Agencies and teams', enterprise:'From $199/mo, limits built around your team' };
-  const LTD_CAPTIONS = ['Pay once: unlimited posting plus AI writing', 'More accounts and brands for a growing business', 'Room for clients and a small team'];
+  const LTD_CAPTIONS = ['Pay once for monthly posts and AI writing', 'More accounts and brands for a growing business', 'Room for clients and a small team'];
   const num = n => Number(n||0).toLocaleString();
   const money = cents => '$' + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
   const UNLIMITED = 100000;
