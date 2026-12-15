@@ -243,7 +243,7 @@
     <div>
       <div class="sec-head" style="margin-bottom:0">
         <h2>Need more than Agency?</h2>
-        <p>Business starts at $199/mo with 500 accounts, unlimited brands and seats, and 6,000 AI posts a month. Tell us about your team and we'll shape the limits around it.</p>
+        <p>Business starts at $199/mo with 20 accounts, unlimited posts, brands and seats, and 6,000 AI posts a month. Tell us about your team and we'll shape the limits around it.</p>
       </div>
       <ul class="checks" id="bizChecks"></ul>
     </div>
@@ -420,7 +420,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   ].map(([i,h,p])=>`<div class="feat"><div class="fi">${ic(i)}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
 
   document.getElementById('bizChecks').innerHTML = [
-    'Unlimited scheduling across 500+ accounts',
+    'Unlimited posts across 20 accounts',
     'A workspace for every brand you manage',
     'Unlimited team seats and priority support',
   ].map(t=>`<li>${ic('check')}<span>${t}</span></li>`).join('');
@@ -470,11 +470,11 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <div class="price-amt">${amt}<small> ${sub}</small></div>
       <div class="price-desc">${CAPTIONS[p.key]||''}</div>
       <ul>
-        <li>${ic('check')} ${custom?num(p.maxAccounts)+'+ accounts':plural(p.maxAccounts,'account')} · ${custom?'unlimited brands':plural(p.maxWorkspaces,'brand')}</li>
+        <li>${ic('check')} ${plural(p.maxAccounts,'account')} · ${custom?'unlimited brands':plural(p.maxWorkspaces,'brand')}</li>
         ${p.key==='free'?`<li>${ic('check')} ${num(p.adaptivePosts)} posts / mo, published right away (no scheduling)</li>
         <li>${ic('check')} Write your own posts, up to ${num(p.maxPostChars)} characters (no AI)</li>
         <li>${ic('check')} Upload your own images to any post</li>
-        <li>${ic('check')} ${plural(p.maxUsers,'seat')} · no media library</li>`:`<li>${ic('check')} ${p.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(p.adaptivePosts)+' scheduled posts / mo'}</li>
+        <li>${ic('check')} ${plural(p.maxUsers,'seat')} · no media library</li>`:`<li>${ic('check')} ${p.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(p.adaptivePosts)+' posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(p))} AI posts / mo${p.premiumModels?' · premium AI':''}</li>
         <li>${ic('check')} ${(p.economyImages+p.advancedImages)>0?num(p.economyImages+p.advancedImages)+' AI images / mo':'Bring your own images'}</li>
         <li>${ic('check')} ${p.maxUsers>=1000?'Unlimited seats':plural(p.maxUsers,'seat')} · ${gb(p.storageMb)} storage</li>`}
@@ -490,7 +490,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       <div class="price-desc">${LTD_CAPTIONS[i]||''}</div>
       <ul>
         <li>${ic('check')} ${plural(t.maxAccounts,'account')} · ${plural(t.maxWorkspaces,'brand')}</li>
-        <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' scheduled posts / mo'}</li>
+        <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(t))} AI posts${t.economyImages>0?' + '+plural(t.economyImages,'AI image'):''} / mo included</li>
         <li>${ic('check')} ${t.economyImages>0?'Unlimited AI text and images on your own key':'Unlimited AI text on your own key; images on your own ChatGPT or Gemini key'}</li>
         <li>${ic('check')} ${plural(t.maxUsers,'seat')} · ${gb(t.storageMb)} storage</li>

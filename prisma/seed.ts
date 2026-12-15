@@ -79,8 +79,11 @@ async function main() {
   // Allowances are sized so gross margin stays above 50% (monthly and annual) even if a customer
   // uses ALL of it, on Claude Haiku 5.5 / Sonnet 5.5 text rates and Google's listed 1K image
   // prices plus 18% GST (about $0.04 Nano Banana 2 Lite, $0.08 Nano Banana 2). One "AI post" ~ 2,000 input + 800 output tokens.
-  // Scheduling/publishing runs on the platforms' free APIs, so paid plans get it unlimited
-  // (fair use; X still needs the workspace's own keys). AI text, images and storage are metered.
+  // Publishing runs on the platforms' free APIs, so posts a month sets the plan, not cost
+  // (X still needs the workspace's own keys). AI text, images and storage are metered.
+  // Plans differ by posts a month (one post to any of your accounts counts once).
+  // No plan connects more than 20 social accounts.
+  const MAX_ACC = 20;
   const UNL_POSTS = 100000; // adaptivePosts >= this renders as "Unlimited scheduling"
   const UNL_UNITS = 1000000;
   const tok = (aiPosts: number) => ({ i: BigInt(aiPosts * 2000), o: BigInt(aiPosts * 800) });
@@ -99,14 +102,14 @@ async function main() {
   };
   const plans = [
     plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 10, units: 10, order: 0 }),
-    plan({ key: "solo", name: "Solo", price: 500, acc: 1, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 20, chars: 2400, media: 50, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
-    plan({ key: "starter", name: "Starter", price: 900, acc: 5, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 50, chars: 2700, media: 200, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
-    plan({ key: "creator", name: "Creator", price: 1900, acc: 15, ws: 5, users: 2, ai: 750, prem: 0, eco: 60, adv: 0, gb: 100, chars: 3000, media: 500, posts: UNL_POSTS, units: UNL_UNITS, order: 3 }),
-    plan({ key: "growth", name: "Growth", price: 3900, acc: 40, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 120, adv: 30, gb: 200, chars: 5000, media: 2000, posts: UNL_POSTS, units: UNL_UNITS, order: 4 }),
-    plan({ key: "agency", name: "Agency", price: 7900, acc: 100, ws: 30, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 200, adv: 75, gb: 400, chars: 10000, media: 5000, posts: UNL_POSTS, units: UNL_UNITS, order: 5 }),
+    plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 20, chars: 2400, media: 50, posts: 150, units: 150 * MAX_ACC, order: 1 }),
+    plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 50, chars: 2700, media: 200, posts: 500, units: 500 * MAX_ACC, order: 2 }),
+    plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 60, adv: 0, gb: 100, chars: 3000, media: 500, posts: 2000, units: 2000 * MAX_ACC, order: 3 }),
+    plan({ key: "growth", name: "Growth", price: 3900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 120, adv: 30, gb: 200, chars: 5000, media: 2000, posts: 6000, units: 6000 * MAX_ACC, order: 4 }),
+    plan({ key: "agency", name: "Agency", price: 7900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 200, adv: 75, gb: 400, chars: 10000, media: 5000, posts: 15000, units: 15000 * MAX_ACC, order: 5 }),
     // Business/Enterprise: custom-priced (contact sales), quoted from $199/mo. features.custom drives
     // the "Custom" label in the UI; these are the default limits a $199 deal starts from.
-    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 500, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 600, adv: 200, gb: 1000, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
+    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 20, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 600, adv: 200, gb: 1000, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
   ];
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
@@ -136,9 +139,9 @@ async function main() {
     return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, storedMedia: o.media, storageMb: o.gb * 1000, economyImages: o.img, displayOrder: o.order };
   };
   const ltds = [
-    ltd({ key: "ltd_starter", name: "LTD Starter", price: 13900, acc: 10, ws: 3, users: 1, ai: 30, img: 0, gb: 1, chars: 2700, media: 100, posts: UNL_POSTS, units: UNL_UNITS, order: 0 }),
-    ltd({ key: "ltd_pro", name: "LTD Professional", price: 26900, acc: 25, ws: 8, users: 2, ai: 60, img: 0, gb: 2, chars: 3000, media: 300, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
-    ltd({ key: "ltd_agency", name: "LTD Agency", price: 44900, acc: 60, ws: 20, users: 3, ai: 100, img: 0, gb: 5, chars: 5000, media: 1000, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
+    ltd({ key: "ltd_starter", name: "LTD Starter", price: 13900, acc: 10, ws: 3, users: 1, ai: 30, img: 0, gb: 1, chars: 2700, media: 100, posts: 300, units: 300 * MAX_ACC, order: 0 }),
+    ltd({ key: "ltd_pro", name: "LTD Professional", price: 26900, acc: 20, ws: 8, users: 2, ai: 60, img: 0, gb: 2, chars: 3000, media: 300, posts: 1000, units: 1000 * MAX_ACC, order: 1 }),
+    ltd({ key: "ltd_agency", name: "LTD Agency", price: 44900, acc: 20, ws: 20, users: 3, ai: 100, img: 0, gb: 5, chars: 5000, media: 1000, posts: 2000, units: 2000 * MAX_ACC, order: 2 }),
   ];
   for (const l of ltds) {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
