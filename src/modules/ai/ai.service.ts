@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma";
+import { isFreePlan } from "../../lib/freePlan";
 import { AppError } from "../../middleware/error";
 import * as credits from "../credits/credits.service";
 import { getWorkspaceKeys } from "./byok.service";
@@ -72,6 +73,9 @@ export async function generateText(params: {
   } catch (err) {
     // Included allowance used up: carry on with the user's own key if they have one.
     if (outOfCredit(err) && byok) return runByokText(ctx, byok);
+    if (outOfCredit(err) && (await isFreePlan(workspaceId))) {
+      throw new AppError(402, "AI writing comes with paid plans. Upgrade to write posts with AI, or connect your own Claude, ChatGPT or Gemini key. You can still write and publish your own posts.");
+    }
     if (outOfCredit(err)) {
       throw new AppError(402, `${(err as Error).message}. Add AI posts, or connect your own Claude, ChatGPT or Gemini key for unlimited writing.`);
     }
@@ -116,6 +120,8 @@ async function runByokImage(
   return { url: result.url, model: r.model.modelKey, byok: true };
 }
 
+/** Free = the "free" plan, or no plan and no lifetime tier. */
+
 export async function generateImage(params: {
   workspaceId: string;
   userId: string;
@@ -136,6 +142,9 @@ export async function generateImage(params: {
     await credits.consumeImage(workspaceId, tier, 1, userId);
   } catch (err) {
     if (outOfCredit(err) && byok) return runByokImage(ctx, byok);
+    if (outOfCredit(err) && (await isFreePlan(workspaceId))) {
+      throw new AppError(402, "AI images come with paid plans. Upgrade to make images, or connect your own ChatGPT (OpenAI) or Gemini key. You can still upload your own images to any post.");
+    }
     if (outOfCredit(err)) {
       throw new AppError(402, "You've used this month's included images. Add an image pack, or connect your own ChatGPT (OpenAI) or Gemini key for unlimited images. A Claude key can only write text.");
     }

@@ -28,10 +28,10 @@ describe("pricing", () => {
     expect(monthlyCost(a, DEFAULT_RATES, "economy")).toBeLessThan(monthlyCost(a, DEFAULT_RATES, "premium"));
   });
 
-  it("free plan costs well under $1 a month at full use", () => {
-    // Free: 30 AI posts (2,000 in + 800 out each), 5 economy images, 5 GB, infra.
-    const cost = monthlyCost({ inTokens: 30 * 2000, outTokens: 30 * 800, economyImages: 5, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 + 5 * 0.015;
-    expect(cost).toBeLessThan(1);
+  it("free plan costs only its seat: no AI, no images, no storage", () => {
+    // Free: no AI writing, no AI images, no media library or storage quota; infra per seat only.
+    const cost = monthlyCost({ inTokens: 0, outTokens: 0, economyImages: 0, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08;
+    expect(cost).toBeCloseTo(0.08, 5);
   });
 
   it("monthly and annual plans keep >50% margin at full use of every allowance", () => {
@@ -41,16 +41,16 @@ describe("pricing", () => {
     const infra = 0.08, r = DEFAULT_RATES, fee = 0.045;
     const t = (posts: number) => [posts * 2000, posts * 800];
     const plans = [
-      // price, AI posts, premium AI posts, ecoImg, advImg, seats, storageGb
-      { price: 5, ai: 150, prem: 0, eImg: 25, aImg: 0, users: 1, gb: 20 }, // Solo
-      { price: 9, ai: 300, prem: 0, eImg: 50, aImg: 0, users: 2, gb: 50 }, // Starter
-      { price: 19, ai: 600, prem: 100, eImg: 70, aImg: 6, users: 5, gb: 100 }, // Creator
-      { price: 39, ai: 1200, prem: 150, eImg: 140, aImg: 20, users: 10, gb: 200 }, // Growth
-      { price: 79, ai: 2500, prem: 350, eImg: 250, aImg: 45, users: 25, gb: 400 }, // Agency
+      // price, AI posts, premium AI posts, ecoImg, advImg, seats, storageGb (tin/tout: explicit tokens)
+      { price: 5, ai: 150, prem: 0, eImg: 8, aImg: 0, users: 1, gb: 20 }, // Solo
+      { price: 9, ai: 250, prem: 0, eImg: 20, aImg: 0, users: 1, gb: 50 }, // Starter
+      { price: 19, ai: 750, prem: 0, eImg: 60, aImg: 0, users: 2, gb: 100 }, // Creator
+      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 120, aImg: 30, users: 5, gb: 200 }, // Growth
+      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 200, aImg: 75, users: 10, gb: 400 }, // Agency
       { price: 199, ai: 6000, prem: 1000, eImg: 600, aImg: 200, users: 25, gb: 1000 }, // Business (from)
     ];
     for (const p of plans) {
-      const [ei, eo] = t(p.ai - p.prem), [pi, po] = t(p.prem);
+      const [ei, eo] = "tin" in p ? [p.tin as number, p.tout as number] : t(p.ai - p.prem), [pi, po] = t(p.prem);
       for (const price of [p.price, (p.price * 10) / 12]) { // monthly and annual (2 months free)
         const ecoCost = monthlyCost({ inTokens: ei, outTokens: eo, economyImages: p.eImg, advancedImages: p.aImg }, r, "economy");
         const premCost = monthlyCost({ inTokens: pi, outTokens: po, economyImages: 0, advancedImages: 0 }, r, "premium");
