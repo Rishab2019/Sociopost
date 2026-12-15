@@ -131,7 +131,7 @@ const state = {
   accounts:[], credits:{}, platforms:[], plans:[], addons:[], posts:[],
   calView:'month', scheduledTab:'upcoming', socialTab:'connected', profileTab:'profile', adminTab:'overview',
   modal:null, connectPlat:'bs',
-  composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, composeMedia:[], aiText:'', aiBusy:false, genImg:null, editingId:null,
+  composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, composeMedia:[], aiText:'', aiBusy:false, genImg:null, imgBusy:false, editingId:null,
   admin:{users:[],codes:[],usage:[],enquiries:[]},
   brand:null, brandDrafts:[], brandBusy:false,
   payCfg:{},
@@ -147,7 +147,7 @@ function mapPost(p){
   const sched=dz.map(d=>d.scheduledAt).filter(Boolean).map(s=>new Date(s));
   const when = sched.length? new Date(Math.min(...sched.map(d=>d.getTime()))) : (p.createdAt?new Date(p.createdAt):null);
   const dests=dz.map(d=>({accountId:String(d.socialAccountId||(d.socialAccount&&d.socialAccount.id)||''), text:d.text||'', mediaKeys:Array.isArray(d.mediaKeys)?d.mediaKeys:[]})).filter(x=>x.accountId);
-  return {id:p.id, text:p.sharedText||'', plat:plats.length?plats:['ig'], status:sm[p.status]||p.status, at:when?fmtDT(when):null, when, dests};
+  return {id:p.id, text:p.sharedText||'', plat:plats.length?plats:['ig'], status:sm[p.status]||p.status, at:when?fmtDT(when):null, when, dests, savedAt:p.updatedAt?new Date(p.updatedAt):null};
 }
 async function loadData(){
   const [me,accounts,credits,platforms,plansResp,posts]=await Promise.all([
@@ -419,7 +419,7 @@ function toggleComposeAccount(id){ id=idOf(id); const i=state.composeAccounts.fi
 function idOf(id){ const a=accById(id); return a?a.id:id; }
 function toggleAllAccounts(){ const all=connAccts().map(a=>a.id); state.composeAccounts=state.composeAccounts.length===all.length?(all.length?[all[0]]:[]):all; render(); }
 function destList(){ const mk=state.composeMedia.map(m=>m.key).filter(Boolean); return state.composeAccounts.map(id=>{ const vt=state.variants[id]; const d={accountId:String(id)}; if(vt!=null&&vt!==state.composeText)d.text=vt; if(mk.length)d.mediaKeys=mk; return d; }); }
-async function doValidate(){ if(!state.composeAccounts.length)return toast('Pick an account','',''); await guard(async()=>{ const r=await API.validatePost({sharedText:state.composeText||'', destinations:state.composeAccounts.map(id=>({accountId:String(id),text:state.variants[id]!=null?state.variants[id]:undefined,mediaCount:0}))});
+async function doValidate(){ if(!state.composeAccounts.length)return toast('Pick an account','',''); await guard(async()=>{ const r=await API.validatePost({sharedText:state.composeText||'', destinations:state.composeAccounts.map(id=>({accountId:String(id),text:state.variants[id]!=null?state.variants[id]:undefined,mediaCount:state.composeMedia.length}))});
   const box=document.getElementById('c_vres'); box.innerHTML=`<div style="margin:10px 0">${r.results.map(x=>`<div class="flex ac gap2" style="padding:6px 0;border-top:1px solid var(--line)"><span class="badge ${x.ok?'b-pos':'b-neg'}"><span class="dot"></span>${x.ok?'OK':'Blocked'}</span><span class="tsm">${esc(x.platform||'')} ${esc(x.handle||'')}</span></div>${(x.errors||[]).map(e=>`<div class="txs" style="color:var(--neg);padding-left:2px">✕ ${esc(e)}</div>`).join('')}${(x.warnings||[]).map(w=>`<div class="txs" style="color:var(--warn);padding-left:2px">⚠ ${esc(w)}</div>`).join('')}`).join('')}</div>`; }); }
 function newPost(){ state.editingId=null; state.composeText=''; state.variants={}; state.composeMedia=[]; state.composeTarget='all'; navigate('compose'); }
 // Upload a File/Blob to object storage via a presigned URL, return the attachable media ref.
@@ -483,7 +483,7 @@ async function executePost(action, iso){
       await API.createPost({sharedText:state.composeText||'', action, destinations:dests});
       // Editing a draft then scheduling/publishing: remove the original draft.
       if(editId) try{ await API.deletePost(editId); }catch(e){}
-      toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':'', 'success');
+      toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':action==='draft'&&draftDays()?`Kept for ${draftDays()} days on your plan.`:'', 'success');
     }
     state.editingId=null; state.composeText=''; state.variants={}; state.composeMedia=[]; state.composeTarget='all';
     state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits();
@@ -530,7 +530,8 @@ function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
   </div></div>`; }
 async function genAI(){ if(state.aiBusy)return; state.aiBusy=true; render(); await guard(async()=>{ const prompt=(document.getElementById('ai_topic').value||'').trim(); const net=document.getElementById('ai_net').value; const tone=document.getElementById('ai_tone').value; const prem=document.getElementById('ai_prem')&&document.getElementById('ai_prem').checked; const r=await API.aiText({prompt:`Write a ${tone.toLowerCase()} ${platName(net)} post. ${prompt}`, tier:prem?'premium':'economy'}); state.aiText=r.text||''; state.credits=await API.aiCredits(); }); state.aiBusy=false; render(); }
 async function rewriteAI(action){ if(!state.aiText)return; await guard(async()=>{ const map={short:'Rewrite this social post shorter while keeping the key message. Return only the post:',long:'Expand this social post with a bit more detail and a stronger hook. Return only the post:',improve:'Improve the clarity and impact of this social post. Return only the post:',tags:'Add 4-6 relevant hashtags to the end of this social post, keeping the rest unchanged. Return only the post:'}; const r=await API.aiText({prompt:`${map[action]||map.improve}\n\n${state.aiText}`,tier:'economy'}); state.aiText=r.text||state.aiText; state.credits=await API.aiCredits(); render(); }); }
-function sendToCompose(){ state.editingId=null; state.composeMedia=[]; state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
+// Keeps any image already attached (e.g. from the image page), so AI text and an AI image can go out in one post.
+function sendToCompose(){ state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
 function copyText(){ try{navigator.clipboard&&navigator.clipboard.writeText(state.aiText);}catch(e){} toast('Copied',''); }
 // ---------- bring-your-own AI key ----------
 const BYOK_META = {
@@ -568,9 +569,13 @@ function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
       <div class="card"><div class="section-row">${ic('image','ico-sm')}<span class="card-title">Describe it</span></div>
         <div class="fg"><label class="fl">Prompt</label><textarea id="img_prompt" style="min-height:92px" placeholder="A minimal editorial flat-lay on a warm desk in morning light">A minimal editorial flat-lay: laptop and notebook on a warm desk in soft morning light.</textarea></div>
         <button class="btn btn-primary btn-full btn-lg" onclick="genImage()">${ic('wand','ico-sm')} Generate</button></div>
-      <div class="card">${state.genImg?`<img src="${state.genImg}" style="width:100%;border-radius:var(--r-sm);border:1px solid var(--line)"><div class="chips mt3"><button class="btn btn-secondary btn-sm" onclick="genImage()">${ic('refresh','ico-sm')} Regenerate</button></div>`:comingSoon('image','Your image appears here','Describe what you want and generate.')}</div>
+      <div class="card">${state.genImg?`<img src="${state.genImg}" style="width:100%;border-radius:var(--r-sm);border:1px solid var(--line)"><div class="chips mt3"><button class="btn btn-secondary btn-sm" onclick="genImage()">${ic('refresh','ico-sm')} Regenerate</button></div><div class="flex gap2 mt3" style="padding-top:15px;border-top:1px solid var(--line)"><button class="btn btn-primary" onclick="imageToCompose()" ${state.imgBusy?'disabled':''}>${state.imgBusy?'<span class="spin"></span> Adding…':`${ic('send','ico-sm')} Use in post`}</button></div>`:comingSoon('image','Your image appears here','Describe what you want and generate.')}</div>
     </div>
   </div></div>`; }
+// Attach the image-page result to the composer, keeping whatever caption and media are already there.
+async function imageToCompose(){ if(!state.genImg||state.imgBusy)return; state.imgBusy=true; render();
+  await guard(async()=>{ const webp=await compressImage(state.genImg,1600,0.85); const m=await uploadBlob(webp,'ai-image.webp','image'); state.composeMedia.push(m); navigate('compose'); toast('Added','AI image attached to your post.','success'); });
+  state.imgBusy=false; render(); }
 async function genImage(){ await guard(async()=>{ const tier=(creditVals().adv>0)?'advanced':'economy'; toast('Generating',tier==='advanced'?'Creating with Nano Banana 2…':'Creating your image…','info'); const r=await API.aiImage({prompt:(document.getElementById('img_prompt').value||'').trim(), tier}); state.genImg=r.url; state.credits=await API.aiCredits(); render(); }); }
 
 // ---------- calendar / queue ----------
@@ -589,6 +594,10 @@ function Calendar(){
       </div></div>
   </div></div>`;
 }
+// Draft retention comes from the plan (server: src/lib/draftRetention.ts). null = kept until deleted.
+function draftDays(){ const d=(state.credits||{}).draftRetentionDays; return (typeof d==='number'&&d>0)?d:null; }
+function draftExpiry(p){ const d=draftDays(); return d&&p.savedAt?new Date(p.savedAt.getTime()+d*864e5):null; }
+function draftRetentionNote(){ const d=draftDays(); return `<div class="note mb3">${ic('info')}<span>${d?`On your plan, drafts and their images are kept for ${d} days after you last save them. Upgrade your plan to keep drafts until you delete them.`:'Your drafts stay until you delete them.'}</span></div>`; }
 function Scheduled(){
   const tab=state.scheduledTab, fmap={upcoming:'scheduled',past:'published',failed:'failed',drafts:'draft'};
   const list=state.posts.filter(p=>p.status===fmap[tab]||(tab==='upcoming'&&p.status==='publishing'));
@@ -596,8 +605,10 @@ function Scheduled(){
   <div class="content"><div class="wrap">
     ${PageHead('Queue','Everything scheduled, published, stuck, or still a draft.')}
     <div class="tabs">${[['upcoming','clock','Upcoming'],['past','checkCircle','Published'],['failed','alert','Failed'],['drafts','file','Drafts']].map(([t,i,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.scheduledTab='${t}';render()">${ic(i)} ${l}</div>`).join('')}</div>
+    ${tab==='drafts'?draftRetentionNote():''}
     ${list.length?list.map(p=>`<div class="q"><div class="q-when">${p.at?`<div class="q-date">${p.at.slice(5,10)}</div><div class="q-time">${p.at.slice(11)}</div>`:`<div class="q-time">No date</div>`}</div>
       <div class="q-body"><div class="q-text" style="-webkit-line-clamp:3">${esc(p.text||'(no caption)')}</div><div class="q-meta">${p.plat.map(x=>plat(x,'pl-sm')).join('')}</div>
+        ${p.status==='draft'&&draftExpiry(p)?`<div class="txs muted3 mt1">Deleted automatically on ${esc(fmtDT(draftExpiry(p)))} unless you schedule or publish it</div>`:''}
         ${(p.status==='draft'||p.status==='failed')?`<div class="flex gap2 mt2">${p.status==='draft'?`<button class="btn btn-ghost btn-sm" onclick="editDraft('${p.id}')">${ic('edit','ico-sm')} Edit</button>`:''}<button class="btn btn-ghost btn-sm" onclick="deleteDraft('${p.id}')">${ic('trash','ico-sm')} Delete</button></div>`:''}
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">${badge(p.status)}</div></div>`).join('')
@@ -678,7 +689,7 @@ function brandForm(){ const g=id=>{const el=document.getElementById(id);return e
 async function brandSave(){ await guard(async()=>{ state.brand=await API.brandSave(brandForm()); toast('Saved','Brand profile updated.','success'); render(); }); }
 async function brandAnalyze(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy=true; render(); const r=await API.brandAnalyze(); state.brand=await API.brandGet(); toast('Voice ready','Your brand voice summary is updated.','success'); }); state.brandBusy=false; render(); }
 async function brandGenerate(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy=true; render(); const r=await API.brandGenerate({}); state.brandDrafts=r.drafts||[]; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); toast('Drafts ready',`Generated ${r.count} draft${r.count===1?'':'s'}.`,'success'); }); state.brandBusy=false; render(); }
-function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.editingId=null; state.composeMedia=[]; state.composeText=d.text; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
+function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.composeText=d.text; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
 
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
@@ -877,7 +888,7 @@ window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost; window.confirmPost=confirmPost;
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
 window.onUploadMedia=onUploadMedia; window.composeGenImage=composeGenImage; window.removeMedia=removeMedia;
-window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage;
+window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage; window.imageToCompose=imageToCompose;
 window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.setUpgradeInterval=setUpgradeInterval; window.redeemInApp=redeemInApp; window.contactUs=contactUs; window.admSetDays=admSetDays;
 window.payPlan=payPlan; window.closeAppPay=closeAppPay;
 window.brandSave=brandSave; window.brandAnalyze=brandAnalyze; window.brandGenerate=brandGenerate; window.brandToCompose=brandToCompose;
