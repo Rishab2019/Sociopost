@@ -74,7 +74,8 @@ async function main() {
   }
 
   // ---- Subscription plans ----
-  // Priced to give more than socialpost.ai and Postly at every paid tier (Dec 2026 comparison).
+  // Limits follow the final pricing decisions (Dec 2026): accounts, workspaces, seats,
+  // AI text and images per plan. Premium-model text comes only from add-on packs.
   // Allowances are sized so gross margin stays above 50% (monthly and annual) even if a customer
   // uses ALL of it, on Claude Haiku 5.5 / Sonnet 5.5 text rates and Google's listed 1K image
   // prices plus 18% GST (about $0.04 Nano Banana 2 Lite, $0.08 Nano Banana 2). One "AI post" ~ 2,000 input + 800 output tokens.
@@ -83,8 +84,11 @@ async function main() {
   const UNL_POSTS = 100000; // adaptivePosts >= this renders as "Unlimited scheduling"
   const UNL_UNITS = 1000000;
   const tok = (aiPosts: number) => ({ i: BigInt(aiPosts * 2000), o: BigInt(aiPosts * 800) });
-  const plan = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; prem: number; eco: number; adv: number; gb: number; chars: number; media: number; posts: number; units: number; order: number; features?: any }) => {
-    const e = tok(o.ai - o.prem), pr = tok(o.prem);
+  // tin/tout set the economy text allowance in tokens directly, for plans whose
+  // input/output split differs from the 2,000/800 per-post estimate.
+  const plan = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; prem: number; eco: number; adv: number; gb: number; chars: number; media: number; posts: number; units: number; order: number; tin?: number; tout?: number; features?: any }) => {
+    const base = tok(o.ai - o.prem), pr = tok(o.prem);
+    const e = o.tin != null && o.tout != null ? { i: BigInt(o.tin), o: BigInt(o.tout) } : base;
     return {
       key: o.key, name: o.name, monthlyPrice: o.price, annualPrice: o.price * 10, // annual = 2 months free
       maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, adaptivePosts: o.posts,
@@ -94,12 +98,12 @@ async function main() {
     };
   };
   const plans = [
-    plan({ key: "free", name: "Free", price: 0, acc: 3, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 30, units: 90, order: 0 }),
-    plan({ key: "solo", name: "Solo", price: 500, acc: 3, ws: 1, users: 1, ai: 150, prem: 0, eco: 25, adv: 0, gb: 20, chars: 2400, media: 50, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
-    plan({ key: "starter", name: "Starter", price: 900, acc: 10, ws: 3, users: 2, ai: 300, prem: 0, eco: 50, adv: 0, gb: 50, chars: 2700, media: 200, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
-    plan({ key: "creator", name: "Creator", price: 1900, acc: 25, ws: 6, users: 5, ai: 600, prem: 100, eco: 70, adv: 6, gb: 100, chars: 3000, media: 500, posts: UNL_POSTS, units: UNL_UNITS, order: 3 }),
-    plan({ key: "growth", name: "Growth", price: 3900, acc: 60, ws: 15, users: 10, ai: 1200, prem: 150, eco: 140, adv: 20, gb: 200, chars: 5000, media: 2000, posts: UNL_POSTS, units: UNL_UNITS, order: 4 }),
-    plan({ key: "agency", name: "Agency", price: 7900, acc: 150, ws: 50, users: 25, ai: 2500, prem: 350, eco: 250, adv: 45, gb: 400, chars: 10000, media: 5000, posts: UNL_POSTS, units: UNL_UNITS, order: 5 }),
+    plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 10, units: 10, order: 0 }),
+    plan({ key: "solo", name: "Solo", price: 500, acc: 1, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 20, chars: 2400, media: 50, posts: UNL_POSTS, units: UNL_UNITS, order: 1 }),
+    plan({ key: "starter", name: "Starter", price: 900, acc: 5, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 50, chars: 2700, media: 200, posts: UNL_POSTS, units: UNL_UNITS, order: 2 }),
+    plan({ key: "creator", name: "Creator", price: 1900, acc: 15, ws: 5, users: 2, ai: 750, prem: 0, eco: 60, adv: 0, gb: 100, chars: 3000, media: 500, posts: UNL_POSTS, units: UNL_UNITS, order: 3 }),
+    plan({ key: "growth", name: "Growth", price: 3900, acc: 40, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 120, adv: 30, gb: 200, chars: 5000, media: 2000, posts: UNL_POSTS, units: UNL_UNITS, order: 4 }),
+    plan({ key: "agency", name: "Agency", price: 7900, acc: 100, ws: 30, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 200, adv: 75, gb: 400, chars: 10000, media: 5000, posts: UNL_POSTS, units: UNL_UNITS, order: 5 }),
     // Business/Enterprise: custom-priced (contact sales), quoted from $199/mo. features.custom drives
     // the "Custom" label in the UI; these are the default limits a $199 deal starts from.
     { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 500, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 600, adv: 200, gb: 1000, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
@@ -112,9 +116,13 @@ async function main() {
   // copied their allowance at signup, so sync existing Free ones too. Only the
   // monthly allowance changes; anything already in a wallet (including a bought
   // pack) stays until used, and the next monthly reset refills to 0.
+  // Admin workspaces keep their unlimited allowance from above.
+  const free = plans.find((p) => p.key === "free")!;
   await db.entitlement.updateMany({
-    where: { workspace: { plan: { key: "free" }, ltdTierId: null } },
+    where: { workspace: { plan: { key: "free" }, ltdTierId: null }, workspaceId: { notIn: adminWs.map((m) => m.workspaceId) } },
     data: {
+      maxAccounts: free.maxAccounts, maxWorkspaces: free.maxWorkspaces, maxUsers: free.maxUsers,
+      monthlyUnits: free.monthlyUnits, adaptivePosts: free.adaptivePosts, maxPostChars: free.maxPostChars,
       textInTokens: 0n, textOutTokens: 0n, premiumTextInTokens: 0n, premiumTextOutTokens: 0n,
       economyImages: 0, advancedImages: 0, storedMedia: 0, storageMb: 0, premiumModels: false,
     },

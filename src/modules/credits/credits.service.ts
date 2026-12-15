@@ -1,3 +1,4 @@
+import { isFreePlan } from "../../lib/freePlan";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/error";
 import { draftRetentionDays } from "../../lib/draftRetention";
@@ -50,6 +51,8 @@ export async function getBalances(workspaceId: string) {
     maxPostChars: ent?.maxPostChars ?? 0,
     // Plan key ("free", "solo", ...) or the lifetime tier key; null when neither is set.
     planKey: ws?.plan?.key ?? ws?.ltdTier?.key ?? null,
+    // Free publishes now only (no AI, scheduling or library). Same check the API uses.
+    isFree: await isFreePlan(workspaceId),
     // Days a draft is kept after its last save on this plan; null = until the user deletes it.
     draftRetentionDays: draftRetentionDays(ws?.plan?.key, ws?.ltdTier?.key),
     // When a provider's own key is connected, it takes over (unmetered) once the

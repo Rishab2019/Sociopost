@@ -6,7 +6,9 @@ import { prisma } from "./prisma";
 export async function isFreePlan(workspaceId: string): Promise<boolean> {
   const ws = await prisma.workspace.findUnique({
     where: { id: workspaceId },
-    select: { plan: { select: { key: true } }, ltdTierId: true },
+    select: { plan: { select: { key: true } }, ltdTierId: true, members: { where: { user: { role: "ADMIN" } }, select: { userId: true }, take: 1 } },
   });
+  // Admin workspaces are unlimited (see prisma/seed.ts), so never gate them.
+  if (ws?.members?.length) return false;
   return !ws?.ltdTierId && (!ws?.plan || ws.plan.key === "free");
 }

@@ -563,7 +563,7 @@ async function byokSave(provider,cap){ const el=document.getElementById('byok_'+
 async function byokRemove(provider){ await guard(async()=>{ await API.aiKeyRemove(provider); state.credits=await API.aiCredits(); toast('Disconnected','Your key was removed.','info'); render(); }); }
 
 // Free has no included AI images; uploads still work. True when on Free with none left and no own image key.
-function isFree(){ const c=state.credits||{}; return !c.planKey||c.planKey==='free'; }
+function isFree(){ const c=state.credits||{}; return typeof c.isFree==='boolean'?c.isFree:(!c.planKey||c.planKey==='free'); }
 function freeNoText(){ const c=state.credits||{}; return isFree() && Number(c.textInRemaining||0)===0 && Number(c.textOutRemaining||0)===0 && !byokStatus().byokText; }
 function freeNoImages(){ const c=state.credits||{}, cv=creditVals(); return isFree() && (cv.eco+cv.adv)===0 && !byokStatus().byokImage; }
 function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
