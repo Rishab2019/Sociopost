@@ -42,12 +42,12 @@ describe("pricing", () => {
     const t = (posts: number) => [posts * 2000, posts * 800];
     const plans = [
       // price, AI posts, premium AI posts, ecoImg, advImg, seats, storageGb (tin/tout: explicit tokens)
-      { price: 5, ai: 150, prem: 0, eImg: 8, aImg: 0, users: 1, gb: 20 }, // Solo
-      { price: 9, ai: 250, prem: 0, eImg: 20, aImg: 0, users: 1, gb: 50 }, // Starter
-      { price: 19, ai: 750, prem: 0, eImg: 60, aImg: 0, users: 2, gb: 100 }, // Creator
-      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 120, aImg: 30, users: 5, gb: 200 }, // Growth
-      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 200, aImg: 75, users: 10, gb: 400 }, // Agency
-      { price: 199, ai: 6000, prem: 1000, eImg: 600, aImg: 200, users: 25, gb: 1000 }, // Business (from)
+      { price: 5, ai: 150, prem: 0, eImg: 8, aImg: 0, users: 1, gb: 4 }, // Solo
+      { price: 9, ai: 250, prem: 0, eImg: 20, aImg: 0, users: 1, gb: 10 }, // Starter
+      { price: 19, ai: 750, prem: 0, eImg: 60, aImg: 0, users: 2, gb: 20 }, // Creator
+      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 120, aImg: 30, users: 5, gb: 40 }, // Growth
+      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 200, aImg: 75, users: 10, gb: 80 }, // Agency
+      { price: 199, ai: 6000, prem: 1000, eImg: 600, aImg: 200, users: 25, gb: 200 }, // Business (from)
     ];
     for (const p of plans) {
       const [ei, eo] = "tin" in p ? [p.tin as number, p.tout as number] : t(p.ai - p.prem), [pi, po] = t(p.prem);
@@ -68,9 +68,9 @@ describe("pricing", () => {
     // Allowances mirror prisma/seed.ts.
     const ltds = [
       // price, AI posts, AI images, seats, storageGb
-      { price: 139, ai: 30, img: 0, users: 1, gb: 1 }, // LTD Starter
-      { price: 269, ai: 60, img: 0, users: 2, gb: 2 }, // LTD Professional
-      { price: 449, ai: 100, img: 0, users: 3, gb: 5 }, // LTD Agency
+      { price: 139, ai: 30, img: 0, users: 1, gb: 0 }, // LTD Starter
+      { price: 269, ai: 60, img: 0, users: 2, gb: 0 }, // LTD Professional
+      { price: 449, ai: 100, img: 0, users: 3, gb: 0 }, // LTD Agency
     ];
     for (const l of ltds) {
       const monthly = monthlyCost({ inTokens: l.ai * 2000, outTokens: l.ai * 800, economyImages: l.img, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 * l.users + l.gb * 0.015;

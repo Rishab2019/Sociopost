@@ -102,14 +102,14 @@ async function main() {
   };
   const plans = [
     plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 2, units: 2, perPost: 1, order: 0 }),
-    plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 20, chars: 2400, media: 50, posts: 30, units: 30 * MAX_ACC, perPost: 1, order: 1 }),
-    plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 50, chars: 2700, media: 200, posts: 100, units: 100 * MAX_ACC, perPost: 5, order: 2 }),
-    plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 60, adv: 0, gb: 100, chars: 3000, media: 500, posts: 400, units: 400 * MAX_ACC, perPost: 10, order: 3 }),
-    plan({ key: "growth", name: "Growth", price: 3900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 120, adv: 30, gb: 200, chars: 5000, media: 2000, posts: 1200, units: 1200 * MAX_ACC, perPost: 15, order: 4 }),
-    plan({ key: "agency", name: "Agency", price: 7900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 200, adv: 75, gb: 400, chars: 10000, media: 5000, posts: 3000, units: 3000 * MAX_ACC, perPost: 20, order: 5 }),
+    plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 4, chars: 2400, media: 50, posts: 30, units: 30 * MAX_ACC, perPost: 1, order: 1 }),
+    plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 10, chars: 2700, media: 200, posts: 100, units: 100 * MAX_ACC, perPost: 5, order: 2 }),
+    plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 60, adv: 0, gb: 20, chars: 3000, media: 500, posts: 400, units: 400 * MAX_ACC, perPost: 10, order: 3 }),
+    plan({ key: "growth", name: "Growth", price: 3900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 120, adv: 30, gb: 40, chars: 5000, media: 2000, posts: 1200, units: 1200 * MAX_ACC, perPost: 15, order: 4 }),
+    plan({ key: "agency", name: "Agency", price: 7900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 200, adv: 75, gb: 80, chars: 10000, media: 5000, posts: 3000, units: 3000 * MAX_ACC, perPost: 20, order: 5 }),
     // Business/Enterprise: custom-priced (contact sales), quoted from $199/mo. features.custom drives
     // the "Custom" label in the UI; these are the default limits a $199 deal starts from.
-    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 20, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 600, adv: 200, gb: 1000, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, perPost: 20, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
+    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 20, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 600, adv: 200, gb: 200, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, perPost: 20, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
   ];
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
@@ -139,9 +139,9 @@ async function main() {
     return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, maxAccountsPerPost: o.perPost, storedMedia: o.media, storageMb: o.gb * 1000, economyImages: o.img, displayOrder: o.order };
   };
   const ltds = [
-    ltd({ key: "ltd_starter", name: "LTD Starter", price: 13900, acc: 10, ws: 3, users: 1, ai: 30, img: 0, gb: 1, chars: 2700, media: 100, posts: 60, units: 60 * MAX_ACC, perPost: 5, order: 0 }),
-    ltd({ key: "ltd_pro", name: "LTD Professional", price: 26900, acc: 20, ws: 8, users: 2, ai: 60, img: 0, gb: 2, chars: 3000, media: 300, posts: 200, units: 200 * MAX_ACC, perPost: 10, order: 1 }),
-    ltd({ key: "ltd_agency", name: "LTD Agency", price: 44900, acc: 20, ws: 20, users: 3, ai: 100, img: 0, gb: 5, chars: 5000, media: 1000, posts: 400, units: 400 * MAX_ACC, perPost: 20, order: 2 }),
+    ltd({ key: "ltd_starter", name: "LTD Starter", price: 13900, acc: 10, ws: 3, users: 1, ai: 30, img: 0, gb: 0, chars: 2700, media: 0, posts: 60, units: 60 * MAX_ACC, perPost: 5, order: 0 }),
+    ltd({ key: "ltd_pro", name: "LTD Professional", price: 26900, acc: 20, ws: 8, users: 2, ai: 60, img: 0, gb: 0, chars: 3000, media: 0, posts: 200, units: 200 * MAX_ACC, perPost: 10, order: 1 }),
+    ltd({ key: "ltd_agency", name: "LTD Agency", price: 44900, acc: 20, ws: 20, users: 3, ai: 100, img: 0, gb: 0, chars: 5000, media: 0, posts: 400, units: 400 * MAX_ACC, perPost: 20, order: 2 }),
   ];
   for (const l of ltds) {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
@@ -153,7 +153,7 @@ async function main() {
   // never appears in production. Safe to delete: it owns no workspaces/codes.
   const DOLLAR_TEST_KEY = "ltd_test_dollar";
   if (process.env.ENABLE_DOLLAR_TEST === "true") {
-    const testTier = ltd({ key: DOLLAR_TEST_KEY, name: "$1 Live Test", price: 100, acc: 1, ws: 1, users: 1, ai: 1, img: 0, gb: 1, chars: 2000, media: 1, posts: 1, units: 1, perPost: 1, order: 99 });
+    const testTier = ltd({ key: DOLLAR_TEST_KEY, name: "$1 Live Test", price: 100, acc: 1, ws: 1, users: 1, ai: 1, img: 0, gb: 0, chars: 2000, media: 0, posts: 1, units: 1, perPost: 1, order: 99 });
     await db.ltdTier.upsert({ where: { key: DOLLAR_TEST_KEY }, update: testTier, create: testTier });
   } else {
     await db.ltdTier.deleteMany({ where: { key: DOLLAR_TEST_KEY } });

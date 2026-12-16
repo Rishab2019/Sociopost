@@ -493,7 +493,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(t))} AI posts${t.economyImages>0?' + '+plural(t.economyImages,'AI image'):''} / mo included</li>
         <li>${ic('check')} ${t.economyImages>0?'Unlimited AI text and images on your own key':'Unlimited AI text on your own key; images on your own ChatGPT or Gemini key'}</li>
-        <li>${ic('check')} ${plural(t.maxUsers,'seat')} · ${gb(t.storageMb)} storage</li>
+        <li>${ic('check')} ${plural(t.maxUsers,'seat')} · ${t.storageMb>0?gb(t.storageMb)+' storage':'no media library'}</li>
         <li>${ic('check')} All 20 networks, for life</li>
       </ul>
       ${PAYMENTS_ON
