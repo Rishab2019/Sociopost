@@ -45,10 +45,10 @@ describe("pricing", () => {
       // price, AI posts, premium AI posts, ecoImg, advImg, seats, storageGb (tin/tout: explicit tokens)
       { price: 5, ai: 150, prem: 0, eImg: 8, aImg: 0, users: 1, gb: 4 }, // Solo
       { price: 9, ai: 250, prem: 0, eImg: 20, aImg: 0, users: 1, gb: 10 }, // Starter
-      { price: 19, ai: 750, prem: 0, eImg: 60, aImg: 0, users: 2, gb: 20 }, // Creator
-      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 120, aImg: 30, users: 5, gb: 40 }, // Growth
-      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 200, aImg: 75, users: 10, gb: 80 }, // Agency
-      { price: 199, ai: 6000, prem: 1000, eImg: 600, aImg: 200, users: 25, gb: 200 }, // Business (from)
+      { price: 19, ai: 750, prem: 0, eImg: 30, aImg: 0, users: 2, gb: 20 }, // Creator
+      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 60, aImg: 15, users: 5, gb: 40 }, // Growth
+      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 100, aImg: 37, users: 10, gb: 80 }, // Agency
+      { price: 199, ai: 6000, prem: 1000, eImg: 300, aImg: 100, users: 25, gb: 200 }, // Business (from)
     ];
     for (const p of plans) {
       const [ei, eo] = "tin" in p ? [p.tin as number, p.tout as number] : t(p.ai - p.prem), [pi, po] = t(p.prem);
