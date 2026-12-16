@@ -170,8 +170,9 @@ async function main() {
     { key: "pro_pack", name: "Professional Pack", price: 3999, textInTokens: BigInt(2 * M), textOutTokens: BigInt(0.8 * M), advancedImages: 70, adaptivePosts: 40, extraAccounts: 10, extraUsers: 3, premiumModels: true, displayOrder: 4 },
     { key: "agency_pack", name: "Agency Pack", price: 6999, textInTokens: BigInt(4 * M), textOutTokens: BigInt(1.5 * M), advancedImages: 120, adaptivePosts: 100, extraAccounts: 20, extraUsers: 5, premiumModels: true, displayOrder: 5 },
     // Also 50 MB / 100 saved images, so a full image library can grow (about $0.001 a month).
-    // 100 images for $9 (Postly charges $30 for 100). ~51% margin at $0.04 an image (Nano Banana 2 Lite at 1K plus GST).
-    { key: "image_pack", name: "Image Pack", price: 900, economyImages: 100, storageMb: 50, storedMedia: 100, displayOrder: 6 },
+    // 10 images for $9. About 84% margin at Google's listed $0.04 an image (Nano Banana 2 Lite at 1K plus GST),
+    // and still about 64% if an image really costs about 19 rupees ($0.22).
+    { key: "image_pack", name: "Image Pack", price: 900, economyImages: 10, storageMb: 50, storedMedia: 100, displayOrder: 6 },
   ];
   for (const a of addons) {
     await db.addOnBundle.upsert({ where: { key: a.key }, update: a, create: a });

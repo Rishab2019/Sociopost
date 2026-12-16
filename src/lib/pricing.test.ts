@@ -18,9 +18,10 @@ describe("pricing", () => {
     }
   });
 
-  it("the $9 image pack keeps >50% margin", () => {
-    const cost = monthlyCost({ inTokens: 0, outTokens: 0, economyImages: 100, advancedImages: 0 }, DEFAULT_RATES, "economy") + 9 * 0.045;
+  it("the $9 image pack (10 images) keeps >50% margin, even at about 19 rupees an image", () => {
+    const cost = monthlyCost({ inTokens: 0, outTokens: 0, economyImages: 10, advancedImages: 0 }, DEFAULT_RATES, "economy") + 9 * 0.045;
     expect(margin(9, cost)).toBeGreaterThan(0.5);
+    expect(margin(9, 10 * 0.22 + 9 * 0.045)).toBeGreaterThan(0.5);
   });
 
   it("economy routing is cheaper than premium", () => {
