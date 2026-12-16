@@ -134,14 +134,16 @@ async function main() {
   // ---- Lifetime tiers (direct pre-order + AppSumo). Economy text only; images via add-ons.
   // Net payout covers 3 years of full use with >50% margin on Haiku 5.5 rates (direct ~70%,
   // AppSumo at a 65% payout ~55%). Neither competitor sells a lifetime plan.
-  const ltd = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; img: number; gb: number; chars: number; media: number; posts: number; units: number; perPost: number; order: number }) => {
+  const ltd = (o: { key: string; name: string; price: number; acc: number; ws: number; users: number; ai: number; img: number; mb: number; chars: number; media: number; posts: number; units: number; perPost: number; order: number }) => {
     const t = tok(o.ai);
-    return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, maxAccountsPerPost: o.perPost, storedMedia: o.media, storageMb: o.gb * 1000, economyImages: o.img, displayOrder: o.order };
+    return { key: o.key, name: o.name, oneTimePrice: o.price, maxAccounts: o.acc, maxWorkspaces: o.ws, maxUsers: o.users, monthlyUnits: o.units, textInTokens: t.i, textOutTokens: t.o, adaptivePosts: o.posts, maxPostChars: o.chars, maxAccountsPerPost: o.perPost, storedMedia: o.media, storageMb: o.mb, economyImages: o.img, displayOrder: o.order };
   };
+  // Images are shrunk in the browser to 1600px WebP before upload (~0.2-0.4 MB each),
+  // so each deal gets about 0.5 MB per saved image: enough for its images, nothing more.
   const ltds = [
-    ltd({ key: "ltd_starter", name: "LTD Starter", price: 13900, acc: 10, ws: 3, users: 1, ai: 30, img: 0, gb: 0, chars: 2700, media: 0, posts: 60, units: 60 * MAX_ACC, perPost: 5, order: 0 }),
-    ltd({ key: "ltd_pro", name: "LTD Professional", price: 26900, acc: 20, ws: 8, users: 2, ai: 60, img: 0, gb: 0, chars: 3000, media: 0, posts: 200, units: 200 * MAX_ACC, perPost: 10, order: 1 }),
-    ltd({ key: "ltd_agency", name: "LTD Agency", price: 44900, acc: 20, ws: 20, users: 3, ai: 100, img: 0, gb: 0, chars: 5000, media: 0, posts: 400, units: 400 * MAX_ACC, perPost: 20, order: 2 }),
+    ltd({ key: "ltd_starter", name: "LTD Starter", price: 13900, acc: 10, ws: 3, users: 1, ai: 30, img: 0, mb: 50, chars: 2700, media: 100, posts: 60, units: 60 * MAX_ACC, perPost: 5, order: 0 }),
+    ltd({ key: "ltd_pro", name: "LTD Professional", price: 26900, acc: 20, ws: 8, users: 2, ai: 60, img: 0, mb: 150, chars: 3000, media: 300, posts: 200, units: 200 * MAX_ACC, perPost: 10, order: 1 }),
+    ltd({ key: "ltd_agency", name: "LTD Agency", price: 44900, acc: 20, ws: 20, users: 3, ai: 100, img: 0, mb: 500, chars: 5000, media: 1000, posts: 400, units: 400 * MAX_ACC, perPost: 20, order: 2 }),
   ];
   for (const l of ltds) {
     await db.ltdTier.upsert({ where: { key: l.key }, update: l, create: l });
@@ -153,7 +155,7 @@ async function main() {
   // never appears in production. Safe to delete: it owns no workspaces/codes.
   const DOLLAR_TEST_KEY = "ltd_test_dollar";
   if (process.env.ENABLE_DOLLAR_TEST === "true") {
-    const testTier = ltd({ key: DOLLAR_TEST_KEY, name: "$1 Live Test", price: 100, acc: 1, ws: 1, users: 1, ai: 1, img: 0, gb: 0, chars: 2000, media: 0, posts: 1, units: 1, perPost: 1, order: 99 });
+    const testTier = ltd({ key: DOLLAR_TEST_KEY, name: "$1 Live Test", price: 100, acc: 1, ws: 1, users: 1, ai: 1, img: 0, mb: 0, chars: 2000, media: 0, posts: 1, units: 1, perPost: 1, order: 99 });
     await db.ltdTier.upsert({ where: { key: DOLLAR_TEST_KEY }, update: testTier, create: testTier });
   } else {
     await db.ltdTier.deleteMany({ where: { key: DOLLAR_TEST_KEY } });

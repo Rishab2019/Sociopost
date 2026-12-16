@@ -440,7 +440,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   // One AI post ~ 2,000 input tokens (economy + premium allowances combined).
   // One AI post ~ 2,000 input + 800 output tokens; whichever allowance runs out first sets the count.
   const aiPosts = p => Math.round(Math.min((Number(p.textInTokens||0) + Number(p.premiumTextInTokens||0)) / 2000, (Number(p.textOutTokens||0) + Number(p.premiumTextOutTokens||0)) / 800));
-  const gb = mb => mb >= 1000000 ? (mb/1000000).toLocaleString()+' TB' : (mb/1000).toLocaleString()+' GB';
+  const gb = mb => mb >= 1000000 ? (mb/1000000).toLocaleString()+' TB' : mb >= 1000 ? (mb/1000).toLocaleString()+' GB' : mb.toLocaleString()+' MB';
   const plural = (n, w) => `${num(n)} ${w}${Number(n)===1?'':'s'}`;
 
   function renderSeg(){
@@ -493,7 +493,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <li>${ic('check')} ${t.adaptivePosts>=UNLIMITED?'Unlimited scheduling':num(t.adaptivePosts)+' posts / mo'}</li>
         <li>${ic('check')} ${num(aiPosts(t))} AI posts${t.economyImages>0?' + '+plural(t.economyImages,'AI image'):''} / mo included</li>
         <li>${ic('check')} ${t.economyImages>0?'Unlimited AI text and images on your own key':'Unlimited AI text on your own key; images on your own ChatGPT or Gemini key'}</li>
-        <li>${ic('check')} ${plural(t.maxUsers,'seat')} · ${t.storageMb>0?gb(t.storageMb)+' storage':'no media library'}</li>
+        <li>${ic('check')} ${plural(t.maxUsers,'seat')} · ${t.storageMb>0?gb(t.storageMb)+' image storage':'no media library'}</li>
         <li>${ic('check')} All 20 networks, for life</li>
       </ul>
       ${PAYMENTS_ON

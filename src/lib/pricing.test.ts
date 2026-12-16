@@ -68,9 +68,9 @@ describe("pricing", () => {
     // Allowances mirror prisma/seed.ts.
     const ltds = [
       // price, AI posts, AI images, seats, storageGb
-      { price: 139, ai: 30, img: 0, users: 1, gb: 0 }, // LTD Starter
-      { price: 269, ai: 60, img: 0, users: 2, gb: 0 }, // LTD Professional
-      { price: 449, ai: 100, img: 0, users: 3, gb: 0 }, // LTD Agency
+      { price: 139, ai: 30, img: 0, users: 1, gb: 0.05 }, // LTD Starter
+      { price: 269, ai: 60, img: 0, users: 2, gb: 0.15 }, // LTD Professional
+      { price: 449, ai: 100, img: 0, users: 3, gb: 0.5 }, // LTD Agency
     ];
     for (const l of ltds) {
       const monthly = monthlyCost({ inTokens: l.ai * 2000, outTokens: l.ai * 800, economyImages: l.img, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 * l.users + l.gb * 0.015;
