@@ -65,7 +65,11 @@ mediaRouter.post("/register", validate(registerSchema), async (req, res) => {
   if (!b.transient) {
     const q = await libraryQuota(req.workspaceId!);
     const msg = checkLibraryRoom(q, b.bytes ?? 0);
-    if (msg) throw new AppError(402, msg); // -> client shows the upgrade flow
+    if (msg) {
+      // The file is already in the bucket; drop it so a refused save leaves nothing behind.
+      await deleteObject(b.key).catch(() => undefined);
+      throw new AppError(402, msg); // -> client shows the upgrade flow
+    }
   }
   const asset = await prisma.mediaAsset.create({
     data: { workspaceId: req.workspaceId!, kind: b.kind, storageKey: b.key, width: b.width, height: b.height, bytes: b.bytes, transient: b.transient },
