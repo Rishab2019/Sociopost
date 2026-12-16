@@ -100,18 +100,19 @@ async function main() {
       maxPostChars: o.chars, maxAccountsPerPost: o.perPost, storedMedia: o.media, displayOrder: o.order, ...(o.features ? { features: o.features } : {}),
     };
   };
-  // Images on Creator and up were halved on 16 Dec: Google billing showed about 19 rupees
-  // an image, far above the listed price used below.
+  // Image counts set 16 Dec for 50% margin on yearly plans at full use, at the real cost
+  // Google billing shows (about 19 rupees an image, advanced taken as twice that).
+  // Business gets 200 cheap images and no advanced ones, the split that keeps it at 50%.
   const plans = [
     plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 2, units: 2, perPost: 1, order: 0 }),
-    plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 8, adv: 0, gb: 4, chars: 2400, media: 50, posts: 30, units: 30 * MAX_ACC, perPost: 1, order: 1 }),
-    plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 20, adv: 0, gb: 10, chars: 2700, media: 200, posts: 100, units: 100 * MAX_ACC, perPost: 5, order: 2 }),
-    plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 30, adv: 0, gb: 20, chars: 3000, media: 500, posts: 400, units: 400 * MAX_ACC, perPost: 10, order: 3 }),
-    plan({ key: "growth", name: "Growth", price: 3900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 60, adv: 15, gb: 40, chars: 5000, media: 2000, posts: 1200, units: 1200 * MAX_ACC, perPost: 15, order: 4 }),
-    plan({ key: "agency", name: "Agency", price: 7900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 100, adv: 37, gb: 80, chars: 10000, media: 5000, posts: 3000, units: 3000 * MAX_ACC, perPost: 20, order: 5 }),
+    plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 6, adv: 0, gb: 4, chars: 2400, media: 50, posts: 30, units: 30 * MAX_ACC, perPost: 1, order: 1 }),
+    plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 12, adv: 0, gb: 10, chars: 2700, media: 200, posts: 100, units: 100 * MAX_ACC, perPost: 5, order: 2 }),
+    plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 25, adv: 0, gb: 20, chars: 3000, media: 500, posts: 400, units: 400 * MAX_ACC, perPost: 10, order: 3 }),
+    plan({ key: "growth", name: "Growth", price: 3900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 40, adv: 6, gb: 40, chars: 5000, media: 2000, posts: 1200, units: 1200 * MAX_ACC, perPost: 15, order: 4 }),
+    plan({ key: "agency", name: "Agency", price: 7900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 80, adv: 13, gb: 80, chars: 10000, media: 5000, posts: 3000, units: 3000 * MAX_ACC, perPost: 20, order: 5 }),
     // Business/Enterprise: custom-priced (contact sales), quoted from $199/mo. features.custom drives
     // the "Custom" label in the UI; these are the default limits a $199 deal starts from.
-    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 20, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 300, adv: 100, gb: 200, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, perPost: 20, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
+    { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 20, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 200, adv: 0, gb: 200, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, perPost: 20, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
   ];
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
@@ -165,12 +166,12 @@ async function main() {
 
   // ---- Add-on bundles (allowances tuned for >50% margin even on premium routing) ----
   const addons = [
-    { key: "mini_boost", name: "Mini Boost", price: 299, textInTokens: BigInt(0.2 * M), textOutTokens: BigInt(0.06 * M), economyImages: 8, adaptivePosts: 2, displayOrder: 0 },
-    { key: "creator_boost", name: "Creator Boost", price: 499, textInTokens: BigInt(0.35 * M), textOutTokens: BigInt(0.1 * M), economyImages: 12, adaptivePosts: 4, displayOrder: 1 },
-    { key: "creator_plus", name: "Creator Plus", price: 999, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), advancedImages: 18, adaptivePosts: 8, premiumModels: true, displayOrder: 2 },
-    { key: "growth_pack", name: "Growth Pack", price: 1999, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), advancedImages: 30, adaptivePosts: 15, extraAccounts: 5, extraWorkspaces: 2, displayOrder: 3 },
-    { key: "pro_pack", name: "Professional Pack", price: 3999, textInTokens: BigInt(2 * M), textOutTokens: BigInt(0.8 * M), advancedImages: 70, adaptivePosts: 40, extraAccounts: 10, extraUsers: 3, premiumModels: true, displayOrder: 4 },
-    { key: "agency_pack", name: "Agency Pack", price: 6999, textInTokens: BigInt(4 * M), textOutTokens: BigInt(1.5 * M), advancedImages: 120, adaptivePosts: 100, extraAccounts: 20, extraUsers: 5, premiumModels: true, displayOrder: 5 },
+    { key: "mini_boost", name: "Mini Boost", price: 299, textInTokens: BigInt(0.2 * M), textOutTokens: BigInt(0.06 * M), economyImages: 3, adaptivePosts: 2, displayOrder: 0 },
+    { key: "creator_boost", name: "Creator Boost", price: 499, textInTokens: BigInt(0.35 * M), textOutTokens: BigInt(0.1 * M), economyImages: 7, adaptivePosts: 4, displayOrder: 1 },
+    { key: "creator_plus", name: "Creator Plus", price: 999, textInTokens: BigInt(0.5 * M), textOutTokens: BigInt(0.2 * M), advancedImages: 8, adaptivePosts: 8, premiumModels: true, displayOrder: 2 },
+    { key: "growth_pack", name: "Growth Pack", price: 1999, textInTokens: BigInt(1 * M), textOutTokens: BigInt(0.4 * M), advancedImages: 17, adaptivePosts: 15, extraAccounts: 5, extraWorkspaces: 2, displayOrder: 3 },
+    { key: "pro_pack", name: "Professional Pack", price: 3999, textInTokens: BigInt(2 * M), textOutTokens: BigInt(0.8 * M), advancedImages: 35, adaptivePosts: 40, extraAccounts: 10, extraUsers: 3, premiumModels: true, displayOrder: 4 },
+    { key: "agency_pack", name: "Agency Pack", price: 6999, textInTokens: BigInt(4 * M), textOutTokens: BigInt(1.5 * M), advancedImages: 63, adaptivePosts: 100, extraAccounts: 20, extraUsers: 5, premiumModels: true, displayOrder: 5 },
     // Also 50 MB / 100 saved images, so a full image library can grow (about $0.001 a month).
     // 10 images for $9. About 84% margin at Google's listed $0.04 an image (Nano Banana 2 Lite at 1K plus GST),
     // and still about 64% if an image really costs about 19 rupees ($0.22).

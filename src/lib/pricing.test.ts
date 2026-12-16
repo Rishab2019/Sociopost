@@ -5,12 +5,12 @@ describe("pricing", () => {
   it("add-on bundles keep >50% margin even on premium routing", () => {
     // Allowances from the seed (tuned for >50% worst-case).
     const bundles = [
-      { price: 2.99, a: { inTokens: 0.2e6, outTokens: 0.06e6, economyImages: 8, advancedImages: 0 } },
-      { price: 4.99, a: { inTokens: 0.35e6, outTokens: 0.1e6, economyImages: 12, advancedImages: 0 } },
-      { price: 9.99, a: { inTokens: 0.5e6, outTokens: 0.2e6, economyImages: 0, advancedImages: 18 } },
-      { price: 19.99, a: { inTokens: 1e6, outTokens: 0.4e6, economyImages: 0, advancedImages: 30 } },
-      { price: 39.99, a: { inTokens: 2e6, outTokens: 0.8e6, economyImages: 0, advancedImages: 70 } },
-      { price: 69.99, a: { inTokens: 4e6, outTokens: 1.5e6, economyImages: 0, advancedImages: 120 } },
+      { price: 2.99, a: { inTokens: 0.2e6, outTokens: 0.06e6, economyImages: 3, advancedImages: 0 } },
+      { price: 4.99, a: { inTokens: 0.35e6, outTokens: 0.1e6, economyImages: 7, advancedImages: 0 } },
+      { price: 9.99, a: { inTokens: 0.5e6, outTokens: 0.2e6, economyImages: 0, advancedImages: 8 } },
+      { price: 19.99, a: { inTokens: 1e6, outTokens: 0.4e6, economyImages: 0, advancedImages: 17 } },
+      { price: 39.99, a: { inTokens: 2e6, outTokens: 0.8e6, economyImages: 0, advancedImages: 35 } },
+      { price: 69.99, a: { inTokens: 4e6, outTokens: 1.5e6, economyImages: 0, advancedImages: 63 } },
     ];
     for (const b of bundles) {
       const cost = monthlyCost(b.a, DEFAULT_RATES, "premium");
@@ -43,12 +43,12 @@ describe("pricing", () => {
     const t = (posts: number) => [posts * 2000, posts * 800];
     const plans = [
       // price, AI posts, premium AI posts, ecoImg, advImg, seats, storageGb (tin/tout: explicit tokens)
-      { price: 5, ai: 150, prem: 0, eImg: 8, aImg: 0, users: 1, gb: 4 }, // Solo
-      { price: 9, ai: 250, prem: 0, eImg: 20, aImg: 0, users: 1, gb: 10 }, // Starter
-      { price: 19, ai: 750, prem: 0, eImg: 30, aImg: 0, users: 2, gb: 20 }, // Creator
-      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 60, aImg: 15, users: 5, gb: 40 }, // Growth
-      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 100, aImg: 37, users: 10, gb: 80 }, // Agency
-      { price: 199, ai: 6000, prem: 1000, eImg: 300, aImg: 100, users: 25, gb: 200 }, // Business (from)
+      { price: 5, ai: 150, prem: 0, eImg: 6, aImg: 0, users: 1, gb: 4 }, // Solo
+      { price: 9, ai: 250, prem: 0, eImg: 12, aImg: 0, users: 1, gb: 10 }, // Starter
+      { price: 19, ai: 750, prem: 0, eImg: 25, aImg: 0, users: 2, gb: 20 }, // Creator
+      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 40, aImg: 6, users: 5, gb: 40 }, // Growth
+      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 80, aImg: 13, users: 10, gb: 80 }, // Agency
+      { price: 199, ai: 6000, prem: 1000, eImg: 200, aImg: 0, users: 25, gb: 200 }, // Business (from)
     ];
     for (const p of plans) {
       const [ei, eo] = "tin" in p ? [p.tin as number, p.tout as number] : t(p.ai - p.prem), [pi, po] = t(p.prem);
