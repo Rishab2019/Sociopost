@@ -1,0 +1,41 @@
+# Social platforms: how each one connects and posts
+
+Every network SocioPost lists falls into one of three groups. The Accounts page reads
+this from `GET /api/accounts/platforms` (`connect` and `ready` on each row), so a
+network's Connect button switches on by itself once its keys are set on Render.
+
+Redirect URL to register in every developer app:
+`https://sociopostai.com/api/oauth/<key>/callback` (for example `/api/oauth/li/callback`).
+
+## 1. Sign in with the network (needs our developer app keys)
+
+| Network | Render settings | Where to get them | Before it works for customers |
+|---|---|---|---|
+| Facebook Pages (`fb`) | `OAUTH_META_CLIENT_ID`, `OAUTH_META_CLIENT_SECRET` (or `OAUTH_FB_*`) | developers.facebook.com → My Apps → Create app (Business) → App settings → Basic | App Review for `pages_manage_posts`, `pages_read_engagement`, `pages_show_list`; Business verification |
+| Instagram (`ig`) | same Meta keys (or `OAUTH_IG_*`) | same Meta app, add the Instagram product | App Review for `instagram_content_publish`, `business_management`. Business or Creator account linked to a Facebook Page |
+| Threads (`th`) | `OAUTH_TH_CLIENT_ID`, `OAUTH_TH_CLIENT_SECRET` | Meta app with the Threads API use case → Threads app id and secret | App Review for `threads_content_publish` |
+| LinkedIn (`li`) | `OAUTH_LI_CLIENT_ID`, `OAUTH_LI_CLIENT_SECRET` | linkedin.com/developers → Create app → Auth tab; add products "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn" | Personal profiles work at once. Company pages need the Community Management API (separate approval). Tokens last 60 days, then the user reconnects |
+| X / Twitter (`tw`) | `OAUTH_TW_CLIENT_ID`, `OAUTH_TW_CLIENT_SECRET` | developer.x.com → Project → App → User authentication settings (OAuth 2.0, Web App) → Keys and tokens → OAuth 2.0 Client ID and Secret | Posting needs a paid X API plan |
+| TikTok (`tk`) | `OAUTH_TK_CLIENT_ID` (client key), `OAUTH_TK_CLIENT_SECRET` | developers.tiktok.com → Manage apps → add Login Kit and Content Posting API (Direct Post) | Until TikTok audits the app, posts are private (only visible to the poster) |
+| YouTube (`yt`) | `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET` (or `OAUTH_YT_*`) | console.cloud.google.com → enable YouTube Data API v3 → OAuth consent screen → Credentials → OAuth client (Web) | Uploads from unverified projects are private until Google's audit |
+| Google Business Profile (`gb`) | same Google keys (or `OAUTH_GB_*`) | same Google project, enable the Business Profile APIs | Google must approve Business Profile API access for the project |
+| Pinterest (`pi`) | `OAUTH_PI_CLIENT_ID`, `OAUTH_PI_CLIENT_SECRET` | developers.pinterest.com → My apps → Connect app | Trial access posts to sandbox only; request Standard access |
+| Reddit (`rd`) | `OAUTH_RD_CLIENT_ID`, `OAUTH_RD_CLIENT_SECRET` | reddit.com/prefs/apps → create app (type "web app") | Commercial use needs Reddit's API approval |
+| Tumblr (`tu`) | `OAUTH_TU_CLIENT_ID`, `OAUTH_TU_CLIENT_SECRET` | tumblr.com/oauth/apps → Register application (OAuth consumer key and secret) | None |
+| VK (`vk`) | `OAUTH_VK_CLIENT_ID` (no secret needed) | id.vk.com → create a Web app, add the redirect URL | VK may require app moderation for wall posting |
+
+## 2. Connect with the customer's own key (works now, no keys from us)
+
+Bluesky (app password), Mastodon (access token), Telegram (bot token), Discord
+(webhook), WordPress (application password), LINE (channel access token, text only),
+Medium (existing integration token only: Medium stopped issuing new ones).
+Each credential is checked with the network before it is saved.
+
+## 3. No posting API
+
+Snapchat has no public API for posting to a profile, so it can't be connected.
+Consider removing it from the site's list of networks.
+
+## Optional settings
+
+- `LINKEDIN_API_VERSION` (default `202511`): LinkedIn's monthly API version.

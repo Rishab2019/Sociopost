@@ -107,3 +107,12 @@ export async function expireDrafts(now = new Date()) {
 export function isDraftExpired(savedAt: Date, days: number | null, now = new Date()): boolean {
   return days != null && now.getTime() - savedAt.getTime() > days * 864e5;
 }
+
+/**
+ * Drop sign-in leftovers: OAuth states nobody returned from, and account choices
+ * (which hold encrypted tokens) the user never finished picking.
+ */
+export async function cleanupOAuthLeftovers(now = new Date()) {
+  await prisma.oAuthState.deleteMany({ where: { expiresAt: { lt: now } } });
+  await prisma.pendingConnection.deleteMany({ where: { expiresAt: { lt: now } } });
+}

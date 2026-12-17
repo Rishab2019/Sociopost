@@ -1,20 +1,28 @@
 import { prisma } from "../../lib/prisma";
 import { logger } from "../../lib/logger";
-import { freshAccessToken } from "../oauth/refresh";
+import { freshAccessToken, tokenExpired } from "../oauth/refresh";
+import { kindFromUrl } from "../integrations/adapters/media";
+import type { MediaItem } from "../integrations/adapters/types";
 import { presignDownload, deleteObject } from "../../lib/storage";
 import { adapterFor } from "../integrations/registry";
 import { validateForPlatform } from "../integrations/validate";
 import * as credits from "../credits/credits.service";
 
 // Networks that fetch media by URL need a publicly reachable link at publish time.
-async function resolveMediaUrls(keys: unknown): Promise<string[]> {
+// Each item carries its kind (from the stored asset, else guessed from the file name)
+// so adapters can pick the right endpoint for images vs video.
+export async function resolveMedia(keys: unknown): Promise<MediaItem[]> {
   if (!Array.isArray(keys)) return [];
-  const out: string[] = [];
+  const stored = (keys as string[]).filter((k) => typeof k === "string" && !/^https?:\/\//.test(k));
+  const assets = stored.length ? await prisma.mediaAsset.findMany({ where: { storageKey: { in: stored } } }) : [];
+  const kindOf = new Map(assets.map((a) => [a.storageKey, a.kind === "video" ? "video" : "image"] as const));
+  const out: MediaItem[] = [];
   for (const k of keys as string[]) {
-    if (/^https?:\/\//.test(k)) out.push(k); // already a URL (user-supplied external image)
+    if (typeof k !== "string") continue;
+    if (/^https?:\/\//.test(k)) out.push({ url: k, kind: kindFromUrl(k) }); // user-supplied external file
     else {
       const url = await presignDownload(k);
-      if (url) out.push(url);
+      if (url) out.push({ url, kind: kindOf.get(k) ?? kindFromUrl(k) });
     }
   }
   return out;
@@ -42,16 +50,34 @@ export async function publishDestination(destId: string): Promise<void> {
   // Get a fresh token (auto-refreshes if near expiry); in-memory only.
   let accessToken = "";
   try {
-    accessToken = await freshAccessToken(acct.platform.key, acct.token);
+    accessToken = await freshAccessToken(acct.platform.key, acct.token, acct);
   } catch (e) {
     logger.error({ destId }, "token resolve failed");
   }
 
   const rawText = dest.text?.trim() ? dest.text : dest.post.sharedText;
-  const mediaUrls = await resolveMediaUrls(dest.mediaKeys);
+  // A sign-in that has lapsed and can't be renewed (e.g. LinkedIn after 60 days)
+  // needs the user to reconnect; retrying won't help.
+  if (acct.token && (await tokenExpired(acct.token.id))) {
+    await prisma.socialAccount.update({ where: { id: acct.id }, data: { status: "expired" } });
+    await prisma.postDestination.update({
+      where: { id: destId },
+      data: { status: "ACTION_REQUIRED", lastError: `Your ${acct.platform.name} sign-in expired. Reconnect it in Accounts, then publish again.` },
+    });
+    await maybeFinalizePost(dest.postId);
+    return;
+  }
+
+  const media = await resolveMedia(dest.mediaKeys);
+  const mediaUrls = media.map((m) => m.url);
 
   // Adapt & validate to the platform's demands before sending.
-  const check = validateForPlatform(acct.platform.key, { text: rawText, mediaCount: mediaUrls.length });
+  const check = validateForPlatform(acct.platform.key, {
+    text: rawText,
+    mediaCount: media.length,
+    hasVideo: media.some((m) => m.kind === "video"),
+    hasImage: media.some((m) => m.kind === "image"),
+  });
   if (!check.ok) {
     // A hard requirement is unmet (e.g. media missing) — surface it, don't call the API.
     await prisma.postDestination.update({ where: { id: destId }, data: { status: "ACTION_REQUIRED", lastError: check.errors.join(" ") } });
@@ -64,6 +90,8 @@ export async function publishDestination(destId: string): Promise<void> {
     text: check.adaptedText, // truncated/adapted to fit the network
     externalAccountId: acct.externalId ?? undefined,
     mediaUrls,
+    media,
+    meta: acct.meta && typeof acct.meta === "object" ? (acct.meta as Record<string, any>) : undefined,
   });
 
   if (result.ok) {

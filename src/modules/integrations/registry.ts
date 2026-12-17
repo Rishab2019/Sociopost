@@ -21,8 +21,8 @@ import { YouTubeAdapter } from "./adapters/youtube";
 import { PlatformAdapter } from "./adapters/types";
 
 // Map of platform key -> adapter. All 20 networks have a native adapter except
-// Snapchat (approval-gated Marketing API), which uses the assisted fallback —
-// so we never silently drop or fake a publish.
+// Snapchat: Snap has no public API for posting to a profile (its Marketing API is
+// for ads), so it uses the assisted fallback — we never silently drop or fake a publish.
 const adapters: Record<string, PlatformAdapter> = {
   ig: InstagramAdapter,
   fb: FacebookAdapter,

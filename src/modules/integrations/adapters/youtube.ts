@@ -1,3 +1,4 @@
+import { mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
 // YouTube (Shorts/video). Resumable upload: (1) open a session with metadata,
@@ -6,8 +7,9 @@ import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 // faked — a publish only succeeds when YouTube returns a video id.
 export const YouTubeAdapter: PlatformAdapter = {
   key: "yt",
-  async publish({ accessToken, text, mediaUrls }: PublishInput): Promise<PublishResult> {
-    const videoUrl = mediaUrls?.[0];
+  async publish(input: PublishInput): Promise<PublishResult> {
+    const { accessToken, text } = input;
+    const videoUrl = mediaOf(input).find((m) => m.kind === "video")?.url;
     if (!videoUrl) return { ok: false, actionRequired: true, message: "YouTube needs a video. Add one, then publish." };
     try {
       // 1) Fetch the source video (presigned URL) so we can stream it.
@@ -27,7 +29,7 @@ export const YouTubeAdapter: PlatformAdapter = {
             "X-Upload-Content-Type": contentType,
             ...(contentLength ? { "X-Upload-Content-Length": contentLength } : {}),
           },
-          body: JSON.stringify({ snippet: { title: (text || "Untitled").slice(0, 100), description: text }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } }),
+          body: JSON.stringify({ snippet: { title: ((text || "").split("\n")[0] || "Untitled").replace(/[<>]/g, "").slice(0, 100), description: text.replace(/[<>]/g, "").slice(0, 5000) }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } }),
         },
       );
       if (init.status !== 200 && init.status !== 201) return { ok: false, actionRequired: false, message: `YouTube init ${init.status}: ${(await init.text()).slice(0, 300)}` };

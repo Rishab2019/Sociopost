@@ -1,90 +1,80 @@
+import { download, fail, json, mediaOf, sleep } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
-// X (Twitter) v2. accessToken = OAuth2 user token with tweet.write + media.write.
-// Media is uploaded via the chunked v2 media endpoints (INIT/APPEND/FINALIZE),
-// then the returned media_ids are attached to the tweet. Up to 4 images, or 1 video.
-const UPLOAD = "https://api.x.com/2/media/upload";
+// X (Twitter) API v2. accessToken = OAuth2 user token with tweet.write + media.write.
+// Media goes through the v2 chunked upload (initialize / append / finalize, then
+// status polling for video), and the media ids are attached to the post.
+// Up to 4 images, or 1 video.
+const API = "https://api.x.com/2";
 
-async function uploadOne(accessToken: string, url: string): Promise<string> {
-  const src = await fetch(url);
-  if (!src.ok) throw new Error(`read media ${src.status}`);
-  const buf = Buffer.from(await src.arrayBuffer());
-  const mediaType = src.headers.get("content-type") || "application/octet-stream";
-  const isVideo = mediaType.startsWith("video");
-  const category = isVideo ? "tweet_video" : "tweet_image";
+async function uploadOne(token: string, url: string, kind: "image" | "video"): Promise<string> {
+  const file = await download(url, kind);
+  const isVideo = file.type.startsWith("video") || kind === "video";
+  const auth = { Authorization: `Bearer ${token}` };
 
-  // INIT
-  const init = await form(accessToken, { command: "INIT", total_bytes: String(buf.length), media_type: mediaType, media_category: category });
-  const initData: any = await init.json();
-  if (!init.ok) throw new Error(`INIT ${init.status}: ${JSON.stringify(initData).slice(0, 200)}`);
-  const mediaId: string = initData.data?.id || initData.media_id_string || initData.id;
-  if (!mediaId) throw new Error("no media id from INIT");
+  const init = await fetch(`${API}/media/upload/initialize`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ media_type: file.type, total_bytes: file.buf.length, media_category: isVideo ? "tweet_video" : "tweet_image" }),
+  });
+  const initData = await json(init);
+  if (!init.ok) throw new Error(`initialize ${init.status}: ${JSON.stringify(initData).slice(0, 200)}`);
+  const mediaId: string = initData.data?.id;
+  if (!mediaId) throw new Error("no media id from initialize");
 
-  // APPEND in ~4MB segments
   const CHUNK = 4 * 1024 * 1024;
-  let seg = 0;
-  for (let off = 0; off < buf.length; off += CHUNK) {
-    const slice = buf.subarray(off, Math.min(off + CHUNK, buf.length));
+  for (let off = 0, seg = 0; off < file.buf.length; off += CHUNK, seg++) {
     const fd = new FormData();
-    fd.append("command", "APPEND");
-    fd.append("media_id", mediaId);
     fd.append("segment_index", String(seg));
-    fd.append("media", new Blob([slice], { type: mediaType }));
-    const ap = await fetch(UPLOAD, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body: fd });
-    if (!ap.ok) throw new Error(`APPEND ${seg} ${ap.status}: ${(await ap.text()).slice(0, 200)}`);
-    seg++;
+    fd.append("media", new Blob([file.buf.subarray(off, Math.min(off + CHUNK, file.buf.length))], { type: file.type }), file.filename);
+    const ap = await fetch(`${API}/media/upload/${mediaId}/append`, { method: "POST", headers: auth, body: fd });
+    if (!ap.ok) throw new Error(`append ${seg} ${ap.status}: ${(await ap.text()).slice(0, 200)}`);
   }
 
-  // FINALIZE
-  const fin = await form(accessToken, { command: "FINALIZE", media_id: mediaId });
-  const finData: any = await fin.json();
-  if (!fin.ok) throw new Error(`FINALIZE ${fin.status}: ${JSON.stringify(finData).slice(0, 200)}`);
+  const fin = await fetch(`${API}/media/upload/${mediaId}/finalize`, { method: "POST", headers: auth });
+  const finData = await json(fin);
+  if (!fin.ok) throw new Error(`finalize ${fin.status}: ${JSON.stringify(finData).slice(0, 200)}`);
 
-  // Video transcodes async — poll STATUS until succeeded.
-  let info = finData.data?.processing_info || finData.processing_info;
+  // Video transcodes asynchronously — poll until it succeeds (max ~5 minutes).
+  let info = finData.data?.processing_info;
+  const started = Date.now();
   while (info && info.state && info.state !== "succeeded") {
     if (info.state === "failed") throw new Error(`media processing failed: ${info.error?.message || ""}`);
-    await new Promise((r) => setTimeout(r, Math.max(1000, (info.check_after_secs || 1) * 1000)));
-    const st = await fetch(`${UPLOAD}?command=STATUS&media_id=${mediaId}`, { headers: { Authorization: `Bearer ${accessToken}` } });
-    const stData: any = await st.json();
-    info = stData.data?.processing_info || stData.processing_info;
+    if (Date.now() - started > 5 * 60_000) throw new Error("media still processing");
+    await sleep(Math.max(1000, (info.check_after_secs || 1) * 1000));
+    const st = await fetch(`${API}/media/upload?command=STATUS&media_id=${mediaId}`, { headers: auth });
+    info = (await json(st)).data?.processing_info;
   }
   return mediaId;
 }
 
-function form(accessToken: string, fields: Record<string, string>) {
-  const fd = new FormData();
-  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
-  return fetch(UPLOAD, { method: "POST", headers: { Authorization: `Bearer ${accessToken}` }, body: fd });
-}
-
 export const TwitterAdapter: PlatformAdapter = {
   key: "tw",
-  async publish({ accessToken, text, mediaUrls }: PublishInput): Promise<PublishResult> {
+  async publish(input: PublishInput): Promise<PublishResult> {
+    const { accessToken, text } = input;
+    const media = mediaOf(input);
+    const video = media.find((m) => m.kind === "video");
+    const items = video ? [video] : media.filter((m) => m.kind === "image").slice(0, 4);
+    const mediaIds: string[] = [];
     try {
-      const urls = (mediaUrls || []).slice(0, 4); // X allows up to 4 images or 1 video
-      let mediaIds: string[] = [];
-      try {
-        mediaIds = [];
-        for (const u of urls) mediaIds.push(await uploadOne(accessToken, u));
-      } catch (e: any) {
-        // Media failed: don't post a mangled tweet — surface it, retryable.
-        return { ok: false, actionRequired: false, message: `X media upload: ${e?.message ?? "failed"}` };
-      }
-
+      for (const m of items) mediaIds.push(await uploadOne(accessToken, m.url, m.kind));
+    } catch (e: any) {
+      // Media failed: don't post a mangled tweet — surface it, retryable.
+      return fail(`X media upload: ${e?.message ?? "failed"}`);
+    }
+    try {
       const payload: any = { text: text.slice(0, 280) };
       if (mediaIds.length) payload.media = { media_ids: mediaIds };
-
-      const res = await fetch("https://api.twitter.com/2/tweets", {
+      const res = await fetch(`${API}/tweets`, {
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data: any = await res.json();
-      if (!res.ok) return { ok: false, actionRequired: false, message: `X: ${data?.detail ?? data?.title ?? res.status}` };
+      const data = await json(res);
+      if (!res.ok) return fail(`X: ${data?.detail ?? data?.title ?? res.status}`);
       return { ok: true, externalPostId: String(data.data?.id) };
     } catch (e: any) {
-      return { ok: false, actionRequired: false, message: e?.message ?? "Network error" };
+      return fail(e?.message ?? "Network error");
     }
   },
 };

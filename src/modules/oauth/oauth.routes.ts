@@ -1,88 +1,181 @@
+import crypto from "node:crypto";
 import { Router } from "express";
+import { z } from "zod";
 import { prisma } from "../../lib/prisma";
-import { encrypt, randomToken } from "../../lib/crypto";
+import { decrypt, encrypt, randomToken } from "../../lib/crypto";
+import { logger } from "../../lib/logger";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { AppError } from "../../middleware/error";
-import { appUrl, getProviderConfig } from "./providers";
+import { validate } from "../../middleware/validate";
+import { remainingSlots, upsertAccount } from "../accounts/connect.service";
+import { ConnectTarget, exchangeCode, listTargets, noTargetsReason } from "./connectors";
+import { PROVIDERS, appUrl, buildAuthorizeUrl, getProviderConfig, isConfigured } from "./providers";
 
 export const oauthRouter = Router();
 
-function redirectUri(platform: string) {
-  return `${appUrl()}/api/oauth/${platform}/callback`;
+const PENDING_TTL_MS = 15 * 60_000;
+
+function pkceChallenge(verifier: string): string {
+  return crypto.createHash("sha256").update(verifier).digest("base64url");
 }
+
+function backToApp(params: Record<string, string>): string {
+  return `${appUrl()}/app?${new URLSearchParams(params).toString()}`;
+}
+
+// Which sign-in networks have their developer app configured (no secrets returned).
+oauthRouter.get("/status", (_req, res) => {
+  const configured: Record<string, boolean> = {};
+  for (const key of Object.keys(PROVIDERS)) configured[key] = isConfigured(key);
+  res.json({ configured });
+});
 
 // Start: returns the provider authorization URL. Client opens it; the user approves there.
 oauthRouter.get("/:platform/start", authGuard, workspaceGuard, async (req, res) => {
   const platform = req.params.platform;
   const conf = getProviderConfig(platform);
   if (!conf) throw new AppError(400, `OAuth not configured for ${platform}`);
-  if (!conf.clientId) throw new AppError(400, `Missing OAuth client id for ${platform} (set env)`);
+  if (!isConfigured(platform)) throw new AppError(400, `This network's developer app isn't set up yet`);
 
   const state = randomToken();
+  const codeVerifier = conf.pkce ? randomToken() : null;
   await prisma.oAuthState.create({
-    data: { state, platformKey: platform, workspaceId: req.workspaceId!, userId: req.userId!, expiresAt: new Date(Date.now() + 10 * 60_000) },
+    data: {
+      state,
+      platformKey: platform,
+      workspaceId: req.workspaceId!,
+      userId: req.userId!,
+      codeVerifier,
+      expiresAt: new Date(Date.now() + 10 * 60_000),
+    },
   });
-
-  const params = new URLSearchParams({
-    response_type: "code",
-    client_id: conf.clientId,
-    redirect_uri: redirectUri(platform),
-    scope: conf.scopes.join(" "),
-    state,
-    ...(conf.authExtra || {}),
-  });
-  res.json({ authorizeUrl: `${conf.authUrl}?${params.toString()}` });
+  res.json({ authorizeUrl: buildAuthorizeUrl(platform, conf, state, codeVerifier ? pkceChallenge(codeVerifier) : undefined) });
 });
 
-// Callback: provider redirects here with ?code&state. We exchange and store the token.
+// Callback: provider redirects here with ?code&state. We exchange, find what the
+// sign-in can publish to, then connect it (one target) or let the user pick (several).
 oauthRouter.get("/:platform/callback", async (req, res) => {
   const platform = req.params.platform;
-  const { code, state } = req.query as { code?: string; state?: string };
-  if (!code || !state) return res.status(400).send("Missing code/state");
+  const q = req.query as Record<string, string | undefined>;
+  const fail = (reason: string) => res.redirect(backToApp({ oauth_error: platform, reason }));
 
-  const row = await prisma.oAuthState.findUnique({ where: { state } });
-  if (!row || row.platformKey !== platform || row.expiresAt < new Date()) return res.status(400).send("Invalid or expired state");
+  if (q.error || q.error_code) return fail(q.error_description || q.error || "You didn't approve access.");
+  if (!q.code || !q.state) return res.status(400).send("Missing code/state");
+
+  const row = await prisma.oAuthState.findUnique({ where: { state: q.state } });
+  if (!row || row.platformKey !== platform || row.expiresAt < new Date()) return fail("That sign-in link expired. Try connecting again.");
   await prisma.oAuthState.delete({ where: { id: row.id } });
 
   const conf = getProviderConfig(platform);
-  if (!conf) return res.status(400).send("Provider not configured");
+  if (!conf || !isConfigured(platform)) return fail("This network's developer app isn't set up yet.");
 
-  // Exchange the authorization code for tokens (standard OAuth2).
-  const body = new URLSearchParams({
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: redirectUri(platform),
-  });
-  const headers: Record<string, string> = { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", "User-Agent": "SocioPost/1.0" };
-  if (conf.basicAuth) {
-    // Reddit (and similar) require client credentials via HTTP Basic auth, not in the body.
-    headers.Authorization = `Basic ${Buffer.from(`${conf.clientId}:${conf.clientSecret}`).toString("base64")}`;
-  } else {
-    body.set("client_id", conf.clientId);
-    body.set("client_secret", conf.clientSecret);
+  let targets: ConnectTarget[];
+  try {
+    const tokens = await exchangeCode(platform, conf, { code: q.code, codeVerifier: row.codeVerifier, deviceId: q.device_id, state: q.state });
+    targets = await listTargets(platform, tokens, { deviceId: q.device_id });
+  } catch (e: any) {
+    logger.warn({ platform, err: e?.message }, "oauth connect failed");
+    return fail("The network refused the connection. Try again, or check the app's settings.");
   }
-  const tokenRes = await fetch(conf.tokenUrl, { method: "POST", headers, body });
-  if (!tokenRes.ok) return res.status(502).send(`Token exchange failed: ${tokenRes.status}`);
-  const token: any = await tokenRes.json();
+  if (!targets.length) return fail(noTargetsReason(platform));
 
-  const platformRow = await prisma.socialPlatform.findUnique({ where: { key: platform } });
-  if (!platformRow) return res.status(400).send("Unknown platform");
+  // One sign-in can back several accounts (two blogs, five Pages). Tag them so a
+  // token refresh on one updates the others.
+  const tokenGroup = targets.length > 1 ? randomToken().slice(0, 16) : null;
+  if (tokenGroup) targets = targets.map((t) => ({ ...t, meta: { ...(t.meta || {}), tokenGroup } }));
 
-  await prisma.socialAccount.create({
+  if (targets.length === 1) {
+    const t = targets[0];
+    try {
+      await upsertAccount(row.workspaceId, {
+        platformKey: platform,
+        handle: t.handle,
+        displayName: t.name,
+        externalId: t.id,
+        accessToken: t.accessToken,
+        refreshToken: t.refreshToken,
+        expiresAt: t.expiresAt,
+        meta: t.meta ?? null,
+      });
+    } catch (e: any) {
+      if (e instanceof AppError && e.status === 402) return fail("limit");
+      throw e;
+    }
+    return res.redirect(backToApp({ connected: platform }));
+  }
+
+  const pending = await prisma.pendingConnection.create({
     data: {
       workspaceId: row.workspaceId,
-      platformId: platformRow.id,
-      handle: token.username || `@${platform}`,
-      token: {
-        create: {
-          accessEnc: encrypt(token.access_token),
-          refreshEnc: token.refresh_token ? encrypt(token.refresh_token) : null,
-          expiresAt: token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null,
-        },
-      },
+      userId: row.userId,
+      platformKey: platform,
+      payloadEnc: encrypt(JSON.stringify(targets)),
+      expiresAt: new Date(Date.now() + PENDING_TTL_MS),
     },
   });
+  res.redirect(backToApp({ pick: pending.id }));
+});
 
-  // Bounce back to the app; the SPA shows the newly connected account.
-  res.redirect(`${appUrl()}/?connected=${platform}`);
+async function loadPending(id: string, workspaceId: string, userId: string) {
+  const p = await prisma.pendingConnection.findUnique({ where: { id } });
+  if (!p || p.workspaceId !== workspaceId || p.userId !== userId) throw new AppError(404, "That choice has expired. Connect again.");
+  if (p.expiresAt < new Date()) {
+    await prisma.pendingConnection.delete({ where: { id } }).catch(() => undefined);
+    throw new AppError(410, "That choice has expired. Connect again.");
+  }
+  const targets = JSON.parse(decrypt(p.payloadEnc)) as ConnectTarget[];
+  return { p, targets };
+}
+
+// List the destinations a sign-in found (names only, never tokens).
+oauthRouter.get("/pending/:id", authGuard, workspaceGuard, async (req, res) => {
+  const { p, targets } = await loadPending(req.params.id, req.workspaceId!, req.userId!);
+  const existing = await prisma.socialAccount.findMany({
+    where: { workspaceId: req.workspaceId, platform: { key: p.platformKey }, externalId: { in: targets.map((t) => t.id) } },
+    select: { externalId: true },
+  });
+  const have = new Set(existing.map((e) => e.externalId));
+  const slots = await remainingSlots(req.workspaceId!);
+  res.json({
+    platformKey: p.platformKey,
+    options: targets.map((t) => ({ id: t.id, name: t.name, handle: t.handle, connected: have.has(t.id) })),
+    remaining: Number.isFinite(slots) ? slots : null,
+  });
+});
+
+const chooseSchema = z.object({ ids: z.array(z.string()).min(1).max(50) });
+
+// Connect the destinations the user picked.
+oauthRouter.post("/pending/:id/choose", authGuard, workspaceGuard, validate(chooseSchema), async (req, res) => {
+  const { p, targets } = await loadPending(req.params.id, req.workspaceId!, req.userId!);
+  const wanted = new Set((req.body as z.infer<typeof chooseSchema>).ids);
+  const picked = targets.filter((t) => wanted.has(t.id));
+  if (!picked.length) throw new AppError(400, "Pick at least one");
+
+  const connected: string[] = [];
+  let limitHit = false;
+  for (const t of picked) {
+    try {
+      const r = await upsertAccount(req.workspaceId!, {
+        platformKey: p.platformKey,
+        handle: t.handle,
+        displayName: t.name,
+        externalId: t.id,
+        accessToken: t.accessToken,
+        refreshToken: t.refreshToken,
+        expiresAt: t.expiresAt ? new Date(t.expiresAt) : null,
+        meta: t.meta ?? null,
+      });
+      connected.push(r.handle);
+    } catch (e: any) {
+      if (e instanceof AppError && e.status === 402) {
+        limitHit = true;
+        break;
+      }
+      throw e;
+    }
+  }
+  await prisma.pendingConnection.delete({ where: { id: p.id } }).catch(() => undefined);
+  if (!connected.length && limitHit) throw new AppError(402, "Account limit reached — upgrade to connect more");
+  res.json({ connected, limitHit });
 });
