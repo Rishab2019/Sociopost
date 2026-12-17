@@ -17,6 +17,20 @@ async function main() {
     create: { email: adminEmail, passwordHash: adminHash, name: "Super Admin", role: Role.ADMIN, emailVerified: true },
   });
 
+  // Extra admins: ADMIN_EMAILS (comma-separated) in the host's environment lists
+  // existing accounts to make admins. Only the role changes; their own password,
+  // plan and workspaces stay as they are. Accounts that don't exist yet are skipped,
+  // so sign up first and the next deploy promotes the account.
+  const extraAdmins = (process.env.ADMIN_EMAILS || "")
+    .split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (extraAdmins.length) {
+    const promoted = await db.user.updateMany({
+      where: { email: { in: extraAdmins, mode: "insensitive" } },
+      data: { role: Role.ADMIN },
+    });
+    console.log(`Extra admins: ${promoted.count} of ${extraAdmins.length} listed accounts found and set to admin.`);
+  }
+
   // Admin = unlimited: bump every workspace the admin owns to huge allowances so
   // nothing is ever gated or charged for them. Runs each deploy (idempotent).
   const BIG = 1_000_000;
