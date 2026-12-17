@@ -101,6 +101,7 @@ export async function applyAddon(workspaceId: string, bundleKey: string, provide
       maxWorkspaces: { increment: bundle.extraWorkspaces },
       maxUsers: { increment: bundle.extraUsers },
       storageMb: { increment: bundle.storageMb },
+      storedMedia: { increment: bundle.storedMedia },
       ...(bundle.premiumModels ? { premiumModels: true } : {}),
     },
   });

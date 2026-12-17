@@ -5,12 +5,12 @@ describe("pricing", () => {
   it("add-on bundles keep >50% margin even on premium routing", () => {
     // Allowances from the seed (tuned for >50% worst-case).
     const bundles = [
-      { price: 2.99, a: { inTokens: 0.2e6, outTokens: 0.06e6, economyImages: 8, advancedImages: 0 } },
-      { price: 4.99, a: { inTokens: 0.35e6, outTokens: 0.1e6, economyImages: 12, advancedImages: 0 } },
-      { price: 9.99, a: { inTokens: 0.5e6, outTokens: 0.2e6, economyImages: 0, advancedImages: 18 } },
-      { price: 19.99, a: { inTokens: 1e6, outTokens: 0.4e6, economyImages: 0, advancedImages: 30 } },
-      { price: 39.99, a: { inTokens: 2e6, outTokens: 0.8e6, economyImages: 0, advancedImages: 70 } },
-      { price: 69.99, a: { inTokens: 4e6, outTokens: 1.5e6, economyImages: 0, advancedImages: 120 } },
+      { price: 2.99, a: { inTokens: 0.2e6, outTokens: 0.06e6, economyImages: 3, advancedImages: 0 } },
+      { price: 4.99, a: { inTokens: 0.35e6, outTokens: 0.1e6, economyImages: 7, advancedImages: 0 } },
+      { price: 9.99, a: { inTokens: 0.5e6, outTokens: 0.2e6, economyImages: 0, advancedImages: 8 } },
+      { price: 19.99, a: { inTokens: 1e6, outTokens: 0.4e6, economyImages: 0, advancedImages: 17 } },
+      { price: 39.99, a: { inTokens: 2e6, outTokens: 0.8e6, economyImages: 0, advancedImages: 35 } },
+      { price: 69.99, a: { inTokens: 4e6, outTokens: 1.5e6, economyImages: 0, advancedImages: 63 } },
     ];
     for (const b of bundles) {
       const cost = monthlyCost(b.a, DEFAULT_RATES, "premium");
@@ -18,9 +18,10 @@ describe("pricing", () => {
     }
   });
 
-  it("the $9 image pack keeps >50% margin", () => {
-    const cost = monthlyCost({ inTokens: 0, outTokens: 0, economyImages: 100, advancedImages: 0 }, DEFAULT_RATES, "economy") + 9 * 0.045;
+  it("the $9 image pack (10 images) keeps >50% margin, even at about 19 rupees an image", () => {
+    const cost = monthlyCost({ inTokens: 0, outTokens: 0, economyImages: 10, advancedImages: 0 }, DEFAULT_RATES, "economy") + 9 * 0.045;
     expect(margin(9, cost)).toBeGreaterThan(0.5);
+    expect(margin(9, 10 * 0.22 + 9 * 0.045)).toBeGreaterThan(0.5);
   });
 
   it("economy routing is cheaper than premium", () => {
@@ -42,12 +43,12 @@ describe("pricing", () => {
     const t = (posts: number) => [posts * 2000, posts * 800];
     const plans = [
       // price, AI posts, premium AI posts, ecoImg, advImg, seats, storageGb (tin/tout: explicit tokens)
-      { price: 5, ai: 150, prem: 0, eImg: 8, aImg: 0, users: 1, gb: 20 }, // Solo
-      { price: 9, ai: 250, prem: 0, eImg: 20, aImg: 0, users: 1, gb: 50 }, // Starter
-      { price: 19, ai: 750, prem: 0, eImg: 60, aImg: 0, users: 2, gb: 100 }, // Creator
-      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 120, aImg: 30, users: 5, gb: 200 }, // Growth
-      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 200, aImg: 75, users: 10, gb: 400 }, // Agency
-      { price: 199, ai: 6000, prem: 1000, eImg: 600, aImg: 200, users: 25, gb: 1000 }, // Business (from)
+      { price: 5, ai: 150, prem: 0, eImg: 6, aImg: 0, users: 1, gb: 4 }, // Solo
+      { price: 9, ai: 250, prem: 0, eImg: 12, aImg: 0, users: 1, gb: 10 }, // Starter
+      { price: 19, ai: 750, prem: 0, eImg: 25, aImg: 0, users: 2, gb: 20 }, // Creator
+      { price: 39, ai: 0, prem: 0, tin: 3e6, tout: 1e6, eImg: 40, aImg: 6, users: 5, gb: 40 }, // Growth
+      { price: 79, ai: 0, prem: 0, tin: 6e6, tout: 2e6, eImg: 80, aImg: 13, users: 10, gb: 80 }, // Agency
+      { price: 199, ai: 6000, prem: 1000, eImg: 200, aImg: 0, users: 25, gb: 200 }, // Business (from)
     ];
     for (const p of plans) {
       const [ei, eo] = "tin" in p ? [p.tin as number, p.tout as number] : t(p.ai - p.prem), [pi, po] = t(p.prem);
@@ -68,9 +69,9 @@ describe("pricing", () => {
     // Allowances mirror prisma/seed.ts.
     const ltds = [
       // price, AI posts, AI images, seats, storageGb
-      { price: 139, ai: 30, img: 0, users: 1, gb: 1 }, // LTD Starter
-      { price: 269, ai: 60, img: 0, users: 2, gb: 2 }, // LTD Professional
-      { price: 449, ai: 100, img: 0, users: 3, gb: 5 }, // LTD Agency
+      { price: 139, ai: 30, img: 0, users: 1, gb: 0.05 }, // LTD Starter
+      { price: 269, ai: 60, img: 0, users: 2, gb: 0.15 }, // LTD Professional
+      { price: 449, ai: 100, img: 0, users: 3, gb: 0.5 }, // LTD Agency
     ];
     for (const l of ltds) {
       const monthly = monthlyCost({ inTokens: l.ai * 2000, outTokens: l.ai * 800, economyImages: l.img, advancedImages: 0 }, DEFAULT_RATES, "economy") + 0.08 * l.users + l.gb * 0.015;

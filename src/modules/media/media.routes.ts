@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { randomToken } from "../../lib/crypto";
 import { prisma } from "../../lib/prisma";
+import { checkLibraryRoom } from "../../lib/libraryRoom";
 import { presignUpload, presignDownload, deleteObject, storageEnabled } from "../../lib/storage";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
@@ -15,8 +16,9 @@ mediaRouter.use(authGuard, workspaceGuard);
 // stops a few large videos from blowing past the storage cost we modelled.
 // Library = saved (non-transient) assets; transient post attachments never count.
 async function libraryQuota(workspaceId: string) {
-  const [ent, countUsed, bytesAgg] = await Promise.all([
+  const [ent, ws, countUsed, bytesAgg] = await Promise.all([
     prisma.entitlement.findUnique({ where: { workspaceId }, select: { storedMedia: true, storageMb: true } }),
+    prisma.workspace.findUnique({ where: { id: workspaceId }, select: { ltdTierId: true } }),
     prisma.mediaAsset.count({ where: { workspaceId, transient: false } }),
     prisma.mediaAsset.aggregate({ where: { workspaceId, transient: false }, _sum: { bytes: true } }),
   ]);
@@ -24,6 +26,7 @@ async function libraryQuota(workspaceId: string) {
   const bytesLimit = (ent?.storageMb ?? 0) * 1024 * 1024;
   const bytesUsed = bytesAgg._sum.bytes ?? 0;
   return {
+    lifetime: !!ws?.ltdTierId,
     limit,
     used: countUsed,
     remaining: Math.max(0, limit - countUsed),
@@ -34,15 +37,6 @@ async function libraryQuota(workspaceId: string) {
   };
 }
 
-// Reject a save that would exceed either cap, with a 402 the client turns into
-// the upgrade flow. `incomingBytes` is the asset about to be kept.
-function checkLibraryRoom(q: Awaited<ReturnType<typeof libraryQuota>>, incomingBytes = 0): string | null {
-  if (q.limit === 0) return "Your plan doesn't include a media library — upgrade to keep images.";
-  if (q.remaining < 1) return `Media library full (${q.used}/${q.limit}) — upgrade or free a slot.`;
-  if (q.bytesLimit > 0 && q.bytesUsed + incomingBytes > q.bytesLimit)
-    return `Storage limit reached (${q.mbUsed} of ${q.mbLimit} MB) — upgrade or remove a file.`;
-  return null;
-}
 
 const signSchema = z.object({ filename: z.string(), contentType: z.string(), kind: z.enum(["image", "video"]) });
 
@@ -71,7 +65,11 @@ mediaRouter.post("/register", validate(registerSchema), async (req, res) => {
   if (!b.transient) {
     const q = await libraryQuota(req.workspaceId!);
     const msg = checkLibraryRoom(q, b.bytes ?? 0);
-    if (msg) throw new AppError(402, msg); // -> client shows the upgrade flow
+    if (msg) {
+      // The file is already in the bucket; drop it so a refused save leaves nothing behind.
+      await deleteObject(b.key).catch(() => undefined);
+      throw new AppError(402, msg); // -> client shows the upgrade flow
+    }
   }
   const asset = await prisma.mediaAsset.create({
     data: { workspaceId: req.workspaceId!, kind: b.kind, storageKey: b.key, width: b.width, height: b.height, bytes: b.bytes, transient: b.transient },

@@ -132,6 +132,10 @@
   @media(max-width:860px){.tiers{grid-template-columns:1fr}}
   .tiers.two{grid-template-columns:repeat(2,1fr);max-width:720px}
   @media(max-width:860px){.tiers.two{grid-template-columns:1fr}}
+  .tiers.four{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:1100px){.tiers.four{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:860px){.tiers.four{grid-template-columns:1fr}}
+  .yearly-note{color:var(--mute);font-size:14px;margin:-24px 0 32px}
   .tier{border:1px solid var(--line);border-radius:var(--radius);padding:26px;display:flex;flex-direction:column;background:#fff}
   .tier.feat{border:2px solid var(--accent);position:relative}
   .tier.feat::after{content:"Most popular";position:absolute;top:-11px;left:24px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
@@ -266,40 +270,52 @@
   </div>
 
   <div class="group-label">For creators &amp; individuals</div>
-  <div class="tiers">
+  <div class="tiers four">
     <div class="tier">
-      <h3>Free</h3><div class="who">Try it, forever free</div>
+      <h3>Free</h3><div class="who">Try it on one account</div>
       <div class="price">$0 <small>/mo</small></div>
       <ul>
-        <li><b>1</b> social account</li>
-        <li><b>10</b> posts / month</li>
-        <li><b>1</b> adaptive post / month</li>
-        <li>Scheduling &amp; publishing</li>
-        <li class="muted">No AI generation</li>
+        <li><b>1</b> social account · 1 brand</li>
+        <li><b>2</b> posts / month, published right away</li>
+        <li>Write your own posts, up to 1,800 characters</li>
+        <li>Upload your own images to any post</li>
+        <li><span style="color:var(--mute)">No AI, no scheduling, no media library</span></li>
       </ul>
       <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
     </div>
-    <div class="tier feat">
-      <h3>Creator</h3><div class="who">For serious creators</div>
-      <div class="price">$19 <small>/mo</small></div>
+    <div class="tier">
+      <h3>Solo</h3><div class="who">For one person, one brand</div>
+      <div class="price">$5 <small>/mo</small></div>
       <ul>
-        <li><b>15</b> social accounts</li>
-        <li><b>4</b> adaptive posts / month</li>
-        <li><b>Premium</b> AI text + 60 AI images</li>
-        <li><b>50</b> saved media</li>
-        <li>Up to <b>2</b> team members</li>
+        <li><b>20</b> social accounts, 1 per post · 1 brand</li>
+        <li><b>30</b> posts / month</li>
+        <li><b>150</b> AI posts / month</li>
+        <li><b>6</b> AI images / month</li>
+        <li>1 seat · 4 GB storage</li>
       </ul>
-      <a class="btn btn-primary" href="#waitlist">Notify me at launch</a>
+      <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
     </div>
     <div class="tier">
-      <h3>Starter</h3><div class="who">For solo growth</div>
+      <h3>Starter</h3><div class="who">Creators getting started</div>
       <div class="price">$9 <small>/mo</small></div>
       <ul>
-        <li><b>5</b> social accounts</li>
-        <li><b>2</b> adaptive posts / month</li>
-        <li>AI text + <b>20</b> AI images</li>
-        <li><b>10</b> saved media</li>
-        <li><b>1</b> user</li>
+        <li><b>20</b> social accounts, 5 per post · 2 brands</li>
+        <li><b>100</b> posts / month</li>
+        <li><b>250</b> AI posts / month</li>
+        <li><b>12</b> AI images / month</li>
+        <li>1 seat · 10 GB storage</li>
+      </ul>
+      <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
+    </div>
+    <div class="tier">
+      <h3>Creator</h3><div class="who">Growing creators</div>
+      <div class="price">$19 <small>/mo</small></div>
+      <ul>
+        <li><b>20</b> social accounts, 10 per post · 5 brands</li>
+        <li><b>400</b> posts / month</li>
+        <li><b>750</b> AI posts / month</li>
+        <li><b>25</b> AI images / month</li>
+        <li>2 seats · 20 GB storage</li>
       </ul>
       <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
     </div>
@@ -307,46 +323,89 @@
 
   <div class="group-label">For teams &amp; businesses</div>
   <div class="tiers">
-    <div class="tier">
-      <h3>Growth</h3><div class="who">For growing teams &amp; small agencies</div>
+    <div class="tier feat">
+      <h3>Growth</h3><div class="who">Growing businesses</div>
       <div class="price">$39 <small>/mo</small></div>
       <ul>
-        <li><b>40</b> social accounts</li>
-        <li><b>8</b> adaptive posts / month</li>
-        <li>Premium AI text + <b>150</b> AI images</li>
-        <li><b>200</b> saved media</li>
-        <li>Up to <b>5</b> team members (seats)</li>
+        <li><b>20</b> social accounts, 15 per post · 10 brands</li>
+        <li><b>1,200</b> posts / month</li>
+        <li><b>1,250</b> AI posts / month</li>
+        <li><b>46</b> AI images / month</li>
+        <li>5 seats · 40 GB storage</li>
+      </ul>
+      <a class="btn btn-primary" href="#waitlist">Notify me at launch</a>
+    </div>
+    <div class="tier">
+      <h3>Agency</h3><div class="who">Agencies and teams</div>
+      <div class="price">$79 <small>/mo</small></div>
+      <ul>
+        <li><b>20</b> social accounts · 20 brands</li>
+        <li><b>3,000</b> posts / month</li>
+        <li><b>2,500</b> AI posts / month</li>
+        <li><b>93</b> AI images / month</li>
+        <li>10 seats · 80 GB storage</li>
       </ul>
       <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
     </div>
     <div class="tier">
-      <h3>Agency</h3><div class="who">For agencies &amp; larger teams</div>
-      <div class="price">$79 <small>/mo</small></div>
-      <ul>
-        <li><b>100</b> social accounts</li>
-        <li><b>30</b> adaptive posts / month</li>
-        <li>Premium AI text + <b>275</b> AI images</li>
-        <li><b>1,000</b> saved media</li>
-        <li>Up to <b>10</b> team members (seats)</li>
-      </ul>
-      <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
-    </div>
-    <div class="tier feat">
-      <h3>Business</h3><div class="who">For large teams &amp; high volume</div>
+      <h3>Business</h3><div class="who">From $199/mo, limits built around your team</div>
       <div class="price">Custom</div>
       <ul>
-        <li><b>Unlimited</b> scheduled posts</li>
-        <li><b>Unlimited</b> social accounts</li>
-        <li>Large AI allowance (text + images)</li>
-        <li><b>25+</b> team members (seats)</li>
-        <li>Priority support &amp; onboarding</li>
+        <li><b>20</b> social accounts · unlimited brands</li>
+        <li><b>Unlimited</b> scheduling</li>
+        <li><b>6,000</b> AI posts / month · premium AI</li>
+        <li><b>200</b> AI images / month</li>
+        <li>Unlimited seats · 200 GB storage</li>
       </ul>
       <a class="btn btn-primary" href="#contact">Contact us</a>
     </div>
   </div>
+  <p class="yearly-note">Pay yearly on any paid plan and get 2 months free.</p>
 
+  <div class="group-label">Or pay once with a lifetime deal</div>
+  <div class="tiers">
+    <div class="tier">
+      <h3>Starter — Lifetime</h3><div class="who">Pay once for monthly posts and AI writing</div>
+      <div class="price">$139 <small>once</small></div>
+      <ul>
+        <li><b>10</b> social accounts, 5 per post · 3 brands</li>
+        <li><b>60</b> posts / month</li>
+        <li><b>30</b> AI posts / month included</li>
+        <li>Unlimited AI text on your own key; images on your own ChatGPT or Gemini key</li>
+        <li>1 seat</li>
+        <li>All 20 networks, for life</li>
+      </ul>
+      <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
+    </div>
+    <div class="tier feat">
+      <h3>Professional — Lifetime</h3><div class="who">More accounts and brands for a growing business</div>
+      <div class="price">$269 <small>once</small></div>
+      <ul>
+        <li><b>20</b> social accounts, 10 per post · 8 brands</li>
+        <li><b>200</b> posts / month</li>
+        <li><b>60</b> AI posts / month included</li>
+        <li>Unlimited AI text on your own key; images on your own ChatGPT or Gemini key</li>
+        <li>2 seats</li>
+        <li>All 20 networks, for life</li>
+      </ul>
+      <a class="btn btn-primary" href="#waitlist">Notify me at launch</a>
+    </div>
+    <div class="tier">
+      <h3>Agency — Lifetime</h3><div class="who">Room for clients and a small team</div>
+      <div class="price">$449 <small>once</small></div>
+      <ul>
+        <li><b>20</b> social accounts · 20 brands</li>
+        <li><b>400</b> posts / month</li>
+        <li><b>100</b> AI posts / month included</li>
+        <li>Unlimited AI text on your own key; images on your own ChatGPT or Gemini key</li>
+        <li>3 seats</li>
+        <li>All 20 networks, for life</li>
+      </ul>
+      <a class="btn btn-ghost" href="#waitlist">Notify me at launch</a>
+    </div>
+  </div>
   <div class="ltd-note">
-    <p>✦ <b>Early backers:</b> a one-time <b>lifetime deal</b> will be offered at launch — pay once, use forever. Waitlist members get first access before prices rise.</p>
+    <p>✦ <b>Early backers:</b> waitlist members get first access to the lifetime deals at launch.</p>
     <a class="btn btn-primary" href="#waitlist">Get early access</a>
   </div>
 </div></section>

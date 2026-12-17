@@ -440,13 +440,13 @@ async function compressImage(src, maxDim, quality){ maxDim=maxDim||1600; quality
     return (out&&out.size)? out : (typeof src==='string'? await (await fetch(src)).blob() : src);
   }catch(e){ return typeof src==='string'? await (await fetch(src)).blob() : src; }
 }
-async function uploadBlob(blob, filename, kind){
+async function uploadBlob(blob, filename, kind, transient=true){
   const ct=blob.type||'image/png';
   const sign=await API.mediaSign({filename, contentType:ct, kind});
   if(!sign||!sign.uploadUrl)throw new Error('Image storage isn\'t set up yet.');
   const put=await fetch(sign.uploadUrl,{method:'PUT',headers:{'Content-Type':ct},body:blob});
   if(!put.ok)throw new Error('Upload failed ('+put.status+')');
-  const asset=await API.mediaRegister({key:sign.key, kind, bytes:blob.size, transient:true});
+  const asset=await API.mediaRegister({key:sign.key, kind, bytes:blob.size, transient});
   return {key:sign.key, url:URL.createObjectURL(blob), kind, id:asset&&asset.id};
 }
 async function onUploadMedia(input){ const f=input.files&&input.files[0]; if(!f)return; if(!/^image\//.test(f.type)){input.value='';return toast('Images only','Pick an image file.','warning');}
@@ -655,7 +655,21 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
 }
 
 // ---------- in-development pages ----------
-function Media(){ return Topbar('Media')+`<div class="content"><div class="wrap">${PageHead('Media library','Reusable images and videos.')}${comingSoon('folder','Attach media in Compose','Add images and video directly on the Compose screen. A saved, reusable library is in active development.')}</div></div>`; }
+function Media(){ return Topbar('Media')+`<div class="content"><div class="wrap">${PageHead('Media library','Images you keep to reuse in posts.')}<div id="media_body">${comingSoon('folder','Loading…','')}</div></div></div>`; }
+async function loadMedia(){ const box=document.getElementById('media_body'); if(!box)return;
+  let d; try{ d=await API.library(); }catch(e){ box.innerHTML=comingSoon('folder','Couldn\'t load your library',e.message||''); return; }
+  const q=(d&&d.quota)||{}; const items=(d&&d.items)||[]; state.library=items;
+  if(!q.limit){ box.innerHTML=comingSoon('folder','No media library on this plan','You can still upload images straight into a post on the Compose screen. Upgrade to keep images for reuse.'); return; }
+  const space=q.mbLimit?` · ${q.mbUsed||0} of ${q.mbLimit} MB`:'';
+  box.innerHTML=`<div class="flex ac mb3" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="tsm muted">${q.used||0} of ${q.limit} images saved${space}</span>
+    <label class="btn btn-primary btn-sm" style="cursor:pointer">${ic('image','ico-sm')} Upload to library<input type="file" accept="image/*" style="display:none" onchange="onLibraryUpload(this)"></label></div>
+    ${items.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px">${items.map(m=>`<div class="card" style="padding:8px">${m.kind==='video'?`<video src="${m.url}" style="width:100%;height:120px;object-fit:cover;border-radius:8px"></video>`:`<img src="${m.url}" style="width:100%;height:120px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`}
+      <div class="chips mt3" style="gap:6px"><button class="btn btn-secondary btn-sm" onclick="useLibraryItem('${m.id}')">Use in post</button><button class="btn btn-secondary btn-sm" onclick="deleteLibraryItem('${m.id}')">Delete</button></div></div>`).join('')}</div>`
+    :comingSoon('folder','No saved images yet','Upload an image here to keep it for your next posts.')}`; }
+async function onLibraryUpload(input){ const f=input.files&&input.files[0]; if(!f)return; if(!/^image\//.test(f.type)){input.value='';return toast('Images only','Pick an image file.','warning');}
+  await guard(async()=>{ const webp=await compressImage(f); const name=(f.name||'upload').replace(/\.[^.]+$/,'')+'.webp'; await uploadBlob(webp, name, 'image', false); toast('Saved','Image added to your library.','success'); await loadMedia(); }); input.value=''; }
+function useLibraryItem(id){ const m=(state.library||[]).find(x=>x.id===id); if(!m)return; if(!state.composeMedia.some(x=>x.key===m.storageKey))state.composeMedia.push({key:m.storageKey,url:m.url,kind:m.kind,id:m.id}); navigate('compose'); toast('Added','Image attached to your post.','success'); }
+async function deleteLibraryItem(id){ if(!confirm('Delete this image from your library?'))return; await guard(async()=>{ await API.mediaDelete(id); toast('Deleted','Image removed from your library.','success'); await loadMedia(); }); }
 function Automations(){ return Topbar('Automations')+`<div class="content"><div class="wrap">${PageHead('Automations','Set a rule once and let SocioPost post for you.')}${comingSoon('refresh','In active development','RSS-to-social, recurring posts, evergreen recycling and approval workflows are being built.')}</div></div>`; }
 function LinkBio(){ return Topbar('Link in bio')+`<div class="content"><div class="wrap">${PageHead('Link in bio','One page for every link.')}${comingSoon('link','In active development','A hosted bio page with click tracking and themes is being built.')}</div></div>`; }
 
@@ -842,7 +856,7 @@ const ASYNC_PAGES={analytics:Analytics,admin:Admin,brand:Brand};
 function render(){ const root=document.getElementById('root'); if(!root||!state.user)return;
   let fn=PAGES[state.page]||ASYNC_PAGES[state.page]||Dashboard;
   const result=fn();
-  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); };
+  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); if(state.page==='media')loadMedia(); };
   if(result&&typeof result.then==='function') result.then(draw); else draw(result);
 }
 
@@ -896,7 +910,7 @@ window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doC
 window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost; window.confirmPost=confirmPost;
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
-window.onUploadMedia=onUploadMedia; window.composeGenImage=composeGenImage; window.removeMedia=removeMedia;
+window.onUploadMedia=onUploadMedia; window.onLibraryUpload=onLibraryUpload; window.useLibraryItem=useLibraryItem; window.deleteLibraryItem=deleteLibraryItem; window.composeGenImage=composeGenImage; window.removeMedia=removeMedia;
 window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage; window.imageToCompose=imageToCompose;
 window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.setUpgradeInterval=setUpgradeInterval; window.redeemInApp=redeemInApp; window.contactUs=contactUs; window.admSetDays=admSetDays;
 window.payPlan=payPlan; window.closeAppPay=closeAppPay;

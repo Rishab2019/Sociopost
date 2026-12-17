@@ -205,6 +205,7 @@ model AddOnBundle {
   extraUsers     Int     @default(0)
   adaptivePosts  Int     @default(0) // extra adaptive campaigns granted by this bundle
   storageMb      Int     @default(0)
+  storedMedia    Int     @default(0) // extra saved images this bundle allows
   features       Json    @default("{}")
   active         Boolean @default(true)
   displayOrder   Int     @default(0)
