@@ -134,7 +134,7 @@ const state = {
   accounts:[], credits:{}, platforms:[], plans:[], addons:[], posts:[],
   calView:'month', scheduledTab:'upcoming', socialTab:'connected', profileTab:'profile', adminTab:'overview',
   modal:null, connectPlat:'bs',
-  composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, composeMedia:[], aiText:'', aiBusy:false, genImg:null, imgBusy:false, editingId:null,
+  composeText:'', composeAccounts:[], composeTarget:'all', variants:{}, composeMedia:[], aiText:'', aiBusy:false, aiMode:'topic', aiTopic:'', aiNet:'ig', aiTone:'Professional', aiUrl:'', aiIncludeLink:true, aiSource:null, aiImgBusy:false, genImg:null, imgBusy:false, editingId:null,
   admin:{users:[],codes:[],usage:[],enquiries:[]},
   brand:null, brandDrafts:[], brandBusy:false,
   payCfg:{},
@@ -382,7 +382,7 @@ function Compose(){
         <div class="card mb3"><div class="card-head"><span class="card-title">Post to accounts</span><button class="btn btn-ghost btn-sm" onclick="toggleAllAccounts()">Select all</button></div>
           ${connAccts().length?acctSelector():`<p class="muted tsm">Connect an account under Accounts first.</p>`}
           <div class="txs muted3 mt2">${sel.length} destination${sel.length!==1?'s':''} · one publishing job per account.</div></div>
-        <div class="card mb3"><div class="card-head"><span class="card-title">Content</span><button class="btn btn-ghost btn-sm" onclick="navigate('ai-text')">${ic('spark','ico-sm')} Write with AI</button></div>
+        <div class="card mb3"><div class="card-head"><span class="card-title">Content</span><span class="flex gap2"><button class="btn btn-ghost btn-sm" onclick="state.aiMode='link';navigate('ai-text')">${ic('link','ico-sm')} From a link</button><button class="btn btn-ghost btn-sm" onclick="state.aiMode='topic';navigate('ai-text')">${ic('spark','ico-sm')} Write with AI</button></span></div>
           <div class="chips mb3" style="gap:6px">
             <button class="ptoggle ${target==='all'?'on':''}" onclick="setComposeTarget('all')">${ic('layers','ico-sm')} All accounts</button>
             ${sel.map(id=>{const a=accById(id);return a?`<button class="ptoggle ${String(target)===String(id)?'on':''}" onclick="setComposeTarget('${id}')">${plat(a.p,'pl-xs')} <span class="trunc" style="max-width:90px">${esc(a.name)}</span>${state.variants[id]!=null?' <span style="color:var(--accent)">•</span>':''}</button>`:'';}).join('')}
@@ -518,28 +518,49 @@ function ReviewModal(){ const action=state.reviewAction; const accs=state.compos
   </div></div>`; }
 
 // ---------- AI ----------
-function AIText(){ const cv=creditVals(); return Topbar('AI Content')+`
+function AIText(){ const cv=creditVals(); const link=state.aiMode==='link'; return Topbar('AI Content')+`
   <div class="content"><div class="wrap">
     ${PageHead('AI Content','Draft with Claude, ChatGPT or Gemini for a network and tone, then send it to the composer.',`<span class="badge ${byokStatus().byokText?'b-pos':'b-accent'}"><span class="dot"></span>${byokBadgeText('text')||cv.textK+'k tokens left'}</span>`)}
     ${freeNoText()?`<div class="note mb3">${ic('info')}<span>AI writing comes with paid plans. You can still write and publish your own posts. <a onclick="showUpgrade('Upgrade to write posts with AI')" style="color:var(--accent-ink);font-weight:600">See plans →</a> Or connect your own Claude, ChatGPT or Gemini key below.</span></div>`:''}
     ${byokGroup('text')}
     <div class="g-5-7">
       <div class="card"><div class="section-row">${ic('wand','ico-sm')}<span class="card-title">Brief</span></div>
-        <div class="fg"><label class="fl">What's it about?</label><textarea id="ai_topic" placeholder="e.g. New scheduling feature that saves 10 hours a week">New scheduling feature that suggests the best time to post from your own audience data.</textarea></div>
-        <div class="fr"><div class="fg"><label class="fl">Network</label><select id="ai_net">${PLATS.map(p=>`<option value="${p}">${platName(p)}</option>`).join('')}</select></div>
-          <div class="fg"><label class="fl">Tone</label><select id="ai_tone"><option>Professional</option><option>Friendly</option><option>Bold</option><option>Educational</option><option>Playful</option></select></div></div>
+        <div class="chips mb3" style="gap:6px"><button class="ptoggle ${link?'':'on'}" onclick="setAiMode('topic')">${ic('edit','ico-sm')} From a topic</button><button class="ptoggle ${link?'on':''}" onclick="setAiMode('link')">${ic('link','ico-sm')} From a website link</button></div>
+        ${link?`<div class="fg"><label class="fl">Web page link</label><input id="ai_url" type="url" inputmode="url" placeholder="https://yoursite.com/blog/new-feature" value="${esc(state.aiUrl)}" oninput="state.aiUrl=this.value" onkeydown="if(event.key==='Enter')genAI()"><div class="txs muted3 mt1">We read the page and write a post from it. Uses about one AI post. Pages that need a login can't be read.</div></div>`
+        :`<div class="fg"><label class="fl">What's it about?</label><textarea id="ai_topic" placeholder="e.g. New scheduling feature that saves 10 hours a week" oninput="state.aiTopic=this.value">${esc(state.aiTopic||'New scheduling feature that suggests the best time to post from your own audience data.')}</textarea></div>`}
+        <div class="fr"><div class="fg"><label class="fl">Network</label><select id="ai_net" onchange="state.aiNet=this.value">${PLATS.map(p=>`<option value="${p}" ${p===state.aiNet?'selected':''}>${platName(p)}</option>`).join('')}</select></div>
+          <div class="fg"><label class="fl">Tone</label><select id="ai_tone" onchange="state.aiTone=this.value">${['Professional','Friendly','Bold','Educational','Playful'].map(t=>`<option ${t===state.aiTone?'selected':''}>${t}</option>`).join('')}</select></div></div>
+        ${link?`<label class="flex ac gap2 tsm muted" style="margin-bottom:14px;cursor:pointer"><input type="checkbox" id="ai_inclink" ${state.aiIncludeLink?'checked':''} onchange="state.aiIncludeLink=this.checked" style="width:auto;margin:0"> Put the link at the end of the post</label>`:''}
         ${cv.prem>0?`<label class="flex ac gap2 tsm muted" style="margin-bottom:14px;cursor:pointer"><input type="checkbox" id="ai_prem" style="width:auto;margin:0"> Use premium model (Claude Sonnet)</label>`:''}
-        <button class="btn btn-primary btn-full btn-lg" id="ai_btn" onclick="genAI()">${state.aiBusy?'<span class="spin"></span> Writing…':`${ic('spark','ico-sm')} Generate`}</button>
+        <button class="btn btn-primary btn-full btn-lg" id="ai_btn" onclick="genAI()">${state.aiBusy?`<span class="spin"></span> ${link?'Reading the page…':'Writing…'}`:`${ic('spark','ico-sm')} ${link?'Write from link':'Generate'}`}</button>
       </div>
       <div class="card"><div class="card-head"><span class="card-title">Draft</span>${state.aiText?`<span class="badge b-pos"><span class="dot"></span>Ready</span>`:''}</div>
-        ${state.aiText?`<div class="ai-out">${esc(state.aiText)}</div>
+        ${state.aiText?`${aiSourceLine()}<div class="ai-out">${esc(state.aiText)}</div>
           <div class="chips mt3">${[['refresh','Regenerate','genAI()'],['arrowDown','Shorten',"rewriteAI('short')"],['arrowUp','Expand',"rewriteAI('long')"],['wand','Improve',"rewriteAI('improve')"],['hash','Hashtags',"rewriteAI('tags')"]].map(([i,l,f])=>`<button class="btn btn-secondary btn-sm" onclick="${f}">${ic(i,'ico-sm')} ${l}</button>`).join('')}</div>
-          <div class="flex gap2 mt3" style="padding-top:15px;border-top:1px solid var(--line)"><button class="btn btn-primary" onclick="sendToCompose()">${ic('send','ico-sm')} Use in composer</button><button class="btn btn-ghost" onclick="copyText()">${ic('copy','ico-sm')} Copy</button></div>`
-        :comingSoon('spark','No draft yet','Fill in the brief and generate. You can edit before posting.')}
+          <div class="flex gap2 mt3 wrap-f" style="padding-top:15px;border-top:1px solid var(--line)"><button class="btn btn-primary" onclick="sendToCompose()">${ic('send','ico-sm')} Use in composer</button>${state.aiSource&&state.aiSource.image?`<button class="btn btn-secondary" onclick="linkImageToCompose()">${state.aiImgBusy?'<span class="spin"></span> Adding…':`${ic('image','ico-sm')} Add the page's image`}</button>`:''}<button class="btn btn-ghost" onclick="copyText()">${ic('copy','ico-sm')} Copy</button></div>`
+        :comingSoon(link?'link':'spark','No draft yet',link?'Paste a link to an article, product or blog post, then write from it. You can edit before posting.':'Fill in the brief and generate. You can edit before posting.')}
       </div>
     </div>
   </div></div>`; }
-async function genAI(){ if(state.aiBusy)return; state.aiBusy=true; render(); await guard(async()=>{ const prompt=(document.getElementById('ai_topic').value||'').trim(); const net=document.getElementById('ai_net').value; const tone=document.getElementById('ai_tone').value; const prem=document.getElementById('ai_prem')&&document.getElementById('ai_prem').checked; const r=await API.aiText({prompt:`Write a ${tone.toLowerCase()} ${platName(net)} post. ${prompt}`, tier:prem?'premium':'economy'}); state.aiText=r.text||''; state.credits=await API.aiCredits(); }); state.aiBusy=false; render(); }
+function aiSourceLine(){ const s=state.aiSource; if(!s)return ''; const name=s.title||s.siteName||s.url; return `<div class="txs muted3 mb2 trunc">${ic('link','ico-sm')} From: ${esc(name)}${s.truncated?' (long page, first part used)':''}</div>`; }
+function setAiMode(m){ state.aiMode=m; render(); }
+// Longest post to ask the AI for: the network's limit, the plan's limit, and a sensible cap.
+function aiMaxChars(net){ const caps=[LIMITS[net]||3000, 3000]; const pc=planCap(); if(pc>0)caps.push(pc); return Math.max(50, Math.min(...caps)); }
+async function genAI(){ if(state.aiBusy)return;
+  // Read the brief before re-rendering, so what was typed is what gets used.
+  const tEl=document.getElementById('ai_topic'), uEl=document.getElementById('ai_url'), nEl=document.getElementById('ai_net'), toEl=document.getElementById('ai_tone'), pEl=document.getElementById('ai_prem'), lEl=document.getElementById('ai_inclink');
+  if(tEl)state.aiTopic=tEl.value; if(uEl)state.aiUrl=uEl.value; if(nEl)state.aiNet=nEl.value; if(toEl)state.aiTone=toEl.value; if(lEl)state.aiIncludeLink=lEl.checked;
+  const prem=!!(pEl&&pEl.checked), net=state.aiNet, tone=state.aiTone, link=state.aiMode==='link';
+  if(link&&!(state.aiUrl||'').trim())return toast('Paste a link','Add the address of the page to write from.','warning');
+  state.aiBusy=true; render();
+  await guard(async()=>{
+    if(link){ const r=await API.aiFromUrl({url:state.aiUrl.trim(), network:platName(net), tone, tier:prem?'premium':'economy', maxChars:aiMaxChars(net), includeLink:state.aiIncludeLink}); state.aiText=r.text||''; state.aiSource=r.source||null; }
+    else { const prompt=(state.aiTopic||'').trim(); const r=await API.aiText({prompt:`Write a ${tone.toLowerCase()} ${platName(net)} post. ${prompt}`, tier:prem?'premium':'economy'}); state.aiText=r.text||''; state.aiSource=null; }
+    state.credits=await API.aiCredits(); });
+  state.aiBusy=false; render(); }
+async function linkImageToCompose(){ const s=state.aiSource; if(!s||!s.image||state.aiImgBusy)return; state.aiImgBusy=true; render();
+  await guard(async()=>{ const r=await API.aiLinkImage({url:s.image}); const webp=await compressImage(r.dataUrl,1600,0.85); const m=await uploadBlob(webp,'link-image.webp','image'); state.composeMedia.push(m); toast('Added',"The page's image is attached to your post.",'success'); });
+  state.aiImgBusy=false; render(); }
 async function rewriteAI(action){ if(!state.aiText)return; await guard(async()=>{ const map={short:'Rewrite this social post shorter while keeping the key message. Return only the post:',long:'Expand this social post with a bit more detail and a stronger hook. Return only the post:',improve:'Improve the clarity and impact of this social post. Return only the post:',tags:'Add 4-6 relevant hashtags to the end of this social post, keeping the rest unchanged. Return only the post:'}; const r=await API.aiText({prompt:`${map[action]||map.improve}\n\n${state.aiText}`,tier:'economy'}); state.aiText=r.text||state.aiText; state.credits=await API.aiCredits(); render(); }); }
 // Keeps any image already attached (e.g. from the image page), so AI text and an AI image can go out in one post.
 function sendToCompose(){ state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
@@ -943,7 +964,7 @@ window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost; window.confirmPost=confirmPost;
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
 window.onUploadMedia=onUploadMedia; window.onLibraryUpload=onLibraryUpload; window.useLibraryItem=useLibraryItem; window.deleteLibraryItem=deleteLibraryItem; window.composeGenImage=composeGenImage; window.removeMedia=removeMedia;
-window.genAI=genAI; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage; window.imageToCompose=imageToCompose;
+window.genAI=genAI; window.setAiMode=setAiMode; window.linkImageToCompose=linkImageToCompose; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage; window.imageToCompose=imageToCompose;
 window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.setUpgradeInterval=setUpgradeInterval; window.redeemInApp=redeemInApp; window.contactUs=contactUs; window.admSetDays=admSetDays;
 window.payPlan=payPlan; window.closeAppPay=closeAppPay;
 window.brandSave=brandSave; window.brandAnalyze=brandAnalyze; window.brandGenerate=brandGenerate; window.brandToCompose=brandToCompose;
