@@ -96,6 +96,8 @@ Open **http://localhost:4000** for the web app; `GET /api/health` for a health c
 | POST | `/api/posts` | create campaign (draft/schedule/publish) |
 | POST | `/api/posts/:id/retry` | retry only failed destinations |
 | POST | `/api/ai/text` `/image` | 402 when the allowance is spent |
+| POST | `/api/ai/from-url` | Reads a public web page (public addresses only) and writes one post from it; same allowance as `/text` |
+| POST | `/api/ai/link-image` | Fetches a page's own image as a data URL for the composer; no AI used |
 | GET | `/api/oauth/:platform/start` · `/callback` | OAuth2 connect flow |
 | POST | `/api/media/sign` · `/register` | presigned upload + asset registry |
 | GET | `/api/media/library` | saved (plan-gated) reusable media + quota |

@@ -6,6 +6,7 @@ import { aiLimiter } from "../../middleware/rateLimit";
 import { getBalances } from "../credits/credits.service";
 import { generateImage, generateText } from "./ai.service";
 import { listKeys, removeKey, setKey, AiProvider } from "./byok.service";
+import { linkImage, postFromUrl } from "./fromUrl.service";
 
 export const aiRouter = Router();
 aiRouter.use(authGuard, workspaceGuard);
@@ -48,4 +49,29 @@ aiRouter.post("/image", aiLimiter, validate(imageSchema), async (req, res) => {
   const b = req.body as z.infer<typeof imageSchema>;
   const out = await generateImage({ workspaceId: req.workspaceId!, userId: req.userId!, prompt: b.prompt, tier: b.tier });
   res.json(out);
+});
+
+// --- Write a post from a website link ---
+// Reads the page on the server (public addresses only, see lib/safeFetch), then
+// writes one post through the same metered AI text path as /text.
+const fromUrlSchema = z.object({
+  url: z.string().trim().min(1).max(2048),
+  network: z.string().max(40).optional(),
+  tone: z.string().max(30).optional(),
+  tier: z.enum(["economy", "premium"]).optional(),
+  maxChars: z.number().int().min(50).max(10000).optional(),
+  includeLink: z.boolean().optional(),
+  notes: z.string().max(300).optional(),
+});
+
+aiRouter.post("/from-url", aiLimiter, validate(fromUrlSchema), async (req, res) => {
+  const b = req.body as z.infer<typeof fromUrlSchema>;
+  res.json(await postFromUrl({ workspaceId: req.workspaceId!, userId: req.userId!, ...b }));
+});
+
+// The page's own image (og:image), fetched safely and handed back as a data URL
+// so the composer can compress and attach it like any uploaded image. No AI is used.
+const linkImageSchema = z.object({ url: z.string().trim().min(1).max(2048) });
+aiRouter.post("/link-image", aiLimiter, validate(linkImageSchema), async (req, res) => {
+  res.json(await linkImage((req.body as z.infer<typeof linkImageSchema>).url));
 });

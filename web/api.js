@@ -44,6 +44,8 @@ const API = (() => {
     aiCredits: () => req("GET", "/ai/credits"),
     aiText: (b) => req("POST", "/ai/text", b),
     aiImage: (b) => req("POST", "/ai/image", b),
+    aiFromUrl: (b) => req("POST", "/ai/from-url", b),
+    aiLinkImage: (b) => req("POST", "/ai/link-image", b),
     aiKeys: () => req("GET", "/ai/keys"),
     aiKeySet: (b) => req("PUT", "/ai/keys", b),
     aiKeyRemove: (p) => req("DELETE", `/ai/keys/${p}`),
