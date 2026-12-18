@@ -1,8 +1,15 @@
+export interface MediaItem {
+  url: string; // publicly fetchable (presigned) URL, valid ~1 hour
+  kind: "image" | "video";
+}
+
 export interface PublishInput {
   accessToken: string;
   text: string;
   mediaUrls?: string[];
+  media?: MediaItem[]; // same files as mediaUrls, with their kind
   externalAccountId?: string; // page id, chat id, instance domain, etc.
+  meta?: Record<string, any>; // SocialAccount.meta (non-secret connection details)
 }
 
 export type PublishResult =

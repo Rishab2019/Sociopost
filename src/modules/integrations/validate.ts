@@ -30,7 +30,7 @@ function smartTruncate(text: string, max: number): string {
  */
 export function validateForPlatform(
   platformKey: string,
-  input: { text: string; mediaCount?: number; hasVideo?: boolean },
+  input: { text: string; mediaCount?: number; hasVideo?: boolean; hasImage?: boolean },
 ): ValidationResult {
   const spec = specFor(platformKey);
   const warnings: string[] = [];
@@ -57,8 +57,13 @@ export function validateForPlatform(
   if (spec.mediaRequired && mediaCount === 0) {
     errors.push(`${platformKey} requires ${spec.mediaTypes.join(" or ")} — add media to publish.`);
   }
-  if (input.hasVideo && !spec.mediaTypes.includes("video")) {
-    errors.push(`${platformKey} doesn't accept video.`);
+  if (mediaCount > 0 && spec.mediaTypes.length === 0) {
+    warnings.push(`${platformKey} posts text only; the media won't be attached there.`);
+  }
+  if (input.hasVideo && spec.mediaTypes.length > 0 && !spec.mediaTypes.includes("video")) {
+    // Images alongside still post; a video-only post has nothing this network accepts.
+    if (input.hasImage) warnings.push(`${platformKey} doesn't accept video; only the images will be posted.`);
+    else errors.push(`${platformKey} doesn't accept video.`);
   }
   if (spec.maxImages > 0 && mediaCount > spec.maxImages) {
     warnings.push(`${platformKey} allows up to ${spec.maxImages} items; extras will be dropped.`);

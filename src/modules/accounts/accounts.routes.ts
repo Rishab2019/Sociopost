@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
-import { encrypt } from "../../lib/crypto";
+import { verifyManual } from "../integrations/verify";
+import { jwtExpiry } from "../oauth/refresh";
+import { upsertAccount } from "./connect.service";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { AppError } from "../../middleware/error";
@@ -11,8 +13,17 @@ export const accountsRouter = Router();
 // Public-ish: the integration registry (no secrets) + each network's content spec.
 accountsRouter.get("/platforms", async (_req, res) => {
   const { SPECS } = await import("../integrations/specs");
+  const { PROVIDERS, isConfigured } = await import("../oauth/providers");
   const platforms = await prisma.socialPlatform.findMany({ where: { enabled: true }, orderBy: { name: "asc" } });
-  res.json(platforms.map((p) => ({ ...p, spec: SPECS[p.key] ?? null })));
+  // connect: how an account is added. ready: whether that works on this server now
+  // (sign-in networks need their developer app keys set).
+  const how = (key: string) => (key === "bs" || MANUAL_PLATFORMS.includes(key) ? "manual" : PROVIDERS[key] ? "oauth" : "assisted");
+  res.json(
+    platforms.map((p) => {
+      const connect = how(p.key);
+      return { ...p, spec: SPECS[p.key] ?? null, connect, ready: connect === "manual" || (connect === "oauth" && isConfigured(p.key)) };
+    }),
+  );
 });
 
 accountsRouter.use(authGuard, workspaceGuard);
@@ -26,48 +37,39 @@ accountsRouter.get("/", async (req, res) => {
   res.json(accounts.map((a) => ({ id: a.id, handle: a.handle, displayName: a.displayName, status: a.status, platform: a.platform })));
 });
 
+// Networks connected with the user's own credential (no developer app needed).
+// Sign-in networks (Facebook, X, LinkedIn...) connect through /api/oauth instead.
+export const MANUAL_PLATFORMS = ["ms", "tg", "dc", "wp", "ln", "md"];
+
 const connectSchema = z.object({
   platformKey: z.string(),
-  handle: z.string(),
+  handle: z.string().optional().default(""),
   externalId: z.string().optional(),
-  // In production these arrive from the OAuth callback, never typed by the user.
-  accessToken: z.string(),
-  refreshToken: z.string().optional(),
-  expiresAt: z.string().datetime().optional(),
+  accessToken: z.string().min(1),
 });
 
-// Connect an account. Tokens are encrypted at rest; the plaintext never persists.
+// Connect an account with a pasted credential. It's checked with the network first;
+// tokens are encrypted at rest and the plaintext never persists.
 accountsRouter.post("/connect", validate(connectSchema), async (req, res) => {
   const b = req.body as z.infer<typeof connectSchema>;
-  const platform = await prisma.socialPlatform.findUnique({ where: { key: b.platformKey } });
-  if (!platform) throw new AppError(404, "Unknown platform");
-
-  // Enforce the account-count entitlement.
-  const ent = await prisma.entitlement.findUnique({ where: { workspaceId: req.workspaceId } });
-  const count = await prisma.socialAccount.count({ where: { workspaceId: req.workspaceId } });
-  if (ent && count >= ent.maxAccounts) throw new AppError(402, "Account limit reached — upgrade to connect more");
-
-  const account = await prisma.socialAccount.create({
-    data: {
-      workspaceId: req.workspaceId!,
-      platformId: platform.id,
-      handle: b.handle,
-      externalId: b.externalId,
-      token: {
-        create: {
-          accessEnc: encrypt(b.accessToken),
-          refreshEnc: b.refreshToken ? encrypt(b.refreshToken) : null,
-          expiresAt: b.expiresAt ? new Date(b.expiresAt) : null,
-        },
-      },
-    },
+  if (!MANUAL_PLATFORMS.includes(b.platformKey)) throw new AppError(400, "Use the Connect button to sign in to this network");
+  const v = await verifyManual(b.platformKey, { accessToken: b.accessToken.trim(), externalId: b.externalId?.trim(), handle: b.handle });
+  const externalId = v.externalId ?? b.externalId?.trim() ?? null;
+  const handle = (b.handle || v.handle || v.displayName || externalId || b.platformKey).slice(0, 120);
+  const account = await upsertAccount(req.workspaceId!, {
+    platformKey: b.platformKey,
+    handle,
+    displayName: v.displayName ?? null,
+    // Discord/LINE have no natural id; the webhook/channel token itself identifies them.
+    externalId,
+    accessToken: b.accessToken.trim(),
   });
-  res.status(201).json({ id: account.id, handle: account.handle, status: account.status });
+  res.status(201).json(account);
 });
 
 // Bluesky connect: exchange handle + app password for a session (accessJwt + DID)
 // so the user never pastes a raw JWT. The app password is used once and not stored;
-// only the encrypted session tokens are kept. Needs no platform approval.
+// only the encrypted session tokens are kept (and refreshed automatically).
 const blueskySchema = z.object({
   identifier: z.string().min(1), // handle or email, e.g. name.bsky.social
   appPassword: z.string().min(1), // created in Bluesky: Settings -> App Passwords
@@ -75,20 +77,13 @@ const blueskySchema = z.object({
 });
 accountsRouter.post("/bluesky/connect", validate(blueskySchema), async (req, res) => {
   const b = req.body as z.infer<typeof blueskySchema>;
-  const platform = await prisma.socialPlatform.findUnique({ where: { key: "bs" } });
-  if (!platform) throw new AppError(404, "Bluesky not available");
-
-  const ent = await prisma.entitlement.findUnique({ where: { workspaceId: req.workspaceId } });
-  const count = await prisma.socialAccount.count({ where: { workspaceId: req.workspaceId } });
-  if (ent && count >= ent.maxAccounts) throw new AppError(402, "Account limit reached — upgrade to connect more");
-
-  const host = (b.pds || "bsky.social").replace(/^https?:\/\//, "");
+  const host = (b.pds || "bsky.social").replace(/^https?:\/\//, "").replace(/\/$/, "");
   let session: any;
   try {
     const r = await fetch(`https://${host}/xrpc/com.atproto.server.createSession`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier: b.identifier, password: b.appPassword }),
+      body: JSON.stringify({ identifier: b.identifier.replace(/^@/, ""), password: b.appPassword }),
     });
     if (!r.ok) throw new AppError(401, "Bluesky rejected those details — use an App Password (Settings → App Passwords), not your main password.");
     session = await r.json();
@@ -98,21 +93,16 @@ accountsRouter.post("/bluesky/connect", validate(blueskySchema), async (req, res
   }
   if (!session?.accessJwt || !session?.did) throw new AppError(502, "Bluesky returned no session.");
 
-  const account = await prisma.socialAccount.create({
-    data: {
-      workspaceId: req.workspaceId!,
-      platformId: platform.id,
-      handle: session.handle || b.identifier,
-      externalId: session.did,
-      token: {
-        create: {
-          accessEnc: encrypt(session.accessJwt),
-          refreshEnc: session.refreshJwt ? encrypt(session.refreshJwt) : null,
-        },
-      },
-    },
+  const account = await upsertAccount(req.workspaceId!, {
+    platformKey: "bs",
+    handle: `@${session.handle || b.identifier}`.replace(/^@@/, "@"),
+    externalId: session.did,
+    accessToken: session.accessJwt,
+    refreshToken: session.refreshJwt ?? null,
+    expiresAt: jwtExpiry(session.accessJwt),
+    meta: { pds: host },
   });
-  res.status(201).json({ id: account.id, handle: account.handle, status: account.status });
+  res.status(201).json(account);
 });
 
 accountsRouter.delete("/:id", async (req, res) => {

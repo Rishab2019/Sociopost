@@ -312,6 +312,9 @@ model SocialAccount {
   handle        String
   displayName   String?
   externalId    String?
+  // Platform-specific connection details that aren't secrets (e.g. Bluesky PDS host,
+  // VK device id, account kind). Tokens never go here — they live in SocialToken.
+  meta          Json?
   status        String   @default("connected") // connected | expired | revoked
   token         SocialToken?
   createdAt     DateTime @default(now())
@@ -498,6 +501,7 @@ model OAuthState {
   workspaceId String
   userId      String
   redirectTo  String?
+  codeVerifier String? // PKCE verifier (X, VK) — kept server-side only, used once
   expiresAt   DateTime
   createdAt   DateTime @default(now())
 
@@ -602,4 +606,19 @@ model AnalyticsEvent {
   @@index([createdAt])
   @@index([sessionId])
   @@index([path])
+}
+
+// After an OAuth sign-in that gives access to several destinations (Facebook Pages,
+// Pinterest boards, Tumblr blogs, subreddits, Business Profile locations...), the user
+// picks which to connect. Tokens are held ENCRYPTED for 15 minutes, then discarded.
+model PendingConnection {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  platformKey String
+  payloadEnc  String // encrypted JSON: [{ id, name, handle, accessToken, refreshToken, expiresAt, meta }]
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([expiresAt])
 }

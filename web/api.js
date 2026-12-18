@@ -39,6 +39,8 @@ const API = (() => {
     blueskyConnect: (b) => req("POST", "/accounts/bluesky/connect", b),
     accountDelete: (id) => req("DELETE", `/accounts/${id}`),
     oauthStart: (platform) => req("GET", `/oauth/${platform}/start`),
+    oauthPending: (id) => req("GET", `/oauth/pending/${encodeURIComponent(id)}`),
+    oauthChoose: (id, ids) => req("POST", `/oauth/pending/${encodeURIComponent(id)}/choose`, { ids }),
     aiCredits: () => req("GET", "/ai/credits"),
     aiText: (b) => req("POST", "/ai/text", b),
     aiImage: (b) => req("POST", "/ai/image", b),

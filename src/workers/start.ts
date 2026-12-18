@@ -1,7 +1,7 @@
 import { logger } from "../lib/logger";
 import { publisher } from "./publisher";
 import { startScheduler } from "./scheduler";
-import { cleanupTransientMedia, expireDrafts, resetAllowances } from "./maintenance";
+import { cleanupOAuthLeftovers, cleanupTransientMedia, expireDrafts, resetAllowances } from "./maintenance";
 import { runAutomations } from "./automations";
 import { syncAnalytics } from "./analytics";
 import { runWeeklyBrandDrafts } from "./brandWeekly";
@@ -29,6 +29,7 @@ export function startWorkers() {
   every(60 * 60_000, resetAllowances, "allowance-reset");
   every(60 * 60_000, expireDrafts, "draft-expiry");
   every(60 * 60_000, cleanupTransientMedia, "media-cleanup");
+  every(30 * 60_000, cleanupOAuthLeftovers, "oauth-cleanup");
   every(6 * 60 * 60_000, syncAnalytics, "analytics-sync");
   every(60 * 60_000, runWeeklyBrandDrafts, "brand-weekly");
   logger.info("worker schedules armed");

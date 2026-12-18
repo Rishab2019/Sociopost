@@ -19,7 +19,7 @@ You do **not** need all 20 networks to launch. Ship with the ones that approve f
   - **X (Twitter):** developer account → app with `tweet.write` + `media.write`, apply for elevated/basic access.
   - **LinkedIn:** request the `w_member_social` / community management product.
   - **Google (YouTube):** OAuth consent screen verification for the YouTube upload scope.
-- [ ] Each approved app → add its `CLIENT_ID`/`CLIENT_SECRET` env and set the redirect URL to `/api/oauth/<platform>/callback`.
+- [ ] Each approved app → add its `CLIENT_ID`/`CLIENT_SECRET` env and set the redirect URL to `/api/oauth/<platform>/callback` (names and steps per network in PLATFORMS.md).
 
 ## Phase 2 — Pre-sell while you build trust (week 1–3, runs in parallel)
 This is the shortest line to your first rupee — it's already built.

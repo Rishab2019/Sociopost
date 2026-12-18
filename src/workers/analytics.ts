@@ -81,7 +81,7 @@ export async function syncAnalytics() {
     const fetcher = fetchers[a.platform.key];
     if (!fetcher) continue;
     try {
-      const accessToken = await freshAccessToken(a.platform.key, a.token);
+      const accessToken = await freshAccessToken(a.platform.key, a.token, a);
       const m = await fetcher(accessToken, a.externalId);
       await prisma.analyticsSnapshot.create({ data: { socialAccountId: a.id, ...m } });
       written++;

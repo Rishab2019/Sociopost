@@ -1,23 +1,49 @@
+import { fail, json, mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
-// Facebook Page feed. accessToken = Page access token, externalAccountId = Page id.
-// With a photo, posts to /{page}/photos; text-only posts to /{page}/feed.
+// Facebook Page posts. accessToken = Page access token, externalAccountId = Page id.
+// Text -> /feed. One photo -> /photos. Several photos -> unpublished photos attached
+// to one /feed post. A video -> /videos (Facebook fetches it from the URL).
 const GRAPH = "https://graph.facebook.com/v21.0";
+const GRAPH_VIDEO = "https://graph-video.facebook.com/v21.0";
+
+async function post(url: string, fields: Record<string, string>): Promise<{ ok: boolean; data: any }> {
+  const res = await fetch(url, { method: "POST", body: new URLSearchParams(fields) });
+  const data = await json(res);
+  return { ok: res.ok && !data?.error, data };
+}
 
 export const FacebookAdapter: PlatformAdapter = {
   key: "fb",
-  async publish({ accessToken, text, externalAccountId, mediaUrls }: PublishInput): Promise<PublishResult> {
-    if (!externalAccountId) return { ok: false, actionRequired: false, message: "Missing Facebook Page id" };
+  async publish(input: PublishInput): Promise<PublishResult> {
+    const { accessToken, text, externalAccountId: page } = input;
+    if (!page) return fail("Missing Facebook Page id");
+    const media = mediaOf(input);
+    const err = (d: any, step: string) => fail(`Facebook ${step}: ${d?.error?.message ?? "request failed"}`);
     try {
-      const hasPhoto = (mediaUrls?.length ?? 0) > 0;
-      const url = hasPhoto ? `${GRAPH}/${externalAccountId}/photos` : `${GRAPH}/${externalAccountId}/feed`;
-      const body = new URLSearchParams(hasPhoto ? { url: mediaUrls![0], caption: text, access_token: accessToken } : { message: text, access_token: accessToken });
-      const res = await fetch(url, { method: "POST", body });
-      const data: any = await res.json();
-      if (!res.ok) return { ok: false, actionRequired: false, message: `Facebook: ${data?.error?.message ?? res.status}` };
-      return { ok: true, externalPostId: String(data.post_id ?? data.id) };
+      const video = media.find((m) => m.kind === "video");
+      if (video) {
+        const r = await post(`${GRAPH_VIDEO}/${page}/videos`, { file_url: video.url, description: text, access_token: accessToken });
+        if (!r.ok) return err(r.data, "video");
+        return { ok: true, externalPostId: String(r.data.id) };
+      }
+      const images = media.filter((m) => m.kind === "image").slice(0, 10);
+      if (images.length === 1) {
+        const r = await post(`${GRAPH}/${page}/photos`, { url: images[0].url, caption: text, access_token: accessToken });
+        if (!r.ok) return err(r.data, "photo");
+        return { ok: true, externalPostId: String(r.data.post_id ?? r.data.id) };
+      }
+      const fields: Record<string, string> = { message: text, access_token: accessToken };
+      for (let i = 0; i < images.length; i++) {
+        const r = await post(`${GRAPH}/${page}/photos`, { url: images[i].url, published: "false", access_token: accessToken });
+        if (!r.ok) return err(r.data, "photo");
+        fields[`attached_media[${i}]`] = JSON.stringify({ media_fbid: r.data.id });
+      }
+      const r = await post(`${GRAPH}/${page}/feed`, fields);
+      if (!r.ok) return err(r.data, "post");
+      return { ok: true, externalPostId: String(r.data.id) };
     } catch (e: any) {
-      return { ok: false, actionRequired: false, message: e?.message ?? "Network error" };
+      return fail(e?.message ?? "Network error");
     }
   },
 };

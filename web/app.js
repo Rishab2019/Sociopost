@@ -95,16 +95,19 @@ const cap = {
   ms:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:0,approval:'Access token'},
   gb:{oauth:1,text:1,image:1,video:0,reels:0,sched:0,analytics:1,approval:'Google Dev'},
   tu:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:0,approval:'OAuth app'},
-  sn:{oauth:1,text:0,image:1,video:1,reels:0,sched:0,analytics:0,approval:'Marketing API'},
+  sn:{oauth:0,text:0,image:0,video:0,reels:0,sched:0,analytics:0,approval:'No posting API'},
   dc:{oauth:0,text:1,image:1,video:1,reels:0,sched:0,analytics:0,approval:'Webhook'},
   vk:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'OAuth app'},
-  ln:{oauth:0,text:1,image:1,video:0,reels:0,sched:0,analytics:0,approval:'Channel token'},
-  md:{oauth:1,text:1,image:1,video:0,reels:0,sched:0,analytics:0,approval:'Token (closed)'},
+  ln:{oauth:0,text:1,image:0,video:0,reels:0,sched:0,analytics:0,approval:'Channel token'},
+  md:{oauth:0,text:1,image:1,video:0,reels:0,sched:0,analytics:0,approval:'Existing token'},
   wp:{oauth:0,text:1,image:1,video:1,reels:0,sched:1,analytics:0,approval:'App Password'},
 };
-// Networks that publish for real today with the user's own credential (no approval).
-const READY_NOW = ['bs','ms','tg','dc','wp','ln'];
-const OAUTH_SOON = ['rd','tu','vk','pi'];
+// How each network connects comes from the server (/accounts/platforms):
+// manual = the user's own key or token, oauth = sign in with the network
+// (works once our developer app keys are set), assisted = no posting API.
+const platInfo = k => (state.platforms||[]).find(p=>p.key===k)||{};
+const connectKind = k => platInfo(k).connect||'oauth';
+const platReady = k => !!platInfo(k).ready;
 const LIMITS = {ig:2200,fb:63206,li:3000,tw:280,pi:500,tk:4000,yt:5000,th:500,rd:40000,tg:4096,bs:300,ms:500,dc:2000,wp:100000,ln:5000,vk:16000,tu:4000,md:100000,gb:1500,sn:250};
 
 // ---------- helpers ----------
@@ -318,35 +321,37 @@ const CONNECT_SPECS={
   tg:{help:'Create a bot with @BotFather for a bot token. Add it to your channel as admin, then enter the channel @name.',fields:[{id:'tg_tok',label:'Bot token',ph:'123456:ABC-DEF…',type:'password'},{id:'tg_chat',label:'Channel / chat',ph:'@mychannel'}],submit:()=>API.connectManual({platformKey:'tg',handle:v('tg_chat'),externalId:v('tg_chat'),accessToken:v('tg_tok')}),setup:'https://t.me/BotFather'},
   dc:{help:'In Discord: Channel settings → Integrations → Webhooks → New Webhook → Copy URL.',fields:[{id:'dc_hook',label:'Webhook URL',ph:'https://discord.com/api/webhooks/…',type:'password'},{id:'dc_h',label:'Name',ph:'My Discord channel'}],submit:()=>API.connectManual({platformKey:'dc',handle:v('dc_h')||'Discord channel',accessToken:v('dc_hook')}),setup:'https://discord.com/channels/@me'},
   wp:{help:'In WordPress: Users → Profile → Application Passwords → add one (not your login password).',fields:[{id:'wp_site',label:'Site URL',ph:'https://yourblog.com'},{id:'wp_user',label:'Username',ph:'your-wp-username'},{id:'wp_pass',label:'Application password',ph:'xxxx xxxx xxxx xxxx',type:'password'}],submit:()=>{const site=v('wp_site').replace(/\/$/,'');let host=site;try{host=new URL(site).host;}catch(_){}return API.connectManual({platformKey:'wp',handle:host,externalId:site,accessToken:btoa(`${v('wp_user')}:${v('wp_pass').replace(/\s+/g,'')}`)});},setup:()=>{const s=(v('wp_site')||'').replace(/\/$/,'');return s?`${s}/wp-admin/profile.php`:'';}},
+  md:{help:'Medium no longer issues new integration tokens. If you already have one (Settings → Security and apps → Integration tokens), paste it here.',fields:[{id:'md_tok',label:'Integration token',ph:'paste token',type:'password'}],submit:()=>API.connectManual({platformKey:'md',accessToken:v('md_tok')}),setup:'https://medium.com/me/settings/security'},
   ln:{help:'In the LINE Developers console: create a Messaging API channel → issue a long-lived channel access token.',fields:[{id:'ln_tok',label:'Channel access token',ph:'paste token',type:'password'},{id:'ln_h',label:'Name',ph:'My LINE channel'}],submit:()=>API.connectManual({platformKey:'ln',handle:v('ln_h')||'LINE channel',accessToken:v('ln_tok')}),setup:'https://developers.line.biz/console/'},
 };
 const v=id=>{const e=document.getElementById(id);return e?(e.value||'').trim():'';};
 function Accounts(){
-  const tab=state.socialTab, ready=state.platforms.filter(p=>READY_NOW.includes(p.key)), soon=state.platforms.filter(p=>OAUTH_SOON.includes(p.key)), review=state.platforms.filter(p=>!READY_NOW.includes(p.key)&&!OAUTH_SOON.includes(p.key));
+  const tab=state.socialTab, manual=state.platforms.filter(p=>connectKind(p.key)==='manual'), signin=state.platforms.filter(p=>connectKind(p.key)==='oauth'), noapi=state.platforms.filter(p=>connectKind(p.key)==='assisted');
+  const conn=p=>state.accounts.find(a=>a.p===p.key);
   return Topbar('Accounts',`<button class="btn btn-primary btn-sm" onclick="showConnect()">${ic('plus','ico-sm')} Connect</button>`)+`
   <div class="content"><div class="wrap">
     ${PageHead('Accounts','Connect the networks you publish to. Tokens are encrypted — we never store passwords.')}
     <div class="tabs">${[['connected','Connected'],['add','Add a network'],['matrix','Capabilities']].map(([t,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.socialTab='${t}';render()">${l}</div>`).join('')}</div>
     ${tab==='connected'?`<div class="g-auto">
-        ${state.accounts.map(a=>`<div class="conn on">${plat(a.p,'pl-lg')}<div class="conn-main"><div class="conn-name">${esc(a.name)}</div><div class="conn-sub">${platName(a.p)}</div><div class="mt1">${badge(a.status)}</div></div><button class="btn btn-secondary btn-sm acct-disc" onclick="removeAccount('${a.id}')">${ic('trash','ico-sm')} Disconnect</button></div>`).join('')}
+        ${state.accounts.map(a=>`<div class="conn on">${plat(a.p,'pl-lg')}<div class="conn-main"><div class="conn-name">${esc(a.name)}</div><div class="conn-sub">${platName(a.p)}</div><div class="mt1">${badge(a.status)}</div></div>${a.status==='expired'&&connectKind(a.p)==='oauth'?`<button class="btn btn-primary btn-sm" onclick="oauthConnect('${a.p}')">Reconnect</button>`:''}<button class="btn btn-secondary btn-sm acct-disc" onclick="removeAccount('${a.id}')">${ic('trash','ico-sm')} Disconnect</button></div>`).join('')}
         <div class="conn" style="border-style:dashed;cursor:pointer;justify-content:center;color:var(--ink-3)" onclick="showConnect()">${ic('plus','ico-sm')} Connect a network</div>
-      </div>${!state.accounts.length?comingSoon('at','No accounts yet','Connect Bluesky, Mastodon, Telegram, Discord, WordPress or LINE to publish for real.'):''}`
+      </div>${!state.accounts.length?comingSoon('at','No accounts yet','Connect a network to publish for real.'):''}`
     :tab==='add'?`
-      <div class="section-row">${ic('checkCircle','ico-sm')}<span class="card-title">Ready now — no approval needed</span><span class="badge b-pos ml-auto"><span class="dot"></span>live</span></div>
-      <div class="g-auto mb3">${ready.map(p=>{const c=state.accounts.find(a=>a.p===p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">your own credential</div></div>${c?badge('connected'):`<button class="btn btn-secondary btn-sm" onclick="showConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>
-      <div class="section-row">${ic('clock','ico-sm')}<span class="card-title">Connect via OAuth</span></div>
-      <div class="g-auto mb3">${soon.map(p=>{const c=state.accounts.find(a=>a.p===p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">sign in with ${platName(p.key)}</div></div>${c?badge('connected'):`<button class="btn btn-secondary btn-sm" onclick="oauthConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>
-      <div class="section-row">${ic('shield','ico-sm')}<span class="card-title">In platform review</span></div>
-      <p class="muted tsm mb2">These connect the same way; the button activates once each network approves our app.</p>
-      <div class="g-auto">${review.map(p=>{const c=state.accounts.find(a=>a.p===p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">needs app review</div></div>${c?badge('connected'):`<button class="btn btn-secondary btn-sm" onclick="oauthConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>`
-    :`<div class="note mb3">${ic('info')}<span>What each network supports and how it's approved. "Live" networks publish today; the rest switch on as approvals land.</span></div>
+      <div class="section-row">${ic('checkCircle','ico-sm')}<span class="card-title">Sign in with the network</span></div>
+      <div class="g-auto mb3">${signin.map(p=>{const c=conn(p);const r=platReady(p.key);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">${r?'sign in with '+platName(p.key):'not switched on yet'}</div></div>${c?badge(c.status):r?`<button class="btn btn-secondary btn-sm" onclick="oauthConnect('${p.key}')">Connect</button>`:`<button class="btn btn-secondary btn-sm" disabled>Soon</button>`}</div>`;}).join('')}</div>
+      <div class="section-row">${ic('shield','ico-sm')}<span class="card-title">Connect with your own key</span></div>
+      <div class="g-auto mb3">${manual.map(p=>{const c=conn(p);return `<div class="conn ${c?'on':''}">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">your own credential</div></div>${c?badge(c.status):`<button class="btn btn-secondary btn-sm" onclick="showConnect('${p.key}')">Connect</button>`}</div>`;}).join('')}</div>
+      ${noapi.length?`<div class="section-row">${ic('info','ico-sm')}<span class="card-title">No posting API</span></div>
+      <p class="muted tsm mb2">These networks don't let outside apps publish. Write the post here and share it from their app.</p>
+      <div class="g-auto">${noapi.map(p=>`<div class="conn">${plat(p.key,'pl-lg')}<div class="conn-main"><div class="conn-name">${platName(p.key)}</div><div class="conn-sub">post from the ${platName(p.key)} app</div></div></div>`).join('')}</div>`:''}`
+    :`<div class="note mb3">${ic('info')}<span>What each network supports and how it's approved. "Live" networks publish today; the rest switch on once their developer app is set up.</span></div>
       <div class="tw"><table><thead><tr><th>Network</th><th style="text-align:center">Post</th><th style="text-align:center">Image</th><th style="text-align:center">Video</th><th style="text-align:center">Schedule</th><th>Access</th><th>Status</th></tr></thead><tbody>
-        ${PLATS.map(p=>{const c=cap[p]||{};const y=x=>x?`<span class="mx-y">${ic('check','ico-sm')}</span>`:`<span class="mx-n">${ic('x','ico-sm')}</span>`;const st=READY_NOW.includes(p)?'<span class="badge b-pos"><span class="dot"></span>Live</span>':OAUTH_SOON.includes(p)?'<span class="badge b-warn"><span class="dot"></span>OAuth</span>':'<span class="badge b-gray"><span class="dot"></span>Review</span>';
+        ${PLATS.map(p=>{const c=cap[p]||{};const y=x=>x?`<span class="mx-y">${ic('check','ico-sm')}</span>`:`<span class="mx-n">${ic('x','ico-sm')}</span>`;const k=connectKind(p);const st=k==='assisted'?'<span class="badge b-gray"><span class="dot"></span>No API</span>':(k==='manual'||platReady(p))?'<span class="badge b-pos"><span class="dot"></span>Live</span>':'<span class="badge b-warn"><span class="dot"></span>Not switched on</span>';
           return `<tr><td><div class="flex ac gap2">${plat(p,'pl-sm')}<span class="fsb">${platName(p)}</span></div></td><td class="mx">${y(c.text)}</td><td class="mx">${y(c.image)}</td><td class="mx">${y(c.video)}</td><td class="mx">${y(c.sched)}</td><td><span class="badge b-gray">${c.approval||''}</span></td><td>${st}</td></tr>`;}).join('')}
       </tbody></table></div>`}
   </div></div>`;
 }
-function showConnect(p){ state.connectPlat=p||(state.platforms.find(x=>READY_NOW.includes(x.key))||{key:'bs'}).key; state.modal='connect'; renderModal(); }
+function showConnect(p){ state.connectPlat=p||(state.platforms.find(x=>connectKind(x.key)==='manual')||{key:'bs'}).key; state.modal='connect'; renderModal(); }
 function renderConnectFields(){ const spec=CONNECT_SPECS[state.connectPlat]; const box=document.getElementById('c_fields'); if(!spec||!box)return;
   box.innerHTML=spec.fields.map(f=>`<div class="fg"><label class="fl">${f.label}</label><input id="${f.id}" type="${f.type||'text'}" placeholder="${esc(f.ph||'')}"></div>`).join('')+`<div class="note">${ic('info')}<span>${esc(spec.help)}</span></div>`+(spec.setup?`<button class="btn btn-secondary btn-full mt2" onclick="openSetup()">${ic('external','ico-sm')} Open ${esc(platName(state.connectPlat))} setup page</button>`:''); }
 function openSetup(){ const s=CONNECT_SPECS[state.connectPlat]; if(!s||!s.setup)return; const u=typeof s.setup==='function'?s.setup():s.setup; if(!u){ toast('Add your site first','Enter your WordPress site URL above, then tap this again.','info'); return; } try{ window.open(u,'_blank','noopener'); }catch(e){ window.location.href=u; } }
@@ -755,14 +760,39 @@ async function doRevokeCode(id){ await guard(async()=>{ await API.adminRevokeCod
 
 // ---------- modals ----------
 function closeModal(){ state.modal=null; const m=document.getElementById('modal-root'); if(m)m.remove(); }
-function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='upgrade'?UpgradeModal():state.modal==='review'?ReviewModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
-function ConnectModal(){ const ready=state.platforms.filter(p=>READY_NOW.includes(p.key)); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='pick'?PickModal():state.modal==='upgrade'?UpgradeModal():state.modal==='review'?ReviewModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
+function ConnectModal(){ const ready=state.platforms.filter(p=>connectKind(p.key)==='manual'&&CONNECT_SPECS[p.key]); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">Connect a network</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb">
     <div class="chips mb3">${ready.map(p=>`<button class="ptoggle ${state.connectPlat===p.key?'on':''}" onclick="setConnectPlat('${p.key}')">${plat(p.key,'pl-xs')} ${platName(p.key)}</button>`).join('')}</div>
     <div id="c_fields"></div>
     <button class="btn btn-primary btn-full" onclick="doConnect()">${ic('check','ico-sm')} Connect</button>
   </div></div></div>`; }
+// Back from a network's sign-in: ?connected=, ?oauth_error=&reason=, or ?pick=<id>
+// when the sign-in can post to several places (Pages, boards, blogs, subreddits).
+function handleOAuthReturn(){
+  let q; try{ q=new URLSearchParams(location.search); }catch(_){ return false; }
+  const ok=q.get('connected'), err=q.get('oauth_error'), pick=q.get('pick');
+  if(!ok&&!err&&!pick) return false;
+  try{ history.replaceState(null,'',location.pathname+location.hash); }catch(_){}
+  state.page='accounts'; state.socialTab='connected'; render();
+  if(ok) toast(platName(ok)+' connected','You can now publish to it.','success');
+  else if(err){ const reason=q.get('reason')||''; if(reason==='limit') showUpgrade('Account limit reached — upgrade to connect more'); else toast('Couldn\'t connect '+platName(err), reason||'Try again.','warning'); }
+  else openPick(pick);
+  return true;
+}
+let pickData=null;
+async function openPick(id){ try{ const r=await API.oauthPending(id); pickData={id, ...r, sel:new Set()}; state.modal='pick'; renderModal(); }catch(e){ toast('Choice expired', e.message||'Connect again.','warning'); } }
+function togglePick(i){ if(!pickData)return; const o=pickData.options[i]; if(!o)return; pickData.sel.has(o.id)?pickData.sel.delete(o.id):pickData.sel.add(o.id); renderModal(); }
+function PickModal(){ const d=pickData||{options:[]}; const left=d.remaining; return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+  <div class="mh"><span class="mt">Choose where to post on ${esc(platName(d.platformKey))}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
+  <div class="mb">
+    <p class="muted tsm mb2">Your sign-in can post to these. Each one you pick uses one account slot${left!=null?` (${left} left on your plan)`:''}.</p>
+    ${d.options.map((o,i)=>`<label class="flex ac gap2" style="padding:8px 0;border-top:1px solid var(--line);cursor:pointer"><input type="checkbox" ${d.sel.has(o.id)?'checked':''} onchange="togglePick(${i})"><span style="flex:1;min-width:0"><span class="tsm fsb trunc">${esc(o.name||o.handle)}</span>${o.handle&&o.handle!==o.name?`<span class="txs muted3"> ${esc(o.handle)}</span>`:''}</span>${o.connected?'<span class="badge b-pos">connected</span>':''}</label>`).join('')}
+    <button class="btn btn-primary btn-full mt2" onclick="doPick()" ${d.sel.size?'':'disabled'}>${ic('check','ico-sm')} Connect ${d.sel.size||''}</button>
+  </div></div></div>`; }
+async function doPick(){ if(!pickData||!pickData.sel.size)return; await guard(async()=>{ const r=await API.oauthChoose(pickData.id,[...pickData.sel]); state.accounts=(await API.accounts()).map(mapAccount); const pk=pickData.platformKey; pickData=null; closeModal(); render();
+  toast(platName(pk)+' connected', (r.connected||[]).join(', '),'success'); if(r.limitHit) showUpgrade('Account limit reached — upgrade to connect more'); }); }
 function contactUs(){ try{ window.open('/#contact','_blank'); }catch(e){ window.location.href='/#contact'; } }
 let upgradeMsg='';
 let upgradeInterval='monthly';
@@ -903,10 +933,10 @@ function openBuyFromLink(){
   const interval=q.get('interval')==='annual'&&p.annualPrice>0?'annual':'monthly';
   payPlan(p.key,p.name,planPrice(p,interval),interval);
 }
-async function boot(){ try{ await loadData(); render(); pollPosts(); openBuyFromLink(); }catch(e){ if(e.status===401){ API.setToken(''); renderAuth('login'); } else { renderAuth('login'); } } }
+async function boot(){ try{ await loadData(); render(); pollPosts(); if(!handleOAuthReturn()) openBuyFromLink(); }catch(e){ if(e.status===401){ API.setToken(''); renderAuth('login'); } else { renderAuth('login'); } } }
 window.renderAuth=renderAuth; window.doLogin=doLogin; window.doSignup=doSignup; window.doRedeem=doRedeem;
 window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=toggleSidebar; window.logout=logout;
-window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal;
+window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal; window.togglePick=togglePick; window.doPick=doPick;
 window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost; window.confirmPost=confirmPost;
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
