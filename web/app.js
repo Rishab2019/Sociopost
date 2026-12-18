@@ -744,13 +744,14 @@ function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.co
 
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
-  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
+  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries'],['support','info','Support']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
   <div id="adm_body">${comingSoon('shield','Loading admin…','')}</div></div></div>`; }
 async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!box)return;
   if(state.adminTab==='traffic'){ return renderAdminTraffic(box); }
   const [usage,users,codes,enquiries]=await Promise.all([API.adminUsage().catch(()=>[]),API.adminUsers().catch(()=>[]),API.adminCodes().catch(()=>[]),API.adminEnquiries().catch(()=>[])]);
   state.admin={usage,users,codes,enquiries};
   const tab=state.adminTab;
+  if(tab==='support'){ return renderAdminSupport(box); }
   if(tab==='overview'){ const aiCost=usage.reduce((s,u)=>s+Number(u._sum&&u._sum.providerCostUsd||0),0),redeemed=codes.filter(c=>c.status==='redeemed').length,avail=codes.filter(c=>c.status==='available').length;
     box.innerHTML=`<div class="stat-row">${[['users','Users',users.length],['key','Codes',codes.length],['checkCircle','Redeemed',redeemed],['layers','Available',avail],['bolt','AI cost','$'+aiCost.toFixed(2)]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>`;
   } else if(tab==='users'){ box.innerHTML=`<div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead><tbody>${users.length?users.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div></div></div></td><td>${String(u.role||'').toLowerCase()==='admin'?`<span class="badge b-accent"><span class="dot"></span>admin</span>`:'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No users.</td></tr>`}</tbody></table></div>`;
@@ -758,6 +759,22 @@ async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!b
       <div class="tw"><table><thead><tr><th>Code</th><th>Tier</th><th>Status</th><th></th></tr></thead><tbody>${codes.length?codes.slice(0,60).map(c=>`<tr><td><code class="tsm" style="background:var(--surface-2);padding:3px 7px;border-radius:5px">${esc(c.code)}</code></td><td>${esc(c.ltdTier&&c.ltdTier.name||'')}</td><td>${badge(c.status)}</td><td>${c.status==='available'?`<button class="btn btn-danger btn-sm" onclick="doRevokeCode('${c.id}')">Revoke</button>`:''}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No codes yet.</td></tr>`}</tbody></table></div>`;
   } else { box.innerHTML=`<div class="card">${enquiries.length?enquiries.slice(0,50).map(e=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="flex ac" style="justify-content:space-between"><span class="tsm fsb">${esc(e.name||e.email||'Enquiry')}</span>${e.handled?'<span class="badge b-pos"><span class="dot"></span>handled</span>':'<span class="badge b-warn"><span class="dot"></span>new</span>'}</div><div class="txs muted3">${esc(e.email||'')} · ${new Date(e.createdAt).toLocaleDateString()}</div>${e.message?`<div class="txs mt1">${esc(String(e.message).slice(0,160))}</div>`:''}</div>`).join(''):comingSoon('message','No enquiries yet','Business enquiries from your landing page will appear here.')}</div>`; }
 }
+// Questions the support assistant handed to a person. Reply by email; mark handled here.
+async function renderAdminSupport(box){ if(!box)return;
+  let items; try{ items=await API.adminSupport(); }catch(e){ box.innerHTML=comingSoon('message','Couldn\'t load support requests',e.message||''); return; }
+  const open=items.filter(t=>!t.handled).length;
+  box.innerHTML=`<div class="txs muted3 mb2">${open?`${open} waiting for a reply.`:'Nothing waiting.'} Each request is also emailed to the admins; replying to that email goes to the customer.</div><div class="card">${items.length?items.slice(0,100).map(t=>{
+    const convo=Array.isArray(t.transcript)?t.transcript:[];
+    const mail=`mailto:${encodeURIComponent(t.email)}?subject=${encodeURIComponent('Re: your SocioPost question')}`;
+    return `<div style="padding:12px 0;border-top:1px solid var(--line)">
+      <div class="flex ac" style="justify-content:space-between;gap:8px"><span class="tsm fsb">${esc(t.name||t.email)}</span>${t.handled?'<span class="badge b-pos"><span class="dot"></span>handled</span>':'<span class="badge b-warn"><span class="dot"></span>new</span>'}</div>
+      <div class="txs muted3">${esc(t.email)} · ${new Date(t.createdAt).toLocaleString()}${t.reason==='asked'?' · asked for a person':t.reason==='unanswered'?' · assistant couldn\'t answer':''}${t.page?' · '+esc(t.page):''}</div>
+      <div class="tsm mt1" style="white-space:pre-wrap">${esc(String(t.question||'').slice(0,1200))}</div>
+      ${convo.length?`<details class="mt1"><summary class="txs muted3" style="cursor:pointer">Chat before the handoff (${convo.length} messages)</summary><div class="txs mt1" style="white-space:pre-wrap">${convo.map(m=>`<div style="margin:4px 0"><b>${m.role==='user'?'Customer':'Assistant'}:</b> ${esc(String(m.content||''))}</div>`).join('')}</div></details>`:''}
+      <div class="flex gap2 mt2"><a class="btn btn-secondary btn-sm" href="${mail}">${ic('send','ico-sm')} Reply by email</a><button class="btn btn-ghost btn-sm" onclick="admSupportHandled('${t.id}',${t.handled?'false':'true'})">${t.handled?'Reopen':'Mark handled'}</button></div>
+    </div>`; }).join(''):comingSoon('message','No support requests yet','When the chat assistant can\'t answer, or someone asks for a person, the request shows here.')}</div>`; }
+async function admSupportHandled(id,handled){ await guard(async()=>{ await API.adminSupportHandled(id,handled); }); renderAdminSupport(document.getElementById('adm_body')); }
+window.admSupportHandled=admSupportHandled;
 state.admTrafficDays = state.admTrafficDays || 14;
 async function admSetDays(d){ state.admTrafficDays=Number(d)||14; renderAdminTraffic(document.getElementById('adm_body')); }
 async function renderAdminTraffic(box){ if(!box)return; box.innerHTML=comingSoon('chart','Loading analytics…','');

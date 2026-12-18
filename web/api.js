@@ -81,5 +81,7 @@ const API = (() => {
     adminEnquiries: () => req("GET", "/admin/enquiries", null, false),
     adminAnalytics: (days) => req("GET", `/admin/analytics?days=${days||14}`, null, false),
     adminWaitlist: () => req("GET", "/admin/waitlist", null, false),
+    adminSupport: () => req("GET", "/admin/support", null, false),
+    adminSupportHandled: (id, handled = true) => req("POST", `/admin/support/${id}/handled`, { handled }, false),
   };
 })();

@@ -18,13 +18,14 @@ function parseFrom(f: string): { name?: string; email: string } {
   return { email: f.trim() };
 }
 
-export async function sendEmail(to: string, subject: string, text: string, html?: string): Promise<void> {
+// replyTo: where a reply should go (e.g. the customer, on a support alert to the admin).
+export async function sendEmail(to: string, subject: string, text: string, html?: string, replyTo?: string): Promise<void> {
   // 1) Brevo HTTP API (recommended — not blocked by SMTP port filtering).
   if (brevoKey) {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": brevoKey, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: parseFrom(from), to: [{ email: to }], subject, htmlContent: html || undefined, textContent: text }),
+      body: JSON.stringify({ sender: parseFrom(from), to: [{ email: to }], subject, htmlContent: html || undefined, textContent: text, ...(replyTo ? { replyTo: { email: replyTo } } : {}) }),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
@@ -34,7 +35,7 @@ export async function sendEmail(to: string, subject: string, text: string, html?
   }
   // 2) SMTP fallback.
   if (transport) {
-    await transport.sendMail({ from, to, subject, text, html });
+    await transport.sendMail({ from, to, subject, text, html, ...(replyTo ? { replyTo } : {}) });
     return;
   }
   // 3) Nothing configured — log instead of sending (dev).

@@ -20,6 +20,7 @@ import { adminRouter } from "./modules/admin/admin.routes";
 import { oauthRouter } from "./modules/oauth/oauth.routes";
 import { mediaRouter } from "./modules/media/media.routes";
 import { publicRouter } from "./modules/public/public.routes";
+import { supportRouter } from "./modules/support/support.routes";
 import { automationsRouter } from "./modules/automations/automations.routes";
 import { analyticsRouter } from "./modules/analytics/analytics.routes";
 import { trackRouter } from "./modules/analytics/track.routes";
@@ -89,6 +90,7 @@ app.use("/api/appsumo", appsumoRouter);
 app.use("/api/plans", plansRouter);
 app.use("/api/billing", billingRouter);
 app.use("/api/public", publicRouter);
+app.use("/api/support", supportRouter);
 app.use("/api/admin", adminRouter);
 
 // Serve the static web client (the prototype UI / landing).
