@@ -563,6 +563,24 @@ model BusinessEnquiry {
   @@index([createdAt])
 }
 
+// Questions the support assistant handed to a person ("talk to the team"). Shown
+// to admins in Admin > Support and emailed to them; replies go by email.
+model SupportTicket {
+  id         String   @id @default(cuid())
+  email      String
+  name       String?
+  userId     String?
+  question   String
+  reason     String?  // "asked" (wanted a person) or "unanswered" (assistant couldn't answer)
+  transcript Json?
+  page       String?
+  handled    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([handled])
+}
+
 // A workspace's brand voice + content plan. Set once, then used to generate a
 // week of on-brand draft posts (manually or autonomously). One per workspace.
 model BrandProfile {

@@ -21,6 +21,18 @@ adminRouter.post("/enquiries/:id/handled", async (req, res) => {
   res.json(row);
 });
 
+// ---- Support requests the chat assistant handed to a person ----
+adminRouter.get("/support", async (_req, res) => {
+  const items = await prisma.supportTicket.findMany({ orderBy: [{ handled: "asc" }, { createdAt: "desc" }], take: 500 });
+  res.json(items);
+});
+
+adminRouter.post("/support/:id/handled", async (req, res) => {
+  const handled = req.body?.handled !== false; // send { handled: false } to reopen
+  const row = await prisma.supportTicket.update({ where: { id: req.params.id }, data: { handled } });
+  res.json(row);
+});
+
 adminRouter.get("/waitlist", async (_req, res) => {
   const items = await prisma.waitlist.findMany({ orderBy: { createdAt: "desc" }, take: 2000 });
   res.json(items);
