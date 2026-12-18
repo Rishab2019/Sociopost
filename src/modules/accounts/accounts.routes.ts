@@ -38,8 +38,9 @@ accountsRouter.get("/", async (req, res) => {
 });
 
 // Networks connected with the user's own credential (no developer app needed).
-// Sign-in networks (Facebook, X, LinkedIn...) connect through /api/oauth instead.
-export const MANUAL_PLATFORMS = ["ms", "tg", "dc", "wp", "ln", "md"];
+// X is here too: each customer brings their own X developer app keys and pays X for
+// their own posts. Sign-in networks (Facebook, LinkedIn...) connect through /api/oauth.
+export const MANUAL_PLATFORMS = ["ms", "tg", "dc", "wp", "ln", "md", "tw"];
 
 const connectSchema = z.object({
   platformKey: z.string(),

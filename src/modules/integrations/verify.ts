@@ -3,6 +3,7 @@
 // (401/403/404) blocks the connect; a network hiccup or rate limit doesn't.
 import { AppError } from "../../middleware/error";
 import { wpAuthHeader } from "./adapters/wordpress";
+import { oauth1Header, parseXKeys } from "./adapters/xkeys";
 
 export interface ManualCredential {
   accessToken: string;
@@ -95,6 +96,21 @@ export async function verifyManual(platformKey: string, c: ManualCredential): Pr
       const r = await probe("https://api.medium.com/v1/me", { headers: { Authorization: `Bearer ${c.accessToken}`, Accept: "application/json" } });
       if (rejected(r) || !r?.data?.data?.id) throw new AppError(400, "Medium didn't accept that integration token.");
       return { externalId: r.data.data.id, handle: `@${r.data.data.username}`, displayName: r.data.data.name };
+    }
+    case "tw": {
+      const keys = parseXKeys(c.accessToken);
+      if (!keys) throw new AppError(400, "Enter all four X keys: API Key, API Key Secret, Access Token and Access Token Secret.");
+      const url = "https://api.x.com/2/users/me";
+      const r = await probe(url, { headers: { Authorization: oauth1Header("GET", url, keys) } });
+      if (r && r.status === 401) {
+        throw new AppError(400, "X didn't accept those keys. Copy all four again from your app's Keys and tokens page, and create the Access Token after setting the app to Read and write.");
+      }
+      if (r && r.status === 403) {
+        throw new AppError(400, "X refused the request. Check that the app is inside a Project and that your X developer account has API credit.");
+      }
+      const u = r?.data?.data;
+      if (!u?.id) throw new AppError(502, "Couldn't reach X to check those keys. Try again in a minute.");
+      return { externalId: String(u.id), handle: `@${u.username}`, displayName: u.name };
     }
     default:
       return {};
