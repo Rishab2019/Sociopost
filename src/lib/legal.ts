@@ -17,9 +17,9 @@ export interface LegalDetails {
 export function legalDetails(e: NodeJS.ProcessEnv = process.env): LegalDetails {
   const pick = (v: string | undefined, d: string) => (v && v.trim() ? v.trim() : d);
   return {
-    operator: pick(e.LEGAL_NAME, "{{DEFAULT_OPERATOR}}"),
-    country: pick(e.LEGAL_COUNTRY, "{{DEFAULT_COUNTRY}}"),
-    email: pick(e.SUPPORT_EMAIL, "{{DEFAULT_EMAIL}}"),
+    operator: pick(e.LEGAL_NAME, "SociopostAI"),
+    country: pick(e.LEGAL_COUNTRY, "India"),
+    email: pick(e.SUPPORT_EMAIL, "support@sociopostai.com"),
   };
 }
 
