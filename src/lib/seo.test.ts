@@ -27,6 +27,9 @@ describe("sitemapXml", () => {
     const xml = sitemapXml("https://sociopostai.com");
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(xml).toContain("<loc>https://sociopostai.com/</loc>");
+    expect(xml).toContain("<loc>https://sociopostai.com/privacy</loc>");
+    expect(xml).toContain("<loc>https://sociopostai.com/terms</loc>");
+    expect(xml).toContain("<loc>https://sociopostai.com/data-deletion</loc>");
     expect(xml).not.toContain("/app");
   });
 });
