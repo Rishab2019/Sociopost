@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiPosts, buildKnowledge, formatAddOns, formatLtds, formatNetworks, formatPlans, parseReply, staticFacts, wantsHuman, type PlanRow } from "./knowledge";
+import { aiPosts, buildKnowledge, formatAddOns, formatLtds, formatNetworks, formatPlans, parseReply, SIGNED_IN_NOTE, staticFacts, VISITOR_NOTE, visitorSignIn, wantsHuman, type PlanRow } from "./knowledge";
 
 const M = 1_000_000;
 const plan = (o: Partial<PlanRow> & { key: string; name: string }): PlanRow => ({
@@ -142,4 +142,19 @@ describe("common questions", () => {
   for (const [q, facts] of cases) {
     it(q, () => { for (const f of facts) expect(k).toContain(f); });
   }
+});
+
+describe("visitors and signed-in customers", () => {
+  it("tells visitors to sign in before the team can help", () => {
+    expect(VISITOR_NOTE).toContain("not signed in");
+    expect(VISITOR_NOTE).toContain("sociopostai.com/app");
+    const line = visitorSignIn("help@example.com");
+    expect(line).toContain("Sign in");
+    expect(line).toContain("If you can't sign in, email help@example.com");
+    expect(line).toContain("Contact us");
+  });
+  it("lets signed-in customers reach the team at their account email", () => {
+    expect(SIGNED_IN_NOTE).toContain("is signed in");
+    expect(SIGNED_IN_NOTE).toContain("account email");
+  });
 });

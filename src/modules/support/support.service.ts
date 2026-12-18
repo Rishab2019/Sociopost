@@ -7,7 +7,7 @@ import { claudeThinking } from "../ai/providers/anthropic";
 import { OpenAITextProvider } from "../ai/providers/openai";
 import { GeminiTextProvider } from "../ai/providers/gemini";
 import { BYOK_TEXT_MODELS } from "../ai/providers/router";
-import { buildKnowledge, parseReply, type NetworkRow } from "./knowledge";
+import { buildKnowledge, parseReply, SIGNED_IN_NOTE, VISITOR_NOTE, visitorSignIn, type NetworkRow } from "./knowledge";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -85,9 +85,27 @@ export interface SupportAnswer {
 const NO_AI_REPLY = "I can't answer that right now, but I can pass your question to the SocioPost team and they'll reply by email.";
 
 /** Asks the model. Claude gets the knowledge as a cached system block; other providers are a fallback. */
-export async function answer(history: ChatMessage[], fetchImpl: typeof fetch = fetch): Promise<SupportAnswer> {
+/** The "sign in first" line for visitors, with the site's support email for people who can't sign in. */
+export function visitorSignInLine(): string {
+  return visitorSignIn(legalDetails().email);
+}
+
+/**
+ * One assistant reply. Only signed-in customers can be handed to the team; for a
+ * visitor who isn't signed in, a would-be handoff becomes a "sign in first" reply.
+ */
+export async function answer(history: ChatMessage[], fetchImpl: typeof fetch = fetch, opts: { signedIn?: boolean } = {}): Promise<SupportAnswer> {
+  const signedIn = !!opts.signedIn;
+  const a = await rawAnswer(history, fetchImpl, signedIn);
+  if (signedIn || !a.handoff) return a;
+  const reply = a.reply && a.reply !== NO_AI_REPLY && /sign in/i.test(a.reply) ? a.reply : visitorSignInLine();
+  return { reply, handoff: false };
+}
+
+async function rawAnswer(history: ChatMessage[], fetchImpl: typeof fetch, signedIn: boolean): Promise<SupportAnswer> {
   if (!history.length) return { reply: "Hi! What would you like to know about SocioPost?", handoff: false };
   const system = await getKnowledge();
+  const who = signedIn ? SIGNED_IN_NOTE : VISITOR_NOTE;
   try {
     let raw = "";
     if (env.ai.anthropicKey) {
@@ -101,7 +119,7 @@ export async function answer(history: ChatMessage[], fetchImpl: typeof fetch = f
           ...claudeThinking(model),
           // The rules and facts are the same for every visitor, so they are cached:
           // repeat questions within a few minutes pay a tenth of the input price.
-          system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+          system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }, { type: "text", text: who }],
           messages: history,
         }),
       });
@@ -115,7 +133,7 @@ export async function answer(history: ChatMessage[], fetchImpl: typeof fetch = f
         ? new OpenAITextProvider(BYOK_TEXT_MODELS.openai.economy, env.ai.openaiKey)
         : new GeminiTextProvider(BYOK_TEXT_MODELS.google.economy, env.ai.googleKey);
       const transcript = history.map((m) => `${m.role === "user" ? "Visitor" : "Assistant"}: ${m.content}`).join("\n\n");
-      const r = await provider.generateText({ system, prompt: `${transcript}\n\nWrite the assistant's next reply.`, maxTokens: MAX_REPLY_TOKENS });
+      const r = await provider.generateText({ system: `${system}\n\n${who}`, prompt: `${transcript}\n\nWrite the assistant's next reply.`, maxTokens: MAX_REPLY_TOKENS });
       raw = r.text;
     } else {
       return { reply: NO_AI_REPLY, handoff: true };

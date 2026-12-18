@@ -1,6 +1,7 @@
 // SocioPost support chat: a small button in the corner that opens a chat with
-// the support assistant. When it can't answer, or the visitor asks for a
-// person, it asks for an email and sends the question to the admins.
+// the support assistant. Visitors who aren't signed in get general answers.
+// Signed-in customers can also send a question to the team (the admins), who
+// reply to their account email.
 (function () {
   if (window.__spSupport) return;
   window.__spSupport = true;
@@ -55,7 +56,10 @@
   document.body.appendChild(panel);
   document.body.appendChild(btn);
 
-  btn.addEventListener("click", () => { state.open = !state.open; save(); render(); if (state.open) focusInput(); });
+  btn.addEventListener("click", () => {
+    state.open = !state.open; save(); render();
+    if (state.open) { focusInput(); loadAccount().then(() => { if (!signedIn()) state.handoff = null; render(); focusInput(); }); }
+  });
 
   async function post(path, body) {
     const headers = { "Content-Type": "application/json" };
@@ -63,25 +67,29 @@
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`/api/support/${path}`, { method: "POST", headers, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+    if (!res.ok) { const err = new Error(data.error || "Something went wrong. Please try again."); err.status = res.status; throw err; }
     return data;
   }
 
-  let prefillEmail = "";
-  async function loadEmail() {
-    if (prefillEmail || !localStorage.getItem(TOKEN_KEY)) return;
+  // Who's chatting: a signed-in customer (with their account email) or a visitor.
+  let account = { checked: false, email: "" };
+  async function loadAccount() {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) { account = { checked: true, email: "" }; return; }
+    if (account.checked && account.email) return;
     try {
-      const r = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}` } });
-      if (r.ok) { const me = await r.json(); prefillEmail = (me && (me.email || (me.user && me.user.email))) || ""; }
-    } catch (e) { /* not signed in */ }
+      const r = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+      const me = r.ok ? await r.json() : null;
+      account = { checked: true, email: (me && (me.email || (me.user && me.user.email))) || "" };
+    } catch (e) { account = { checked: true, email: "" }; }
   }
+  const signedIn = () => !!account.email;
 
   function handoffForm() {
     if (state.sent) return `<div class="sp-sup-m note">Thanks, your question is with the SocioPost team. They'll reply by email.</div>`;
-    if (!state.handoff) return "";
+    if (!state.handoff || !signedIn()) return "";
     return `<form class="sp-sup-form" id="spSupForm">
-      <div style="font-size:13px">Leave your email and the SocioPost team will reply there.</div>
-      <input id="spSupEmail" type="email" required placeholder="you@example.com" value="${esc(prefillEmail)}" autocomplete="email">
+      <div style="font-size:13px">The SocioPost team will reply to ${esc(account.email)}.</div>
       <input id="spSupName" type="text" placeholder="Your name (optional)" autocomplete="name">
       ${state.handoff === "asked" && !state.messages.some((m) => m.role === "user") ? '<textarea id="spSupQ" rows="3" required placeholder="What do you need help with?"></textarea>' : ""}
       <input class="sp-sup-hp" id="spSupHp" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -94,21 +102,24 @@
     btn.style.display = state.open ? "none" : "flex";
     panel.classList.toggle("on", state.open);
     if (!state.open) return;
+    const typed = panel.querySelector("#spSupMsg");
+    const draft = typed ? typed.value : "";
     panel.innerHTML = `
-      <div class="sp-sup-head"><div>SocioPost help<small>Answers from our assistant, or a person by email</small></div><button class="sp-sup-x" type="button" aria-label="Close">×</button></div>
+      <div class="sp-sup-head"><div>SocioPost help<small>${signedIn() ? "Answers from our assistant, or a person by email" : "Answers from our assistant"}</small></div><button class="sp-sup-x" type="button" aria-label="Close">×</button></div>
       <div class="sp-sup-log" aria-live="polite">
         ${state.messages.map((m) => `<div class="sp-sup-m ${m.role === "user" ? "u" : "a"}">${esc(m.content)}</div>`).join("")}
         ${state.busy ? '<div class="sp-sup-dots">Typing…</div>' : ""}
         ${handoffForm()}
       </div>
       <div class="sp-sup-in"><textarea id="spSupMsg" placeholder="Ask a question…" aria-label="Your question" maxlength="1500"></textarea><button class="sp-sup-send" type="button" ${state.busy ? "disabled" : ""}>Send</button></div>
-      <div class="sp-sup-foot">${state.handoff || state.sent ? "" : '<button class="sp-sup-link" type="button" id="spSupHuman">Talk to a person</button> · '}Please don't share passwords or keys here.</div>`;
+      <div class="sp-sup-foot">${footLink()}Please don't share passwords or keys here.</div>`;
     panel.querySelector(".sp-sup-x").onclick = () => { state.open = false; save(); render(); btn.focus(); };
     panel.querySelector(".sp-sup-send").onclick = send;
     const ta = panel.querySelector("#spSupMsg");
+    if (draft && !state.busy) ta.value = draft;
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
     const human = panel.querySelector("#spSupHuman");
-    if (human) human.onclick = () => { state.handoff = "asked"; save(); loadEmail().then(render); };
+    if (human) human.onclick = () => { state.handoff = "asked"; save(); render(); };
     const form = panel.querySelector("#spSupForm");
     if (form) {
       form.addEventListener("submit", submitHandoff);
@@ -116,6 +127,11 @@
     }
     const log = panel.querySelector(".sp-sup-log");
     log.scrollTop = log.scrollHeight;
+  }
+  function footLink() {
+    if (!account.checked) return "";
+    if (!signedIn()) return location.pathname.startsWith("/app") ? "" : '<a class="sp-sup-link" href="/app">Sign in</a> for help from our team · ';
+    return state.handoff || state.sent ? "" : '<button class="sp-sup-link" type="button" id="spSupHuman">Talk to a person</button> · ';
   }
   function focusInput() { const ta = panel.querySelector("#spSupMsg"); if (ta) ta.focus(); }
 
@@ -128,7 +144,8 @@
     try {
       const r = await post("chat", { messages: state.messages.slice(-30), page: location.pathname });
       state.messages.push({ role: "assistant", content: r.reply || "Sorry, I didn't catch that." });
-      if (r.handoff) { state.handoff = r.reason || "unanswered"; await loadEmail(); }
+      if (r.signedIn === false && signedIn()) account = { checked: true, email: "" }; // signed out meanwhile
+      if (r.handoff) { await loadAccount(); state.handoff = signedIn() ? r.reason || "unanswered" : null; }
     } catch (e) {
       state.messages.push({ role: "assistant", content: e.message || "I couldn't reach the server. Please try again." });
     }
@@ -141,7 +158,6 @@
     const err = panel.querySelector("#spSupErr");
     const q = panel.querySelector("#spSupQ");
     const body = {
-      email: panel.querySelector("#spSupEmail").value.trim(),
       name: panel.querySelector("#spSupName").value.trim() || undefined,
       question: q ? q.value.trim() : undefined,
       reason: state.handoff === "asked" ? "asked" : "unanswered",
@@ -154,9 +170,11 @@
       await post("handoff", body);
       state.sent = true; state.handoff = null; save(); render();
     } catch (ex) {
+      if (ex.status === 401) { account = { checked: true, email: "" }; state.handoff = null; state.messages.push({ role: "assistant", content: ex.message }); save(); render(); return; }
       go.disabled = false; err.textContent = ex.message;
     }
   }
 
   render();
+  if (state.open) loadAccount().then(() => { if (!signedIn()) state.handoff = null; render(); });
 })();

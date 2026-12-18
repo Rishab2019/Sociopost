@@ -20,7 +20,7 @@ vi.mock("../../lib/prisma", () => ({ prisma }));
 vi.mock("../accounts/accounts.routes", () => ({ MANUAL_PLATFORMS: ["ms", "tg", "dc", "wp", "ln", "md", "tw"] }));
 vi.mock("../oauth/providers", () => ({ PROVIDERS: { li: {} }, isConfigured: () => false }));
 
-import { alertRecipients, answer, cleanHistory, createTicket, getKnowledge, ticketEmailText } from "./support.service";
+import { alertRecipients, answer, visitorSignInLine, cleanHistory, createTicket, getKnowledge, ticketEmailText } from "./support.service";
 
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) }) as unknown as Response;
 
@@ -75,16 +75,33 @@ describe("answer", () => {
 
   it("flags a handoff when the model can't answer", async () => {
     const fetchImpl = vi.fn(async () => ok({ content: [{ type: "text", text: "I'm not sure. I can pass this to the SocioPost team.\n[[HANDOFF]]" }] }));
-    const r = await answer([{ role: "user", content: "Do you have a Shopify app?" }], fetchImpl as any);
+    const r = await answer([{ role: "user", content: "Do you have a Shopify app?" }], fetchImpl as any, { signedIn: true });
     expect(r.handoff).toBe(true);
     expect(r.reply).not.toContain("[[HANDOFF]]");
+    const body = JSON.parse((fetchImpl.mock.calls[0] as any)[1].body);
+    expect(body.system[1].text).toContain("is signed in");
+    expect(body.system[1].cache_control).toBeUndefined();
+  });
+
+  it("never hands a visitor who isn't signed in to the team", async () => {
+    const fetchImpl = vi.fn(async () => ok({ content: [{ type: "text", text: "I'm not sure. I can pass this to the SocioPost team.\n[[HANDOFF]]" }] }));
+    const r = await answer([{ role: "user", content: "Do you have a Shopify app?" }], fetchImpl as any);
+    expect(r.handoff).toBe(false);
+    expect(r.reply).toBe(visitorSignInLine());
+    const body = JSON.parse((fetchImpl.mock.calls[0] as any)[1].body);
+    expect(body.system[1].text).toContain("not signed in");
+    // A model reply that already tells them to sign in is kept as written.
+    const signIn = vi.fn(async () => ok({ content: [{ type: "text", text: "Our team can look at that once you sign in to your account and ask here again.\n[[HANDOFF]]" }] }));
+    const r2 = await answer([{ role: "user", content: "Why did my post fail?" }], signIn as any);
+    expect(r2).toEqual({ reply: "Our team can look at that once you sign in to your account and ask here again.", handoff: false });
   });
 
   it("offers a person when the AI call fails or no key is set", async () => {
     const failing = vi.fn(async () => ({ ok: false, status: 529, text: async () => "overloaded" }) as unknown as Response);
-    expect((await answer([{ role: "user", content: "hi" }], failing as any)).handoff).toBe(true);
+    expect((await answer([{ role: "user", content: "hi" }], failing as any, { signedIn: true })).handoff).toBe(true);
+    expect(await answer([{ role: "user", content: "hi" }], failing as any)).toEqual({ reply: visitorSignInLine(), handoff: false });
     env.ai.anthropicKey = "";
-    const r = await answer([{ role: "user", content: "hi" }], vi.fn() as any);
+    const r = await answer([{ role: "user", content: "hi" }], vi.fn() as any, { signedIn: true });
     expect(r.handoff).toBe(true);
     expect(r.reply).toContain("pass your question to the SocioPost team");
   });
