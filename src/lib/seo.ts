@@ -4,6 +4,9 @@
 /** Public pages that search engines should index. Paths are relative to the site root. */
 export const PUBLIC_PAGES: { path: string; changefreq: string; priority: string }[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
+  { path: "/privacy", changefreq: "yearly", priority: "0.3" },
+  { path: "/terms", changefreq: "yearly", priority: "0.3" },
+  { path: "/data-deletion", changefreq: "yearly", priority: "0.3" },
 ];
 
 /** Canonical site origin, e.g. "https://sociopostai.com" (no trailing slash). */

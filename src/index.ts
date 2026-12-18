@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { env } from "./config/env";
 import { logger } from "./lib/logger";
 import { siteOrigin, robotsTxt, sitemapXml, normalizeVerificationCode, injectVerificationTag } from "./lib/seo";
+import { LEGAL_PAGES, legalDetails, renderLegal } from "./lib/legal";
 import { apiLimiter } from "./middleware/rateLimit";
 import { errorHandler, notFound } from "./middleware/error";
 import { authRouter } from "./modules/auth/auth.routes";
@@ -112,6 +113,15 @@ app.get("/", async (_req, res) => {
   const html = await readFile(path.join(webDir, "landing.html"), "utf8");
   res.type("html").send(injectVerificationTag(html, googleVerification));
 });
+// Privacy Policy, Terms of Service and Data deletion (needed by every network's app review).
+const legalDir = path.join(__dirname, "..", "legal");
+for (const page of LEGAL_PAGES) {
+  app.get(`/${page}`, async (_req, res) => {
+    const tpl = await readFile(path.join(legalDir, `${page}.html`), "utf8");
+    res.setHeader("Cache-Control", HTML_NO_CACHE);
+    res.type("html").send(renderLegal(tpl, legalDetails()));
+  });
+}
 app.get("/app", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "index.html")); });
 // Static JS/CSS: force the browser to revalidate (fast 304 when unchanged, fresh
 // bytes the moment a deploy changes them) instead of silently serving a stale copy.

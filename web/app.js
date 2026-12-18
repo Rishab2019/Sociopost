@@ -212,6 +212,7 @@ function renderAuth(mode){ authMode=mode||authMode; const root=document.getEleme
         :`New here? <a onclick="renderAuth('register')" style="color:var(--accent-ink);font-weight:600">Create an account</a>`}
     </p>
     ${!red?`<p class="tsm" style="text-align:center;margin-top:8px"><a class="muted3" onclick="renderAuth('redeem')">${ic('gift','ico-sm')} Redeem a code</a></p>`:''}
+    <p class="txs muted3" style="text-align:center;margin-top:14px">${reg||red?'By continuing you agree to our ':''}<a class="muted3" href="/terms" target="_blank" rel="noopener">Terms</a> · <a class="muted3" href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a class="muted3" href="/data-deletion" target="_blank" rel="noopener">Data deletion</a></p>
   </div></div>`;
 }
 async function doLogin(){ const email=(document.getElementById('a_email').value||'').trim(),pw=document.getElementById('a_pw').value||''; const err=document.getElementById('a_err');
