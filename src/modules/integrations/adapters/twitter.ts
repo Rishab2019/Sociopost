@@ -1,7 +1,9 @@
 import { download, fail, json, mediaOf, sleep } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
+import { xAuth } from "./xkeys";
 
-// X (Twitter) API v2. accessToken = OAuth2 user token with tweet.write + media.write.
+// X (Twitter) API v2. accessToken = the customer's own app keys (JSON, signed with
+// OAuth 1.0a, see xkeys.ts) or an OAuth2 user token with tweet.write + media.write.
 // Media goes through the v2 chunked upload (initialize / append / finalize, then
 // status polling for video), and the media ids are attached to the post.
 // Up to 4 images, or 1 video.
@@ -10,11 +12,12 @@ const API = "https://api.x.com/2";
 async function uploadOne(token: string, url: string, kind: "image" | "video"): Promise<string> {
   const file = await download(url, kind);
   const isVideo = file.type.startsWith("video") || kind === "video";
-  const auth = { Authorization: `Bearer ${token}` };
+  const auth = (method: string, url: string) => ({ Authorization: xAuth(token, method, url) });
 
-  const init = await fetch(`${API}/media/upload/initialize`, {
+  const initUrl = `${API}/media/upload/initialize`;
+  const init = await fetch(initUrl, {
     method: "POST",
-    headers: { ...auth, "Content-Type": "application/json" },
+    headers: { ...auth("POST", initUrl), "Content-Type": "application/json" },
     body: JSON.stringify({ media_type: file.type, total_bytes: file.buf.length, media_category: isVideo ? "tweet_video" : "tweet_image" }),
   });
   const initData = await json(init);
@@ -27,11 +30,13 @@ async function uploadOne(token: string, url: string, kind: "image" | "video"): P
     const fd = new FormData();
     fd.append("segment_index", String(seg));
     fd.append("media", new Blob([file.buf.subarray(off, Math.min(off + CHUNK, file.buf.length))], { type: file.type }), file.filename);
-    const ap = await fetch(`${API}/media/upload/${mediaId}/append`, { method: "POST", headers: auth, body: fd });
+    const apUrl = `${API}/media/upload/${mediaId}/append`;
+    const ap = await fetch(apUrl, { method: "POST", headers: auth("POST", apUrl), body: fd });
     if (!ap.ok) throw new Error(`append ${seg} ${ap.status}: ${(await ap.text()).slice(0, 200)}`);
   }
 
-  const fin = await fetch(`${API}/media/upload/${mediaId}/finalize`, { method: "POST", headers: auth });
+  const finUrl = `${API}/media/upload/${mediaId}/finalize`;
+  const fin = await fetch(finUrl, { method: "POST", headers: auth("POST", finUrl) });
   const finData = await json(fin);
   if (!fin.ok) throw new Error(`finalize ${fin.status}: ${JSON.stringify(finData).slice(0, 200)}`);
 
@@ -42,7 +47,8 @@ async function uploadOne(token: string, url: string, kind: "image" | "video"): P
     if (info.state === "failed") throw new Error(`media processing failed: ${info.error?.message || ""}`);
     if (Date.now() - started > 5 * 60_000) throw new Error("media still processing");
     await sleep(Math.max(1000, (info.check_after_secs || 1) * 1000));
-    const st = await fetch(`${API}/media/upload?command=STATUS&media_id=${mediaId}`, { headers: auth });
+    const stUrl = `${API}/media/upload?command=STATUS&media_id=${mediaId}`;
+    const st = await fetch(stUrl, { headers: auth("GET", stUrl) });
     info = (await json(st)).data?.processing_info;
   }
   return mediaId;
@@ -67,7 +73,7 @@ export const TwitterAdapter: PlatformAdapter = {
       if (mediaIds.length) payload.media = { media_ids: mediaIds };
       const res = await fetch(`${API}/tweets`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        headers: { Authorization: xAuth(accessToken, "POST", `${API}/tweets`), "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await json(res);

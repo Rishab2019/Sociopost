@@ -15,7 +15,6 @@ Redirect URL to register in every developer app:
 | Instagram (`ig`) | same Meta keys (or `OAUTH_IG_*`) | same Meta app, add the Instagram product | App Review for `instagram_content_publish`, `business_management`. Business or Creator account linked to a Facebook Page |
 | Threads (`th`) | `OAUTH_TH_CLIENT_ID`, `OAUTH_TH_CLIENT_SECRET` | Meta app with the Threads API use case → Threads app id and secret | App Review for `threads_content_publish` |
 | LinkedIn (`li`) | `OAUTH_LI_CLIENT_ID`, `OAUTH_LI_CLIENT_SECRET` | linkedin.com/developers → Create app → Auth tab; add products "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn" | Personal profiles work at once. Company pages need the Community Management API (separate approval). Tokens last 60 days, then the user reconnects |
-| X / Twitter (`tw`) | `OAUTH_TW_CLIENT_ID`, `OAUTH_TW_CLIENT_SECRET` | developer.x.com → Project → App → User authentication settings (OAuth 2.0, Web App) → Keys and tokens → OAuth 2.0 Client ID and Secret | Posting needs a paid X API plan |
 | TikTok (`tk`) | `OAUTH_TK_CLIENT_ID` (client key), `OAUTH_TK_CLIENT_SECRET` | developers.tiktok.com → Manage apps → add Login Kit and Content Posting API (Direct Post) | Until TikTok audits the app, posts are private (only visible to the poster) |
 | YouTube (`yt`) | `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET` (or `OAUTH_YT_*`) | console.cloud.google.com → enable YouTube Data API v3 → OAuth consent screen → Credentials → OAuth client (Web) | Uploads from unverified projects are private until Google's audit |
 | Google Business Profile (`gb`) | same Google keys (or `OAUTH_GB_*`) | same Google project, enable the Business Profile APIs | Google must approve Business Profile API access for the project |
@@ -28,8 +27,15 @@ Redirect URL to register in every developer app:
 
 Bluesky (app password), Mastodon (access token), Telegram (bot token), Discord
 (webhook), WordPress (application password), LINE (channel access token, text only),
-Medium (existing integration token only: Medium stopped issuing new ones).
+Medium (existing integration token only: Medium stopped issuing new ones), and
+X / Twitter (`tw`).
 Each credential is checked with the network before it is saved.
+
+X: SocioPost doesn't provide an X app. Each customer creates their own at
+developer.x.com, sets User authentication settings to Read and write, and pastes the
+four values from Keys and tokens (API Key, API Key Secret, Access Token, Access Token
+Secret). Requests are signed with OAuth 1.0a, and X bills the customer's own
+developer account for their posts. No `OAUTH_TW_*` settings are needed.
 
 ## 3. No posting API
 

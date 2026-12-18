@@ -84,7 +84,7 @@ const cap = {
   ig:{oauth:1,text:1,image:1,video:1,reels:1,sched:1,analytics:1,approval:'App Review'},
   fb:{oauth:1,text:1,image:1,video:1,reels:1,sched:1,analytics:1,approval:'App Review'},
   li:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'Marketing API'},
-  tw:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'Paid API'},
+  tw:{oauth:0,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'Your own X keys'},
   pi:{oauth:1,text:1,image:1,video:1,reels:0,sched:1,analytics:1,approval:'Standard review'},
   tk:{oauth:1,text:1,image:0,video:1,reels:1,sched:1,analytics:1,approval:'Content API audit'},
   yt:{oauth:1,text:1,image:1,video:1,reels:1,sched:1,analytics:1,approval:'Google verify'},
@@ -317,6 +317,7 @@ function Dashboard(){
 
 // ---------- accounts ----------
 const CONNECT_SPECS={
+  tw:{help:'X needs your own developer app, and X bills you for your posts. At developer.x.com: sign up, create an app, set User authentication settings to Read and write, then on Keys and tokens copy the API Key and Secret and generate an Access Token and Secret.',fields:[{id:'tw_k',label:'API Key',ph:'paste key',type:'password'},{id:'tw_s',label:'API Key Secret',ph:'paste secret',type:'password'},{id:'tw_t',label:'Access Token',ph:'paste token',type:'password'},{id:'tw_ts',label:'Access Token Secret',ph:'paste secret',type:'password'}],submit:()=>API.connectManual({platformKey:'tw',accessToken:JSON.stringify({apiKey:v('tw_k'),apiSecret:v('tw_s'),accessToken:v('tw_t'),accessSecret:v('tw_ts')})}),setup:'https://developer.x.com'},
   bs:{help:'In the Bluesky app: Settings → App Passwords → Add. Use that app password (not your main password).',fields:[{id:'bs_id',label:'Handle',ph:'name.bsky.social'},{id:'bs_pw',label:'App password',ph:'xxxx-xxxx-xxxx-xxxx',type:'password'}],submit:()=>API.blueskyConnect({identifier:v('bs_id'),appPassword:v('bs_pw')}),setup:'https://bsky.app/settings/app-passwords'},
   ms:{help:'In Mastodon (web): Preferences → Development → New application (write scope) → copy the access token.',fields:[{id:'ms_inst',label:'Instance',ph:'mastodon.social'},{id:'ms_tok',label:'Access token',ph:'paste token',type:'password'},{id:'ms_h',label:'Display handle',ph:'@you@mastodon.social'}],submit:()=>API.connectManual({platformKey:'ms',handle:v('ms_h')||v('ms_inst'),externalId:v('ms_inst').replace(/^https?:\/\//,''),accessToken:v('ms_tok')}),setup:()=>{const i=(v('ms_inst')||'').replace(/^https?:\/\//,'').replace(/\/$/,'');return i?`https://${i}/settings/applications`:'https://mastodon.social/settings/applications';}},
   tg:{help:'Create a bot with @BotFather for a bot token. Add it to your channel as admin, then enter the channel @name.',fields:[{id:'tg_tok',label:'Bot token',ph:'123456:ABC-DEF…',type:'password'},{id:'tg_chat',label:'Channel / chat',ph:'@mychannel'}],submit:()=>API.connectManual({platformKey:'tg',handle:v('tg_chat'),externalId:v('tg_chat'),accessToken:v('tg_tok')}),setup:'https://t.me/BotFather'},
