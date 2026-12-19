@@ -9,6 +9,7 @@ import { authLimiter } from "../../middleware/rateLimit";
 import { AppError } from "../../middleware/error";
 import { hashPassword as hashPw } from "../../lib/auth";
 import { sendPasswordReset, sendVerification, sendWelcome } from "../../lib/email";
+import { createAccount, sessionBody } from "./account.service";
 
 export const authRouter = Router();
 
@@ -25,34 +26,17 @@ authRouter.post("/register", authLimiter, validate(registerSchema), async (req, 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw new AppError(409, "Email already registered");
 
-  const free = await prisma.plan.findUniqueOrThrow({ where: { key: "free" } });
   const verifyToken = randomToken();
-  const user = await prisma.user.create({
-    data: {
-      email,
-      passwordHash: await hashPassword(password),
-      name,
-      tokens: { create: { token: verifyToken, kind: "email_verify", expiresAt: new Date(Date.now() + 864e5) } },
-      memberships: {
-        create: {
-          memberRole: "OWNER",
-          workspace: {
-            create: {
-              name: workspaceName,
-              planId: free.id,
-              entitlement: { create: { maxAccounts: free.maxAccounts, monthlyUnits: free.monthlyUnits, textInTokens: free.textInTokens, textOutTokens: free.textOutTokens, economyImages: free.economyImages, advancedImages: free.advancedImages, maxPostChars: free.maxPostChars, maxAccountsPerPost: free.maxAccountsPerPost, storedMedia: free.storedMedia, storageMb: free.storageMb } },
-              wallet: { create: { unitsRemaining: free.monthlyUnits } },
-            },
-          },
-        },
-      },
-    },
-    include: { memberships: { include: { workspace: true } } },
+  const user = await createAccount({
+    email,
+    passwordHash: await hashPassword(password),
+    name,
+    workspaceName,
+    tokens: { create: { token: verifyToken, kind: "email_verify", expiresAt: new Date(Date.now() + 864e5) } },
   });
 
   await sendVerification(email, verifyToken, process.env.APP_URL || "http://localhost:4000", name);
-  const token = signToken({ sub: user.id, role: user.role });
-  res.status(201).json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role }, workspaces: user.memberships.map((m) => ({ id: m.workspaceId, name: m.workspace.name, role: m.memberRole })) });
+  res.status(201).json(sessionBody(signToken({ sub: user.id, role: user.role }), user));
 });
 
 const loginSchema = z.object({ email: z.string().email(), password: z.string() });

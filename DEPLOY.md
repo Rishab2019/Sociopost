@@ -94,6 +94,23 @@ The server serves `/robots.txt` and `/sitemap.xml` (built from `APP_URL`), so no
 2. Under **Sitemaps**, submit `sitemap.xml`.
 3. Add new public pages to `PUBLIC_PAGES` in `src/lib/seo.ts` so they appear in the sitemap.
 
+## 6c. Sign in with Google (optional)
+
+1. In Google Cloud Console, **APIs & Services → OAuth consent screen**: app name SocioPost,
+   support email, app domain `https://sociopostai.com`, privacy policy `https://sociopostai.com/privacy`,
+   terms `https://sociopostai.com/terms`, authorized domain `sociopostai.com`. Scopes: only
+   `openid`, `email` and `profile` are needed for sign-in (no Google review for these).
+   Set publishing status to **In production**, or only listed test users can sign in.
+2. **Credentials → Create credentials → OAuth client ID → Web application**.
+   Authorized redirect URI: `https://sociopostai.com/api/auth/google/callback`.
+   (Or add that URI to the existing YouTube / Business client and reuse it.)
+3. In Render, set `GOOGLE_SIGNIN_CLIENT_ID` and `GOOGLE_SIGNIN_CLIENT_SECRET`, then redeploy.
+   If you reuse the YouTube / Business client, its `OAUTH_GOOGLE_*` pair is used and nothing new is needed.
+
+How accounts match: a Google account whose email Google has verified signs in to the
+SocioPost account with that email (and links to it), or gets a new Free account.
+Email and password sign-in keeps working.
+
 ## 7. Post-deploy smoke test
 - `GET /api/health` → `{ ok: true }`.
 - Visit `/` (landing), submit the waitlist form → a row appears in the `Waitlist` table.

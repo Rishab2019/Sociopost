@@ -21,6 +21,7 @@ model User {
   name          String?
   role          Role     @default(USER)
   emailVerified Boolean  @default(false)
+  googleId      String?  @unique // Google account "sub", set by Sign in with Google
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
