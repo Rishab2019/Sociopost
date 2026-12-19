@@ -32,6 +32,8 @@ const API = (() => {
     health: () => req("GET", "/health", null, false),
     register: (b) => req("POST", "/auth/register", b, false),
     login: (b) => req("POST", "/auth/login", b, false),
+    googleStatus: () => req("GET", "/auth/google/status", null, false),
+    googleExchange: (code) => req("POST", "/auth/google/exchange", { code }, false),
     me: () => req("GET", "/auth/me", null, false),
     platforms: () => req("GET", "/accounts/platforms", null, false),
     accounts: () => req("GET", "/accounts"),

@@ -183,8 +183,13 @@ function logout(){ API.setToken(''); API.setWs(''); state.user=null; renderAuth(
 // ---------- auth ----------
 let authMode='login';
 const validEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+// Sign in with Google: shown only when the server has a Google client configured.
+let googleOn=false;
+const G_LOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const GOOGLE_ERRORS={off:"Google sign-in isn't switched on yet. Use your email and password.",cancelled:'Google sign-in was cancelled.',expired:'That Google sign-in expired. Try again.',unverified:"Google hasn't confirmed that email address, so it can't be used to sign in.",other_google:'That email is already linked to a different Google account.',failed:"Google sign-in didn't work. Try again, or use your email and password."};
+function googleButton(reg){ return googleOn?`<a class="btn btn-google btn-full btn-lg" href="/api/auth/google/start">${G_LOGO}<span>${reg?'Sign up with Google':'Continue with Google'}</span></a><div class="auth-or">or</div>`:''; }
 function brandLogo(){ return `<span class="logo-mark">${ic('send')}</span><span class="logo-word">SocioPost</span>`; }
-function renderAuth(mode){ authMode=mode||authMode; const root=document.getElementById('root');
+function renderAuth(mode,msg){ authMode=mode||authMode; const root=document.getElementById('root');
   const reg=authMode==='register', red=authMode==='redeem';
   root.innerHTML=`<div class="auth"><div class="auth-box">
     <div class="auth-head"><div class="brand">${brandLogo()}</div>
@@ -198,6 +203,7 @@ function renderAuth(mode){ authMode=mode||authMode; const root=document.getEleme
         <div id="a_err" class="txs" style="color:var(--neg);min-height:16px;margin-bottom:6px"></div>
         <button class="btn btn-primary btn-full btn-lg" onclick="doRedeem()">Activate lifetime access</button>
       `:`
+        ${googleButton(reg)}
         ${reg?`<div class="fg"><label class="fl">Name</label><input id="a_name" placeholder="Your name"></div>`:''}
         <div class="fg"><label class="fl">Email</label><input id="a_email" type="email" placeholder="you@email.com"></div>
         <div class="fg"><label class="fl">Password</label><input id="a_pw" type="password" placeholder="${reg?'At least 8 characters':'Your password'}"></div>
@@ -214,6 +220,7 @@ function renderAuth(mode){ authMode=mode||authMode; const root=document.getEleme
     ${!red?`<p class="tsm" style="text-align:center;margin-top:8px"><a class="muted3" onclick="renderAuth('redeem')">${ic('gift','ico-sm')} Redeem a code</a></p>`:''}
     <p class="txs muted3" style="text-align:center;margin-top:14px">${reg||red?'By continuing you agree to our ':''}<a class="muted3" href="/terms" target="_blank" rel="noopener">Terms</a> · <a class="muted3" href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a class="muted3" href="/data-deletion" target="_blank" rel="noopener">Data deletion</a></p>
   </div></div>`;
+  if(msg){ const el=document.getElementById('a_err'); if(el) el.textContent=msg; }
 }
 async function doLogin(){ const email=(document.getElementById('a_email').value||'').trim(),pw=document.getElementById('a_pw').value||''; const err=document.getElementById('a_err');
   if(!validEmail(email)){err.textContent='Enter a valid email address.';return;} if(!pw){err.textContent='Enter your password.';return;} err.textContent='';
@@ -986,9 +993,22 @@ window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgra
 window.payPlan=payPlan; window.closeAppPay=closeAppPay;
 window.brandSave=brandSave; window.brandAnalyze=brandAnalyze; window.brandGenerate=brandGenerate; window.brandToCompose=brandToCompose;
 
-if(API.isAuthed()) boot();
-else {
-  let code=''; try{ code=new URLSearchParams(location.search).get('redeem')||''; }catch(_){}
+async function start(){
+  let q; try{ q=new URLSearchParams(location.search); }catch(_){ q=new URLSearchParams(); }
+  // Back from Google: ?google_login=<one-time code> or ?google_error=<reason>.
+  const gCode=q.get('google_login'), gErr=q.get('google_error');
+  if(gCode||gErr){ try{ history.replaceState(null,'',location.pathname+location.hash); }catch(_){} }
+  if(gCode){
+    try{ const r=await API.googleExchange(gCode); API.setToken(r.token); API.setWs(r.workspaces&&r.workspaces[0]?r.workspaces[0].id:''); await boot(); return; }
+    catch(e){ if(API.isAuthed()){ loadGoogleStatus(); boot(); return; } await loadGoogleStatus(); renderAuth('login', e.message||GOOGLE_ERRORS.failed); return; }
+  }
+  // Signing out shows the sign-in screen without a reload, so learn the setting now too.
+  if(API.isAuthed()){ loadGoogleStatus(); boot(); return; }
+  await loadGoogleStatus();
+  if(gErr){ renderAuth('login', GOOGLE_ERRORS[gErr]||GOOGLE_ERRORS.failed); return; }
+  const code=q.get('redeem')||'';
   if(code){ renderAuth('redeem'); const el=document.getElementById('a_code'); if(el) el.value=code; try{ history.replaceState(null,'',location.pathname+location.hash); }catch(_){} }
   else renderAuth('login');
 }
+async function loadGoogleStatus(){ try{ googleOn=!!(await API.googleStatus()).enabled; }catch(_){ googleOn=false; } }
+start();

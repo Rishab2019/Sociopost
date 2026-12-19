@@ -11,6 +11,7 @@ import { LEGAL_PAGES, legalDetails, renderLegal } from "./lib/legal";
 import { apiLimiter } from "./middleware/rateLimit";
 import { errorHandler, notFound } from "./middleware/error";
 import { authRouter } from "./modules/auth/auth.routes";
+import { googleAuthRouter } from "./modules/auth/google.routes";
 import { accountsRouter } from "./modules/accounts/accounts.routes";
 import { postsRouter } from "./modules/posts/posts.routes";
 import { aiRouter } from "./modules/ai/ai.routes";
@@ -77,6 +78,7 @@ app.get("/api/health", (_req, res) => res.json({ ok: true, service: "sociopost",
 app.use("/api/track", trackRouter);
 
 app.use("/api", apiLimiter);
+app.use("/api/auth/google", googleAuthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/oauth", oauthRouter);
 app.use("/api/accounts", accountsRouter);
