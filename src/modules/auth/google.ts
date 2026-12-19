@@ -3,7 +3,7 @@
 //
 // Credentials come from env (never hardcoded):
 //   GOOGLE_SIGNIN_CLIENT_ID / GOOGLE_SIGNIN_CLIENT_SECRET
-// If those aren't set, the YouTube / Google Business client is reused:
+// If those aren't set, the YouTube client is reused:
 //   OAUTH_GOOGLE_CLIENT_ID / OAUTH_GOOGLE_CLIENT_SECRET
 // Either way, the Google Cloud OAuth client must list
 //   <APP_URL>/api/auth/google/callback

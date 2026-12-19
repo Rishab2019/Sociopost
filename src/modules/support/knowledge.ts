@@ -191,7 +191,7 @@ CONNECTING NETWORKS (Accounts page)
 - LINE: in the LINE Developers console, create a Messaging API channel and issue a long-lived channel access token (text posts only).
 - Medium: Medium no longer issues new integration tokens; someone who already has one (Settings > Security and apps > Integration tokens) can paste it.
 - X (Twitter): SocioPost does not provide X access. Customers create their own app at developer.x.com: sign up, create an app, set User authentication settings to Read and write, then on Keys and tokens copy the API Key and Secret and generate an Access Token and Secret, and paste all 4 in Accounts. X bills the customer directly for their posts.
-- Sign-in networks (Facebook, Instagram, Threads, LinkedIn, TikTok, YouTube, Google Business, Pinterest, Reddit, Tumblr, VK): the customer clicks Connect and signs in, once that network is switched on (see the live list below).
+- Sign-in networks (Facebook, Instagram, Threads, LinkedIn, TikTok, YouTube, Pinterest, Reddit, Tumblr, VK): the customer clicks Connect and signs in, once that network is switched on (see the live list below).
 - Snapchat has no public posting API.
 - Network rules SocioPost follows: X 280 characters, Bluesky 300, Instagram needs an image or video, TikTok and YouTube need a video, Pinterest needs an image.
 

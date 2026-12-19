@@ -74,7 +74,8 @@ async function main() {
     { key: "tg", name: "Telegram", authMethod: "bot_token", apiCost: "free" },
     { key: "bs", name: "Bluesky", authMethod: "oauth2", apiCost: "free" },
     { key: "ms", name: "Mastodon", authMethod: "oauth2", apiCost: "free" },
-    { key: "gb", name: "Google Business", authMethod: "oauth2", apiCost: "free" },
+    // Google Business was removed (Dec 2026). The row is kept, switched off, so old posts still load.
+    { key: "gb", name: "Google Business", authMethod: "oauth2", apiCost: "free", enabled: false },
     { key: "tu", name: "Tumblr", authMethod: "oauth2", apiCost: "free" },
     { key: "sn", name: "Snapchat", authMethod: "oauth2", apiCost: "paid", needsApproval: true },
     { key: "dc", name: "Discord", authMethod: "bot_token", apiCost: "free" },

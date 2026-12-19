@@ -452,7 +452,7 @@
 
 <script>
   document.getElementById("yr").textContent = new Date().getFullYear();
-  var platforms = ["X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Mastodon","Bluesky","Telegram","Pinterest","Reddit","Discord","WordPress","Tumblr","Medium","VK","LINE","Google Business","Snapchat"];
+  var platforms = ["X","Instagram","LinkedIn","Facebook","TikTok","YouTube","Threads","Mastodon","Bluesky","Telegram","Pinterest","Reddit","Discord","WordPress","Tumblr","Medium","VK","LINE","Snapchat"];
   document.getElementById("chips").innerHTML = platforms.map(function(p){return '<span class="chip"><span class="dot"></span>'+p+'</span>';}).join("");
 
   // Click tracking (sends events to GA4 when configured).

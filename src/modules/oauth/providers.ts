@@ -5,7 +5,7 @@
 // platform key (LI, TW, TK, PI, RD, TU, VK, TH, ...). A few networks share one
 // developer app, so they also read a shared name:
 //   Facebook + Instagram -> OAUTH_META_CLIENT_ID / OAUTH_META_CLIENT_SECRET
-//   YouTube + Google Business -> OAUTH_GOOGLE_CLIENT_ID / OAUTH_GOOGLE_CLIENT_SECRET
+//   YouTube -> OAUTH_GOOGLE_CLIENT_ID / OAUTH_GOOGLE_CLIENT_SECRET
 // The platform-specific name wins when both are set.
 
 export interface OAuthProviderConfig {
@@ -90,13 +90,6 @@ export const PROVIDERS: Record<string, BaseConfig> = {
     scopes: ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"],
     authExtra: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" },
     envKeys: ["YT", "GOOGLE"],
-  },
-  gb: {
-    authUrl: GOOGLE_AUTH,
-    tokenUrl: GOOGLE_TOKEN,
-    scopes: ["https://www.googleapis.com/auth/business.manage"],
-    authExtra: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" },
-    envKeys: ["GB", "GOOGLE"],
   },
   rd: {
     authUrl: "https://www.reddit.com/api/v1/authorize",
