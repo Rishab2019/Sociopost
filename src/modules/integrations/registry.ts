@@ -6,6 +6,9 @@ import { InstagramAdapter } from "./adapters/instagram";
 import { LineAdapter } from "./adapters/line";
 import { LinkedInAdapter } from "./adapters/linkedin";
 import { MastodonAdapter } from "./adapters/mastodon";
+import { PixelfedAdapter } from "./adapters/pixelfed";
+import { LemmyAdapter } from "./adapters/lemmy";
+import { NostrAdapter } from "./adapters/nostr";
 import { MediumAdapter } from "./adapters/medium";
 import { PinterestAdapter } from "./adapters/pinterest";
 import { RedditAdapter } from "./adapters/reddit";
@@ -35,6 +38,9 @@ const adapters: Record<string, PlatformAdapter> = {
   tg: TelegramAdapter,
   bs: BlueskyAdapter,
   ms: MastodonAdapter,
+  px: PixelfedAdapter,
+  lm: LemmyAdapter,
+  ns: NostrAdapter,
   tu: TumblrAdapter,
   dc: DiscordAdapter,
   vk: VkAdapter,

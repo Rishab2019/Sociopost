@@ -39,6 +39,7 @@ const API = (() => {
     accounts: () => req("GET", "/accounts"),
     connectManual: (b) => req("POST", "/accounts/connect", b),
     blueskyConnect: (b) => req("POST", "/accounts/bluesky/connect", b),
+    lemmyConnect: (b) => req("POST", "/accounts/lemmy/connect", b),
     accountDelete: (id) => req("DELETE", `/accounts/${id}`),
     oauthStart: (platform) => req("GET", `/oauth/${platform}/start`),
     oauthPending: (id) => req("GET", `/oauth/pending/${encodeURIComponent(id)}`),

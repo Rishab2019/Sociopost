@@ -76,6 +76,10 @@ async function main() {
     { key: "ms", name: "Mastodon", authMethod: "oauth2", apiCost: "free" },
     // Google Business was removed (Dec 2026). The row is kept, switched off, so old posts still load.
     { key: "gb", name: "Google Business", authMethod: "oauth2", apiCost: "free", enabled: false },
+    // Added Dec 2026 in place of Google Business. Open to every plan (no minPlanKey).
+    { key: "px", name: "Pixelfed", authMethod: "api_key", apiCost: "free" },
+    { key: "lm", name: "Lemmy", authMethod: "api_key", apiCost: "free" },
+    { key: "ns", name: "Nostr", authMethod: "api_key", apiCost: "free" },
     { key: "tu", name: "Tumblr", authMethod: "oauth2", apiCost: "free" },
     { key: "sn", name: "Snapchat", authMethod: "oauth2", apiCost: "paid", needsApproval: true },
     { key: "dc", name: "Discord", authMethod: "bot_token", apiCost: "free" },
