@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { encrypt } from "../../lib/crypto";
 import { AppError } from "../../middleware/error";
+import { isAdminWorkspace } from "../../lib/freePlan";
 
 export interface NewAccount {
   platformKey: string;
@@ -16,6 +17,8 @@ export interface NewAccount {
 
 /** How many more accounts this workspace may connect (Infinity when no entitlement row). */
 export async function remainingSlots(workspaceId: string): Promise<number> {
+  // Admins connect as many accounts as they like.
+  if (await isAdminWorkspace(workspaceId)) return Number.POSITIVE_INFINITY;
   const ent = await prisma.entitlement.findUnique({ where: { workspaceId } });
   if (!ent) return Number.POSITIVE_INFINITY;
   const count = await prisma.socialAccount.count({ where: { workspaceId } });

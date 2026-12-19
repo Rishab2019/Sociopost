@@ -3,6 +3,7 @@ import { z } from "zod";
 import { randomToken } from "../../lib/crypto";
 import { prisma } from "../../lib/prisma";
 import { checkLibraryRoom } from "../../lib/libraryRoom";
+import { isAdminWorkspace } from "../../lib/freePlan";
 import { presignUpload, presignDownload, deleteObject, storageEnabled } from "../../lib/storage";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
@@ -25,7 +26,15 @@ async function libraryQuota(workspaceId: string) {
   const limit = ent?.storedMedia ?? 0;
   const bytesLimit = (ent?.storageMb ?? 0) * 1024 * 1024;
   const bytesUsed = bytesAgg._sum.bytes ?? 0;
+  // Admins keep as many images as they like: no count or space cap.
+  if (await isAdminWorkspace(workspaceId)) {
+    return {
+      lifetime: false, unlimited: true, limit: Number.MAX_SAFE_INTEGER, used: countUsed, remaining: Number.MAX_SAFE_INTEGER,
+      bytesLimit: 0, bytesUsed, mbLimit: 0, mbUsed: Math.round((bytesUsed / (1024 * 1024)) * 10) / 10,
+    };
+  }
   return {
+    unlimited: false,
     lifetime: !!ws?.ltdTierId,
     limit,
     used: countUsed,

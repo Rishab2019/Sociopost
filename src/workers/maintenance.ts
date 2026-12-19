@@ -90,11 +90,12 @@ export async function expireDrafts(now = new Date()) {
   const cutoff = new Date(now.getTime() - 864e5); // no plan keeps drafts less than a day
   const candidates = await prisma.post.findMany({
     where: { status: "draft", updatedAt: { lt: cutoff }, destinations: { every: { status: "DRAFT" } } },
-    select: { id: true, updatedAt: true, workspace: { select: { plan: { select: { key: true } }, ltdTier: { select: { key: true } } } } },
+    select: { id: true, updatedAt: true, workspace: { select: { plan: { select: { key: true } }, ltdTier: { select: { key: true } }, members: { where: { user: { role: "ADMIN" } }, select: { userId: true }, take: 1 } } } },
     orderBy: { updatedAt: "asc" },
     take: 500,
   });
-  const expired = candidates.filter((p) => isDraftExpired(p.updatedAt, draftRetentionDays(p.workspace?.plan?.key, p.workspace?.ltdTier?.key), now));
+  // Admin workspaces keep drafts until they're deleted, like the top plans.
+  const expired = candidates.filter((p) => !p.workspace?.members?.length && isDraftExpired(p.updatedAt, draftRetentionDays(p.workspace?.plan?.key, p.workspace?.ltdTier?.key), now));
   if (!expired.length) return;
   const ids = expired.map((p) => p.id);
   // Destinations go with their post (onDelete: Cascade). Re-checking status and age

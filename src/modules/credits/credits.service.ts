@@ -34,8 +34,13 @@ async function walletFor(workspaceId: string, tx: any = prisma) {
   return w;
 }
 
+// Site admins use everything free and unmetered: no allowance is checked or
+// spent for an admin workspace, so nothing ever hits a limit or an upgrade prompt.
+const ADMIN_RESERVATION = "admin-unmetered";
+
 export async function getBalances(workspaceId: string) {
   const w = await walletFor(workspaceId);
+  const admin = await isAdminWorkspace(workspaceId);
   const ent = await prisma.entitlement.findUnique({ where: { workspaceId }, select: { maxPostChars: true, maxAccountsPerPost: true } });
   const keyRows = await prisma.aiKey.findMany({ where: { workspaceId }, select: { provider: true } });
   const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { plan: { select: { key: true } }, ltdTier: { select: { key: true } } } });
@@ -48,15 +53,17 @@ export async function getBalances(workspaceId: string) {
   const activeText = byok.anthropic ? "anthropic" : byok.openai ? "openai" : byok.google ? "google" : null;
   const activeImage = byok.openai ? "openai" : byok.google ? "google" : null;
   return {
-    maxPostChars: ent?.maxPostChars ?? 0,
+    // True for a site admin's workspace: everything is free and unlimited.
+    unlimited: admin,
+    maxPostChars: admin ? 0 : ent?.maxPostChars ?? 0,
     // Social accounts one post can go to at once on this plan.
-    maxAccountsPerPost: (await isAdminWorkspace(workspaceId)) ? 100000 : ent?.maxAccountsPerPost ?? 20,
+    maxAccountsPerPost: admin ? 100000 : ent?.maxAccountsPerPost ?? 20,
     // Plan key ("free", "solo", ...) or the lifetime tier key; null when neither is set.
     planKey: ws?.plan?.key ?? ws?.ltdTier?.key ?? null,
     // Free publishes now only (no AI, scheduling or library). Same check the API uses.
     isFree: await isFreePlan(workspaceId),
     // Days a draft is kept after its last save on this plan; null = until the user deletes it.
-    draftRetentionDays: draftRetentionDays(ws?.plan?.key, ws?.ltdTier?.key),
+    draftRetentionDays: admin ? null : draftRetentionDays(ws?.plan?.key, ws?.ltdTier?.key),
     // When a provider's own key is connected, it takes over (unmetered) once the
     // included allowance for that kind runs out.
     byok,
@@ -79,6 +86,7 @@ export async function getBalances(workspaceId: string) {
 /** Consume one adaptive (multi-platform) campaign. Throws 402 when the plan's
  *  monthly adaptive-post allowance is spent — the "upgrade for more" trigger. */
 export async function consumeAdaptive(workspaceId: string, actor: string) {
+  if (await isAdminWorkspace(workspaceId)) return;
   return prisma.$transaction(async (tx) => {
     const w = await walletFor(workspaceId, tx);
     if (w.adaptiveRemaining < 1) throw new AppError(402, "Adaptive post limit reached");
@@ -93,6 +101,8 @@ export async function consumeAdaptive(workspaceId: string, actor: string) {
  *  Throws 402 if that tier's allowance is exhausted. */
 export async function reserveText(workspaceId: string, est: TextResources, actor: string, tier: TextTier = "economy") {
   const F = textFields(tier);
+  // Admin: nothing is held, so finalize/release find no reservation and do nothing.
+  if (await isAdminWorkspace(workspaceId)) return { reservationId: ADMIN_RESERVATION, walletId: "" };
   return prisma.$transaction(async (tx) => {
     const w = await walletFor(workspaceId, tx);
     if ((w as any)[F.inRem] < est.textIn || (w as any)[F.outRem] < est.textOut) {
@@ -164,6 +174,7 @@ export async function releaseText(reservationId: string, est: TextResources, act
 
 /** Consume image credits (economy or advanced). Throws 402 when exhausted. */
 export async function consumeImage(workspaceId: string, tier: "economy" | "advanced", count: number, actor: string) {
+  if (await isAdminWorkspace(workspaceId)) return;
   return prisma.$transaction(async (tx) => {
     const w = await walletFor(workspaceId, tx);
     const field = tier === "advanced" ? "advancedImages" : "economyImages";
@@ -177,6 +188,7 @@ export async function consumeImage(workspaceId: string, tier: "economy" | "advan
 
 /** Consume publishing destination units (one per account in a campaign). */
 export async function consumeUnits(workspaceId: string, count: number, actor: string) {
+  if (await isAdminWorkspace(workspaceId)) return;
   return prisma.$transaction(async (tx) => {
     const w = await walletFor(workspaceId, tx);
     if (w.unitsRemaining < count) throw new AppError(402, "Monthly publishing limit reached");

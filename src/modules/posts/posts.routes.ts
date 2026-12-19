@@ -87,7 +87,7 @@ postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
     // Per-post text cap: one post can't drain the whole month's text allowance.
     // The limit is the workspace's plan entitlement (admin-configurable). 0 = unlimited.
     const ent = await prisma.entitlement.findUnique({ where: { workspaceId: req.workspaceId! }, select: { maxPostChars: true } });
-    const limit = ent?.maxPostChars ?? 0;
+    const limit = (await isAdminWorkspace(req.workspaceId!)) ? 0 : ent?.maxPostChars ?? 0;
     if (limit > 0) {
       // Check the text that actually goes out per destination (variant, else shared).
       const outgoing = b.destinations.map((d) => (d.text && d.text.trim() ? d.text : b.sharedText) || "");
