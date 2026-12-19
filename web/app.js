@@ -305,7 +305,7 @@ function Dashboard(){
   const conn=state.accounts.filter(a=>a.status==='connected');
   return Topbar('Dashboard',`<button class="btn btn-primary btn-sm" onclick="newPost()">${ic('edit','ico-sm')} New post</button>`)+`
   <div class="content"><div class="wrap">
-    <div class="note mb3">${ic('globe')}<span><b>Live now:</b> Bluesky, Mastodon, Telegram, Discord, WordPress & LINE publish for real. Connect them under Accounts — more networks activate as approvals land.</span></div>
+    <div class="note mb3">${ic('globe')}<span><b>Live now:</b> ${(()=>{const n=PLATS.filter(k=>platReady(k)).map(platName);return n.length?n.slice(0,-1).join(', ')+(n.length>1?' & ':'')+n.slice(-1)+' publish for real.':'Connect a network to publish for real.';})()} Connect them under Accounts — more networks activate as approvals land.</span></div>
     ${PageHead(`Good ${hr<12?'morning':hr<18?'afternoon':'evening'}, ${name}`,`${sched.length} scheduled · ${fail.length?fail.length+' need a look':'nothing stuck'}.`)}
     <div class="stat-row">
       ${[['at','Accounts',conn.length,'accounts'],['clock','Scheduled',sched.length,'scheduled'],['checkCircle','Published',pub.length,'scheduled'],['alert','Failed',fail.length,'scheduled'],['bolt','AI posts left',cv.adaptive,'ai-text']].map(([i,l,v,pg])=>`<div class="stat" style="cursor:pointer" onclick="navigate('${pg}')"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${v}</div></div>`).join('')}

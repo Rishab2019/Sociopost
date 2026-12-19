@@ -214,7 +214,7 @@
 <div class="logos-strip" id="platforms">
   <div class="lab">Built for every network your audience is on</div>
   <div class="logos-grid" id="logos"></div>
-  <div class="logos-note"><span class="live-dot"></span>Live today on Mastodon, Bluesky, Telegram, Discord, WordPress and LINE. The rest switch on as each network approves us.</div>
+  <div class="logos-note" id="logosNote"><span class="live-dot"></span>Live today on Mastodon, Pixelfed, Lemmy, Nostr, Bluesky, Telegram, Discord, WordPress and LINE. The rest switch on as each network approves us.</div>
 </div>
 
 <div class="sec" id="features">
@@ -376,7 +376,7 @@ const BRAND = {
 };
 const PLATS = ['ig','fb','li','tw','pi','tk','yt','th','rd','tg','bs','ms','px','lm','ns','tu','sn','dc','vk','ln','md','wp'];
 function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span class="${cls}" title="${b.name}" style="background:${b.bg}">${b.svg}</span>`; }
-  const LIVE = new Set(['ms','bs','tg','dc','wp','ln']);
+  let LIVE = new Set(['ms','px','lm','ns','bs','tg','dc','wp','ln']);
   const brandHtml = `<span class="logo-mark">${ic('send')}</span><span class="logo-word">SocioPost</span>`;
   document.getElementById('brandTop').innerHTML = brandHtml;
   document.getElementById('brandFoot').innerHTML = brandHtml;
@@ -404,15 +404,29 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
           </div>
           <span class="badge ${st==='Scheduled'?'b-pos':'b-accent'}"><span class="dot"></span>${st}</span>
         </div>`).join('')}
-      <div class="mock-row" style="border-style:dashed;color:var(--ink-3);justify-content:center;font-size:12.5px">${ic('plus','ico-sm')} 17 more networks</div>
+      <div class="mock-row" style="border-style:dashed;color:var(--ink-3);justify-content:center;font-size:12.5px">${ic('plus','ico-sm')} ${PLATS.length-3} more networks</div>
     </div>`;
 
-  // Platforms strip; a green dot marks the networks that publish today.
-  document.getElementById('logos').innerHTML = PLATS.map(p => {
-    const b = BRAND[p]; if (!b) return '';
-    const live = LIVE.has(p);
-    return `<span class="pl pl-lg${live?' live':''}" title="${b.name}${live?' · live now':' · coming soon'}" style="background:${b.bg}">${b.svg}</span>`;
-  }).join('');
+  // Platforms strip; a green dot marks the networks that publish today. The server
+  // says which ones are switched on, so the strip stays right as keys are added.
+  const drawLogos = () => {
+    document.getElementById('logos').innerHTML = PLATS.map(p => {
+      const b = BRAND[p]; if (!b) return '';
+      const live = LIVE.has(p);
+      return `<span class="pl pl-lg${live?' live':''}" title="${b.name}${live?' · live now':' · coming soon'}" style="background:${b.bg}">${b.svg}</span>`;
+    }).join('');
+  };
+  drawLogos();
+  fetch('/api/accounts/platforms').then(r => r.ok ? r.json() : null).then(list => {
+    if (!Array.isArray(list)) return;
+    const ready = list.filter(p => p.ready && BRAND[p.key]).map(p => p.key);
+    if (!ready.length) return;
+    LIVE = new Set(ready);
+    drawLogos();
+    const names = PLATS.filter(k => LIVE.has(k)).map(k => BRAND[k].name);
+    const note = document.getElementById('logosNote');
+    if (note) note.innerHTML = `<span class="live-dot"></span>Live today on ${names.slice(0,-1).join(', ')}${names.length>1?' and ':''}${names.slice(-1)}. The rest switch on as each network approves us.`;
+  }).catch(() => {});
 
   // Features.
   document.getElementById('feats').innerHTML = [
