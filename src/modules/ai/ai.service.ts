@@ -1,5 +1,5 @@
 import { prisma } from "../../lib/prisma";
-import { isFreePlan } from "../../lib/freePlan";
+import { isAdminWorkspace, isFreePlan } from "../../lib/freePlan";
 import { AppError } from "../../middleware/error";
 import * as credits from "../credits/credits.service";
 import { getWorkspaceKeys } from "./byok.service";
@@ -52,7 +52,8 @@ export async function generateText(params: {
   const ctx = { workspaceId, userId, prompt, system };
 
   const ent = await prisma.entitlement.findUnique({ where: { workspaceId } });
-  const premiumAllowed = !!ent?.premiumModels;
+  // Admins get premium AI too, free.
+  const premiumAllowed = !!ent?.premiumModels || (await isAdminWorkspace(workspaceId));
   const wantPremium = params.tier === "premium";
   // The tier drawn from the included allowance: premium only if the plan has it.
   const effTier: "economy" | "premium" = wantPremium && premiumAllowed ? "premium" : "economy";
@@ -157,8 +158,8 @@ export async function generateImage(params: {
     });
     return { url: result.url, model: model.modelKey };
   } catch (err) {
-    // Refund the image credit since no billable image was produced.
-    await credits.grant(workspaceId, tier === "advanced" ? { advancedImages: 1 } : { economyImages: 1 }, "grant", "system:refund");
+    // Refund the image credit since no billable image was produced (admins spent none).
+    if (!(await isAdminWorkspace(workspaceId))) await credits.grant(workspaceId, tier === "advanced" ? { advancedImages: 1 } : { economyImages: 1 }, "grant", "system:refund");
     throw err;
   }
 }

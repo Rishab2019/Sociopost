@@ -34,7 +34,8 @@ async function main() {
   // Admin = unlimited: bump every workspace the admin owns to huge allowances so
   // nothing is ever gated or charged for them. Runs each deploy (idempotent).
   const BIG = 1_000_000;
-  const adminWs = await db.workspaceMember.findMany({ where: { userId: admin.id }, select: { workspaceId: true } });
+  // Every site admin's workspaces (the main admin and anyone in ADMIN_EMAILS).
+  const adminWs = await db.workspaceMember.findMany({ where: { user: { role: Role.ADMIN } }, select: { workspaceId: true } });
   for (const m of adminWs) {
     await db.entitlement.updateMany({
       where: { workspaceId: m.workspaceId },

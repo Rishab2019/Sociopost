@@ -170,13 +170,19 @@ async function loadData(){
   const conn=state.accounts.filter(a=>a.status==='connected').map(a=>a.id);
   state.composeAccounts=conn.length?capSel(conn):[];
 }
-function creditVals(){ const c=state.credits||{}; return {
-  adaptive: c.adaptiveRemaining!=null?c.adaptiveRemaining:'–',
+// Site admins use everything free and unlimited (server sends credits.unlimited).
+function isUnlimited(){ return !!(state.credits&&state.credits.unlimited); }
+function creditVals(){ const c=state.credits||{}; const u=isUnlimited(); return {
+  unl: u,
+  adaptive: u?'Unlimited':(c.adaptiveRemaining!=null?c.adaptiveRemaining:'–'),
   textK: Math.round(Number(c.textOutRemaining||0)/1000),
-  prem: Number(c.premiumTextOutRemaining||0),
+  prem: u?1:Number(c.premiumTextOutRemaining||0),
   eco: c.economyImages!=null?c.economyImages:0,
   adv: c.advancedImages!=null?c.advancedImages:0,
 };}
+// Image model to use: admins pick it on the AI Images page (cheaper one by default);
+// everyone else uses the advanced one while they have advanced credits.
+function imgTier(){ const cv=creditVals(); if(cv.unl){ const b=document.getElementById('img_adv'); return b&&b.checked?'advanced':'economy'; } return cv.adv>0?'advanced':'economy'; }
 
 // ---------- navigation ----------
 function navigate(p){ state.page=p; state.sidebarOpen=false; render(); const c=document.querySelector('.content'); if(c)c.scrollTop=0; try{ if(window.spPageview)window.spPageview('/app#'+p); }catch(_){} }
@@ -278,7 +284,7 @@ function Sidebar(){
     <div class="sidebar-foot">
       <div style="padding:9px 10px 11px;border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:8px">
         <div class="flex ac" style="justify-content:space-between;margin-bottom:4px"><span class="txs fsb muted" style="display:flex;align-items:center;gap:6px">${ic('bolt','ico-sm')} AI posts left</span><span class="txs mono fb">${cv.adaptive}</span></div>
-        <div class="txs muted3">${cv.textK}k text tokens · ${cv.eco+cv.adv} image credits</div>
+        <div class="txs muted3">${cv.unl?'Admin: AI text and images are unlimited':`${cv.textK}k text tokens · ${cv.eco+cv.adv} image credits`}</div>
       </div>
       <div class="user-chip" onclick="navigate('profile')">
         <span class="avatar">${esc((state.user&&state.user.name||'U')[0]).toUpperCase()}</span>
@@ -430,9 +436,9 @@ function Compose(){
     </div>
   </div></div>`;
 }
-function planCap(){ const c=state.credits||{}; return Number(c.maxPostChars)||0; }
+function planCap(){ const c=state.credits||{}; return isUnlimited()?0:(Number(c.maxPostChars)||0); }
 // Social accounts one post can go to at once on this plan.
-function perPostCap(){ const c=state.credits||{}; return Number(c.maxAccountsPerPost)||20; }
+function perPostCap(){ const c=state.credits||{}; return isUnlimited()?100000:(Number(c.maxAccountsPerPost)||20); }
 function capSel(ids){ return ids.slice(0, perPostCap()); }
 function ccPlan(n){ const cap=planCap(); if(!cap)return ''; const cls=n>cap?'danger':n>cap*0.9?'warn':''; return `  ·  <span class="${cls}">Plan ${n}/${cap} characters</span>`; }
 function ccText(target,t){ const n=(t||'').length; if(target==='all'){ const ps=[...new Set(state.composeAccounts.map(id=>{const a=accById(id);return a&&a.p;}).filter(Boolean))]; return ps.map(p=>{const L=LIMITS[p]||3000,cls=n>L?'danger':n>L*0.9?'warn':'';return `<span class="${cls}">${platName(p)} ${n}/${L}</span>`;}).join('  ·  ')+ccPlan(n); } const a=accById(target); const L=LIMITS[a?a.p:'ig']||3000,cls=n>L?'danger':n>L*0.9?'warn':''; return `<span class="${cls}">${a?esc(a.name):''} ${n}/${L}</span>`+ccPlan(n); }
@@ -473,7 +479,7 @@ async function uploadBlob(blob, filename, kind, transient=true){
 async function onUploadMedia(input){ const f=input.files&&input.files[0]; if(!f)return; if(!/^image\//.test(f.type)){input.value='';return toast('Images only','Pick an image file.','warning');}
   await guard(async()=>{ const webp=await compressImage(f); const name=(f.name||'upload').replace(/\.[^.]+$/,'')+'.webp'; const m=await uploadBlob(webp, name, 'image'); state.composeMedia.push(m); toast('Added','Image attached (optimized).','success'); render(); }); input.value=''; }
 async function composeGenImage(){ const el=document.getElementById('cm_prompt'); const p=(el&&el.value||'').trim(); if(!p)return toast('Describe it','Type what the image should show.','warning');
-  await guard(async()=>{ const tier=(creditVals().adv>0)?'advanced':'economy'; toast('Generating',tier==='advanced'?'Creating with Nano Banana 2…':'Creating your image…','info');
+  await guard(async()=>{ const tier=imgTier(); toast('Generating',tier==='advanced'?'Creating with Nano Banana 2…':'Creating your image…','info');
     const r=await API.aiImage({prompt:p, tier}); const webp=await compressImage(r.url,1600,0.85); const m=await uploadBlob(webp,'ai-image.webp','image'); state.composeMedia.push(m); state.credits=await API.aiCredits(); toast('Added','AI image attached (optimized).','success'); render(); }); }
 function removeMedia(key){ state.composeMedia=state.composeMedia.filter(m=>m.key!==key); render(); }
 function editDraft(id){ const p=(state.posts||[]).find(x=>String(x.id)===String(id)); if(!p)return;
@@ -534,7 +540,7 @@ function ReviewModal(){ const action=state.reviewAction; const accs=state.compos
 // ---------- AI ----------
 function AIText(){ const cv=creditVals(); const link=state.aiMode==='link'; return Topbar('AI Content')+`
   <div class="content"><div class="wrap">
-    ${PageHead('AI Content','Draft with Claude, ChatGPT or Gemini for a network and tone, then send it to the composer.',`<span class="badge ${byokStatus().byokText?'b-pos':'b-accent'}"><span class="dot"></span>${byokBadgeText('text')||cv.textK+'k tokens left'}</span>`)}
+    ${PageHead('AI Content','Draft with Claude, ChatGPT or Gemini for a network and tone, then send it to the composer.',`<span class="badge ${byokStatus().byokText?'b-pos':'b-accent'}"><span class="dot"></span>${cv.unl?'Unlimited':byokBadgeText('text')||cv.textK+'k tokens left'}</span>`)}
     ${freeNoText()?`<div class="note mb3">${ic('info')}<span>AI writing comes with paid plans. You can still write and publish your own posts. <a onclick="showUpgrade('Upgrade to write posts with AI')" style="color:var(--accent-ink);font-weight:600">See plans →</a> Or connect your own Claude, ChatGPT or Gemini key below.</span></div>`:''}
     ${byokGroup('text')}
     <div class="g-5-7">
@@ -608,17 +614,18 @@ async function byokSave(provider,cap){ const el=document.getElementById('byok_'+
 async function byokRemove(provider){ await guard(async()=>{ await API.aiKeyRemove(provider); state.credits=await API.aiCredits(); toast('Disconnected','Your key was removed.','info'); render(); }); }
 
 // Free has no included AI images; uploads still work. True when on Free with none left and no own image key.
-function isFree(){ const c=state.credits||{}; return typeof c.isFree==='boolean'?c.isFree:(!c.planKey||c.planKey==='free'); }
+function isFree(){ const c=state.credits||{}; if(isUnlimited())return false; return typeof c.isFree==='boolean'?c.isFree:(!c.planKey||c.planKey==='free'); }
 function freeNoText(){ const c=state.credits||{}; return isFree() && Number(c.textInRemaining||0)===0 && Number(c.textOutRemaining||0)===0 && !byokStatus().byokText; }
 function freeNoImages(){ const c=state.credits||{}, cv=creditVals(); return isFree() && (cv.eco+cv.adv)===0 && !byokStatus().byokImage; }
 function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
   <div class="content"><div class="wrap">
-    ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge ${byokStatus().byokImage?'b-pos':'b-accent'}"><span class="dot"></span>${byokBadgeText('image')||(cv.eco+cv.adv)+' image credits'}</span>`)}
+    ${PageHead('AI Images','Generate on-brand visuals for your posts.',`<span class="badge ${byokStatus().byokImage?'b-pos':'b-accent'}"><span class="dot"></span>${cv.unl?'Unlimited':byokBadgeText('image')||(cv.eco+cv.adv)+' image credits'}</span>`)}
     ${freeNoImages()?`<div class="note mb3">${ic('info')}<span>AI images come with paid plans. You can still upload your own images to any post. <a onclick="showUpgrade('Upgrade to make AI images')" style="color:var(--accent-ink);font-weight:600">See plans →</a> Or connect your own ChatGPT or Gemini key below.</span></div>`:''}
     ${byokGroup('image')}
     <div class="g-5-7">
       <div class="card"><div class="section-row">${ic('image','ico-sm')}<span class="card-title">Describe it</span></div>
         <div class="fg"><label class="fl">Prompt</label><textarea id="img_prompt" style="min-height:92px" placeholder="A minimal editorial flat-lay on a warm desk in morning light">A minimal editorial flat-lay: laptop and notebook on a warm desk in soft morning light.</textarea></div>
+        ${cv.unl?`<label class="flex ac gap2 tsm muted" style="margin-bottom:14px;cursor:pointer"><input type="checkbox" id="img_adv" style="width:auto;margin:0"> Use the advanced model (Nano Banana 2)</label>`:''}
         <button class="btn btn-primary btn-full btn-lg" onclick="genImage()">${ic('wand','ico-sm')} Generate</button></div>
       <div class="card">${state.genImg?`<img src="${state.genImg}" style="width:100%;border-radius:var(--r-sm);border:1px solid var(--line)"><div class="chips mt3"><button class="btn btn-secondary btn-sm" onclick="genImage()">${ic('refresh','ico-sm')} Regenerate</button></div><div class="flex gap2 mt3" style="padding-top:15px;border-top:1px solid var(--line)"><button class="btn btn-primary" onclick="imageToCompose()" ${state.imgBusy?'disabled':''}>${state.imgBusy?'<span class="spin"></span> Adding…':`${ic('send','ico-sm')} Use in post`}</button></div>`:comingSoon('image','Your image appears here','Describe what you want and generate.')}</div>
     </div>
@@ -627,7 +634,7 @@ function AIImage(){ const cv=creditVals(); return Topbar('AI Images')+`
 async function imageToCompose(){ if(!state.genImg||state.imgBusy)return; state.imgBusy=true; render();
   await guard(async()=>{ const webp=await compressImage(state.genImg,1600,0.85); const m=await uploadBlob(webp,'ai-image.webp','image'); state.composeMedia.push(m); navigate('compose'); toast('Added','AI image attached to your post.','success'); });
   state.imgBusy=false; render(); }
-async function genImage(){ await guard(async()=>{ const tier=(creditVals().adv>0)?'advanced':'economy'; toast('Generating',tier==='advanced'?'Creating with Nano Banana 2…':'Creating your image…','info'); const r=await API.aiImage({prompt:(document.getElementById('img_prompt').value||'').trim(), tier}); state.genImg=r.url; state.credits=await API.aiCredits(); render(); }); }
+async function genImage(){ await guard(async()=>{ const tier=imgTier(); toast('Generating',tier==='advanced'?'Creating with Nano Banana 2…':'Creating your image…','info'); const r=await API.aiImage({prompt:(document.getElementById('img_prompt').value||'').trim(), tier}); state.genImg=r.url; state.credits=await API.aiCredits(); render(); }); }
 
 // ---------- calendar / queue ----------
 function Calendar(){
@@ -646,7 +653,7 @@ function Calendar(){
   </div></div>`;
 }
 // Draft retention comes from the plan (server: src/lib/draftRetention.ts). null = kept until deleted.
-function draftDays(){ const d=(state.credits||{}).draftRetentionDays; return (typeof d==='number'&&d>0)?d:null; }
+function draftDays(){ if(isUnlimited())return null; const d=(state.credits||{}).draftRetentionDays; return (typeof d==='number'&&d>0)?d:null; }
 function draftExpiry(p){ const d=draftDays(); return d&&p.savedAt?new Date(p.savedAt.getTime()+d*864e5):null; }
 function draftRetentionNote(){ const d=draftDays(); return `<div class="note mb3">${ic('info')}<span>${d?`On your plan, drafts and their images are kept for ${d} days after you last save them. Upgrade your plan to keep drafts until you delete them.`:'Your drafts stay until you delete them.'}</span></div>`; }
 function Scheduled(){
@@ -683,15 +690,15 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
       <div class="flex ac gap3 mb3"><span class="avatar avatar-lg">${esc((state.user&&state.user.name||'U')[0]).toUpperCase()}</span><div><div class="fb">${esc(state.user&&state.user.name||'')}</div><div class="muted tsm">${esc(state.user&&state.user.email||'')}</div></div></div>
       <button class="btn btn-secondary" onclick="logout()">${ic('logout','ico-sm')} Log out</button>
     </div>`
-    :`<div class="card mb3" style="max-width:560px"><div class="section-row">${ic('card','ico-sm')}<span class="card-title">Your allowances</span></div>
+    :`<div class="card mb3" style="max-width:560px"><div class="section-row">${ic('card','ico-sm')}<span class="card-title">Your allowances</span>${isUnlimited()?`<span class="badge b-pos" style="margin-left:auto"><span class="dot"></span>Admin · unlimited</span>`:''}</div>
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI posts left</span><span class="tsm mono fb">${cv.adaptive}</span></div>
-      <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI text tokens</span><span class="tsm mono fb">${cv.textK}k</span></div>
-      <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">Image credits</span><span class="tsm mono fb">${cv.eco} eco · ${cv.adv} adv</span></div>
+      <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI text tokens</span><span class="tsm mono fb">${cv.unl?'Unlimited':cv.textK+'k'}</span></div>
+      <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">Image credits</span><span class="tsm mono fb">${cv.unl?'Unlimited':`${cv.eco} eco · ${cv.adv} adv`}</span></div>
     </div>
     <div class="card" style="max-width:560px"><div class="section-row">${ic('layers','ico-sm')}<span class="card-title">Plans</span></div>
       ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom||p.adaptivePosts>=100000?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
       <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan to get?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
-      ${state.payCfg&&state.payCfg.paymentsEnabled?`<div class="flex ac gap2 mt3"><button class="btn btn-primary btn-sm" onclick="showUpgrade('Choose a plan')">${ic('bolt','ico-sm')} Upgrade</button><button class="btn btn-secondary btn-sm" onclick="redeemInApp()">${ic('gift','ico-sm')} Redeem a code</button></div>`:`<div class="note mt3">${ic('info')}<span>Billing opens at launch. Redeem an AppSumo code any time from the login screen.</span></div>`}
+      ${isUnlimited()?`<div class="note mt3">${ic('info')}<span>You're an admin, so everything in SocioPost is free and unlimited for you. Nothing to buy.</span></div>`:state.payCfg&&state.payCfg.paymentsEnabled?`<div class="flex ac gap2 mt3"><button class="btn btn-primary btn-sm" onclick="showUpgrade('Choose a plan')">${ic('bolt','ico-sm')} Upgrade</button><button class="btn btn-secondary btn-sm" onclick="redeemInApp()">${ic('gift','ico-sm')} Redeem a code</button></div>`:`<div class="note mt3">${ic('info')}<span>Billing opens at launch. Redeem an AppSumo code any time from the login screen.</span></div>`}
     </div>`}
   </div></div>`;
 }
@@ -701,9 +708,10 @@ function Media(){ return Topbar('Media')+`<div class="content"><div class="wrap"
 async function loadMedia(){ const box=document.getElementById('media_body'); if(!box)return;
   let d; try{ d=await API.library(); }catch(e){ box.innerHTML=comingSoon('folder','Couldn\'t load your library',e.message||''); return; }
   const q=(d&&d.quota)||{}; const items=(d&&d.items)||[]; state.library=items;
-  if(!q.limit){ box.innerHTML=comingSoon('folder','No media library on this plan','You can still upload images straight into a post on the Compose screen. Upgrade to keep images for reuse.'); return; }
+  if(!q.limit&&!q.unlimited){ box.innerHTML=comingSoon('folder','No media library on this plan','You can still upload images straight into a post on the Compose screen. Upgrade to keep images for reuse.'); return; }
   const space=q.mbLimit?` · ${q.mbUsed||0} of ${q.mbLimit} MB`:'';
-  box.innerHTML=`<div class="flex ac mb3" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="tsm muted">${q.used||0} of ${q.limit} images saved${space}</span>
+  const usage=q.unlimited?`${q.used||0} images saved · ${q.mbUsed||0} MB · unlimited space`:`${q.used||0} of ${q.limit} images saved${space}`;
+  box.innerHTML=`<div class="flex ac mb3" style="justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="tsm muted">${usage}</span>
     <label class="btn btn-primary btn-sm" style="cursor:pointer">${ic('image','ico-sm')} Upload to library<input type="file" accept="image/*" style="display:none" onchange="onLibraryUpload(this)"></label></div>
     ${items.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px">${items.map(m=>`<div class="card" style="padding:8px">${m.kind==='video'?`<video src="${m.url}" style="width:100%;height:120px;object-fit:cover;border-radius:8px"></video>`:`<img src="${m.url}" style="width:100%;height:120px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`}
       <div class="chips mt3" style="gap:6px"><button class="btn btn-secondary btn-sm" onclick="useLibraryItem('${m.id}')">Use in post</button><button class="btn btn-secondary btn-sm" onclick="deleteLibraryItem('${m.id}')">Delete</button></div></div>`).join('')}</div>`
@@ -850,7 +858,7 @@ async function doPick(){ if(!pickData||!pickData.sel.size)return; await guard(as
 function contactUs(){ try{ window.open('/#contact','_blank'); }catch(e){ window.location.href='/#contact'; } }
 let upgradeMsg='';
 let upgradeInterval='monthly';
-function showUpgrade(msg){ upgradeMsg=msg||'Upgrade to continue'; state.modal='upgrade'; renderModal(); }
+function showUpgrade(msg){ if(isUnlimited()){ toast('Not available right now', msg||'Please try again.','warning'); return; } upgradeMsg=msg||'Upgrade to continue'; state.modal='upgrade'; renderModal(); }
 function setUpgradeInterval(i){ upgradeInterval=i; renderModal(); }
 function planPrice(p,interval){ return interval==='annual'&&p.annualPrice>0?p.annualPrice:p.monthlyPrice; }
 function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); const live=!!state.payCfg.paymentsEnabled; const hasAnnual=paid.some(p=>p.annualPrice>0); const iv=hasAnnual?upgradeInterval:'monthly'; return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
