@@ -403,6 +403,7 @@ function Compose(){
           ${connAccts().length?acctSelector():`<p class="muted tsm">Connect an account under Accounts first.</p>`}
           <div class="txs muted3 mt2">${sel.length} destination${sel.length!==1?'s':''} · one publishing job per account.</div></div>
         <div class="card mb3"><div class="card-head"><span class="card-title">Content</span><span class="flex gap2"><button class="btn btn-ghost btn-sm" onclick="state.aiMode='link';navigate('ai-text')">${ic('link','ico-sm')} From a link</button><button class="btn btn-ghost btn-sm" onclick="state.aiMode='topic';navigate('ai-text')">${ic('spark','ico-sm')} Write with AI</button></span></div>
+          ${sel.length?`<div class="flex ac gap2 mb3 wrap-f"><button class="btn btn-secondary btn-sm" onclick="adaptAll()" ${state.adaptBusy?'disabled':''}>${state.adaptBusy?'<span class="spin"></span> Adapting…':`${ic('wand','ico-sm')} Adapt for each network`}</button><span class="txs muted3">AI rewrites the shared caption to fit each network's length and style. Uses one AI post per network.</span></div>`:''}
           <div class="chips mb3" style="gap:6px">
             <button class="ptoggle ${target==='all'?'on':''}" onclick="setComposeTarget('all')">${ic('layers','ico-sm')} All accounts</button>
             ${sel.map(id=>{const a=accById(id);return a?`<button class="ptoggle ${String(target)===String(id)?'on':''}" onclick="setComposeTarget('${id}')">${plat(a.p,'pl-xs')} <span class="trunc" style="max-width:90px">${esc(a.name)}</span>${state.variants[id]!=null?' <span style="color:var(--accent)">•</span>':''}</button>`:'';}).join('')}
@@ -443,6 +444,18 @@ function capSel(ids){ return ids.slice(0, perPostCap()); }
 function ccPlan(n){ const cap=planCap(); if(!cap)return ''; const cls=n>cap?'danger':n>cap*0.9?'warn':''; return `  ·  <span class="${cls}">Plan ${n}/${cap} characters</span>`; }
 function ccText(target,t){ const n=(t||'').length; if(target==='all'){ const ps=[...new Set(state.composeAccounts.map(id=>{const a=accById(id);return a&&a.p;}).filter(Boolean))]; return ps.map(p=>{const L=LIMITS[p]||3000,cls=n>L?'danger':n>L*0.9?'warn':'';return `<span class="${cls}">${platName(p)} ${n}/${L}</span>`;}).join('  ·  ')+ccPlan(n); } const a=accById(target); const L=LIMITS[a?a.p:'ig']||3000,cls=n>L?'danger':n>L*0.9?'warn':''; return `<span class="${cls}">${a?esc(a.name):''} ${n}/${L}</span>`+ccPlan(n); }
 function editContent(el){ const tg=state.composeTarget||'all'; if(tg==='all')state.composeText=el.value; else state.variants[tg]=el.value; const c=document.getElementById('cc'); if(c)c.innerHTML=ccText(tg,el.value); }
+// Adaptive posts: AI rewrites the shared caption for each selected network and puts
+// the result in that account's own caption, where it can still be edited or reset.
+async function adaptAll(){ if(state.adaptBusy)return; const el=document.getElementById('c_text'); if(el&&(state.composeTarget||'all')==='all')state.composeText=el.value;
+  const text=(state.composeText||'').trim(); if(!text)return toast('Write the shared caption first','Adapting starts from the caption under "All accounts".','warning');
+  const plats=[...new Set(state.composeAccounts.map(id=>{const a=accById(id);return a&&a.p;}).filter(Boolean))]; if(!plats.length)return;
+  state.adaptBusy=true; render();
+  await guard(async()=>{ const r=await API.aiAdapt({text, platforms:plats}); const by={}; (r.variants||[]).forEach(v=>{by[v.platform]=v.text;});
+    let n=0; state.composeAccounts.forEach(id=>{const a=accById(id); if(a&&by[a.p]){ state.variants[id]=by[a.p]; n++; }});
+    const done=Object.keys(by).map(platName).join(', ');
+    if(r.stopped) toast('Adapted some networks', `Done for ${done}. ${r.stopped}`,'warning'); else toast('Adapted', `Tailored for ${done}. Pick an account above to see or edit its version.`,'success');
+    try{ state.credits=await API.aiCredits(); }catch(_){} });
+  state.adaptBusy=false; render(); }
 function resetVariant(id){ delete state.variants[id]; toast('Reset','Back to shared caption.','info'); render(); }
 function acctSelector(){ const sel=state.composeAccounts; return connAccts().map(a=>`<label class="flex ac gap3" style="padding:9px 2px;border-top:1px solid var(--line);cursor:pointer"><input type="checkbox" ${sel.includes(a.id)?'checked':''} onchange="toggleComposeAccount('${a.id}')" style="width:auto;margin:0">${plat(a.p,'pl')}<div style="flex:1;min-width:0"><div class="tsm fsb trunc">${esc(a.name)}</div><div class="txs muted3">${platName(a.p)}</div></div>${sel.includes(a.id)?`<span class="badge b-accent"><span class="dot"></span>Selected</span>`:''}</label>`).join(''); }
 function toggleComposeAccount(id){ id=idOf(id); const i=state.composeAccounts.findIndex(x=>String(x)===String(id)); if(i>=0){ if(state.composeAccounts.length>1){state.composeAccounts.splice(i,1); delete state.variants[id]; if(String(state.composeTarget)===String(id))state.composeTarget='all';} } else { const cap=perPostCap(); if(state.composeAccounts.length>=cap){ showUpgrade(`Your plan posts to up to ${cap} account${cap===1?'':'s'} at a time. Upgrade to post to more at once.`); return render(); } state.composeAccounts.push(id); } render(); }
@@ -575,7 +588,7 @@ async function genAI(){ if(state.aiBusy)return;
   state.aiBusy=true; render();
   await guard(async()=>{
     if(link){ const r=await API.aiFromUrl({url:state.aiUrl.trim(), network:platName(net), tone, tier:prem?'premium':'economy', maxChars:aiMaxChars(net), includeLink:state.aiIncludeLink}); state.aiText=r.text||''; state.aiSource=r.source||null; }
-    else { const prompt=(state.aiTopic||'').trim(); const r=await API.aiText({prompt:`Write a ${tone.toLowerCase()} ${platName(net)} post. ${prompt}`, tier:prem?'premium':'economy'}); state.aiText=r.text||''; state.aiSource=null; }
+    else { const prompt=(state.aiTopic||'').trim(); const r=await API.aiText({prompt:`Write a ${tone.toLowerCase()} ${platName(net)} post. ${prompt}`, network:net, tier:prem?'premium':'economy'}); state.aiText=r.text||''; state.aiSource=null; }
     state.credits=await API.aiCredits(); });
   state.aiBusy=false; render(); }
 async function linkImageToCompose(){ const s=state.aiSource; if(!s||!s.image||state.aiImgBusy)return; state.aiImgBusy=true; render();
@@ -998,7 +1011,7 @@ function openBuyFromLink(){
 async function boot(){ try{ await loadData(); render(); pollPosts(); if(!handleOAuthReturn()) openBuyFromLink(); }catch(e){ if(e.status===401){ API.setToken(''); renderAuth('login'); } else { renderAuth('login'); } } }
 window.renderAuth=renderAuth; window.doLogin=doLogin; window.doSignup=doSignup; window.doRedeem=doRedeem;
 window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=toggleSidebar; window.logout=logout;
-window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal; window.togglePick=togglePick; window.doPick=doPick;
+window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal; window.adaptAll=adaptAll; window.togglePick=togglePick; window.doPick=doPick;
 window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost; window.confirmPost=confirmPost;
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
