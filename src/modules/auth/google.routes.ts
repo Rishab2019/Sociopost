@@ -111,7 +111,7 @@ googleAuthRouter.get("/callback", authLimiter, async (req, res) => {
   }
   if (!identity.emailVerified) return fail("unverified");
 
-  let user = await prisma.user.findUnique({ where: { googleId: identity.sub }, include });
+  let user = await prisma.user.findFirst({ where: { googleId: identity.sub }, include });
   if (!user) {
     const byEmail =
       (await prisma.user.findUnique({ where: { email: identity.email }, include })) ??

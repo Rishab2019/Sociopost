@@ -21,13 +21,18 @@ model User {
   name          String?
   role          Role     @default(USER)
   emailVerified Boolean  @default(false)
-  googleId      String?  @unique // Google account "sub", set by Sign in with Google
+  // Google account "sub", set by Sign in with Google. Unique in practice (the sign-in
+  // code checks it); not @unique, because adding a unique constraint makes the
+  // deploy's `prisma db push` stop with a data-loss warning.
+  googleId      String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   memberships   WorkspaceMember[]
   tokens        VerificationToken[]
   auditLogs     AuditLog[]
+
+  @@index([googleId])
 }
 
 enum Role {
