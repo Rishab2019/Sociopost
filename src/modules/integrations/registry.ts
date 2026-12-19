@@ -2,7 +2,6 @@ import { AssistedAdapter } from "./adapters/assisted";
 import { BlueskyAdapter } from "./adapters/bluesky";
 import { DiscordAdapter } from "./adapters/discord";
 import { FacebookAdapter } from "./adapters/facebook";
-import { GoogleBusinessAdapter } from "./adapters/googlebusiness";
 import { InstagramAdapter } from "./adapters/instagram";
 import { LineAdapter } from "./adapters/line";
 import { LinkedInAdapter } from "./adapters/linkedin";
@@ -20,7 +19,7 @@ import { WordPressAdapter } from "./adapters/wordpress";
 import { YouTubeAdapter } from "./adapters/youtube";
 import { PlatformAdapter } from "./adapters/types";
 
-// Map of platform key -> adapter. All 20 networks have a native adapter except
+// Map of platform key -> adapter. Every listed network has a native adapter except
 // Snapchat: Snap has no public API for posting to a profile (its Marketing API is
 // for ads), so it uses the assisted fallback — we never silently drop or fake a publish.
 const adapters: Record<string, PlatformAdapter> = {
@@ -36,7 +35,6 @@ const adapters: Record<string, PlatformAdapter> = {
   tg: TelegramAdapter,
   bs: BlueskyAdapter,
   ms: MastodonAdapter,
-  gb: GoogleBusinessAdapter,
   tu: TumblrAdapter,
   dc: DiscordAdapter,
   vk: VkAdapter,

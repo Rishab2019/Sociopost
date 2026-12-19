@@ -26,7 +26,6 @@ export const SPECS: Record<string, PlatformSpec> = {
   tg: { textMax: 4096, hashtagMax: 0, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 10, videoMaxSec: 0 },
   bs: { textMax: 300, hashtagMax: 0, mediaRequired: false, mediaTypes: ["image"], maxImages: 4, videoMaxSec: 0, notes: "300 graphemes; images under 1 MB." },
   ms: { textMax: 500, hashtagMax: 10, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 4, videoMaxSec: 0, notes: "Instance default 500." },
-  gb: { textMax: 1500, hashtagMax: 0, mediaRequired: false, mediaTypes: ["image"], maxImages: 1, videoMaxSec: 0, notes: "One photo per update." },
   tu: { textMax: 4096, hashtagMax: 30, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 10, videoMaxSec: 600 },
   sn: { textMax: 250, hashtagMax: 0, mediaRequired: true, mediaTypes: ["image", "video"], maxImages: 1, videoMaxSec: 60, notes: "No public posting API — prepared for manual posting." },
   dc: { textMax: 2000, hashtagMax: 0, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 10, videoMaxSec: 0 },

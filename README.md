@@ -141,7 +141,7 @@ because its API is paid.
   Reddit, Mastodon) — fill the developer-app envs you're approved for.
 - **Integration adapters for all 20 networks** (official APIs): Instagram, Facebook,
   LinkedIn, X, TikTok, YouTube, Pinterest, Threads, Reddit, Telegram, Bluesky,
-  Mastodon, Google Business, Tumblr, Discord, VK, LINE, Medium, WordPress — Snapchat
+  Mastodon, Tumblr, Discord, VK, LINE, Medium, WordPress — Snapchat
   uses the assisted fallback (approval-gated API). Media keys are presigned to public
   URLs at publish time; networks that need media (IG, Pinterest, TikTok, YouTube)
   return `actionRequired` when it's missing rather than failing or faking success.
@@ -177,7 +177,7 @@ because its API is paid.
 
 Per-network specifics each adapter expects (set via the OAuth flow / account
 `externalId`): FB/IG = Page or IG-user id; LinkedIn = author URN; Reddit = subreddit;
-Tumblr = blog id; Medium = author id; Google Business = `accounts/…/locations/…`;
+Tumblr = blog id; Medium = author id;
 Telegram/Discord = chat id / webhook URL; WordPress = site URL; Bluesky = DID.
 
 ## Notes

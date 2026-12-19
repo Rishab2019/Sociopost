@@ -16,7 +16,7 @@ describe("oauth providers", () => {
   });
 
   it("covers every sign-in network", () => {
-    expect(Object.keys(PROVIDERS).sort()).toEqual(["fb", "gb", "ig", "li", "pi", "rd", "th", "tk", "tu", "tw", "vk", "yt"]);
+    expect(Object.keys(PROVIDERS).sort()).toEqual(["fb", "ig", "li", "pi", "rd", "th", "tk", "tu", "tw", "vk", "yt"]);
   });
 
   it("is not configured until both keys are set (VK needs only the id)", () => {
@@ -29,7 +29,7 @@ describe("oauth providers", () => {
     expect(isConfigured("vk")).toBe(true);
   });
 
-  it("lets Facebook and Instagram share one Meta app, and YouTube and Business Profile one Google app", () => {
+  it("lets Facebook and Instagram share one Meta app, and YouTube reads the shared Google app", () => {
     process.env.OAUTH_META_CLIENT_ID = "meta-id";
     process.env.OAUTH_META_CLIENT_SECRET = "meta-secret";
     process.env.OAUTH_GOOGLE_CLIENT_ID = "g-id";
@@ -37,7 +37,7 @@ describe("oauth providers", () => {
     expect(getProviderConfig("fb")?.clientId).toBe("meta-id");
     expect(getProviderConfig("ig")?.clientId).toBe("meta-id");
     expect(getProviderConfig("yt")?.clientId).toBe("g-id");
-    expect(getProviderConfig("gb")?.clientSecret).toBe("g-secret");
+    expect(getProviderConfig("yt")?.clientSecret).toBe("g-secret");
     process.env.OAUTH_IG_CLIENT_ID = "ig-own";
     expect(getProviderConfig("ig")?.clientId).toBe("ig-own"); // specific wins
   });

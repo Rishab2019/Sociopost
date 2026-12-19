@@ -633,7 +633,7 @@ model AnalyticsEvent {
 }
 
 // After an OAuth sign-in that gives access to several destinations (Facebook Pages,
-// Pinterest boards, Tumblr blogs, subreddits, Business Profile locations...), the user
+// Pinterest boards, Tumblr blogs, subreddits...), the user
 // picks which to connect. Tokens are held ENCRYPTED for 15 minutes, then discarded.
 model PendingConnection {
   id          String   @id @default(cuid())

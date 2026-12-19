@@ -166,22 +166,6 @@ export async function listTargets(platform: string, t: TokenSet, extra: { device
         ...base(t),
       }));
     }
-    case "gb": {
-      const accts = await getJson("https://mybusinessaccountmanagement.googleapis.com/v1/accounts", { headers: bearer(t.accessToken) });
-      const out: ConnectTarget[] = [];
-      for (const a of accts.accounts || []) {
-        const locs = await getJson(
-          `https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?readMask=name,title&pageSize=100`,
-          { headers: bearer(t.accessToken) },
-        );
-        for (const l of locs.locations || []) {
-          // l.name is "locations/{id}"; the posts API wants "accounts/{a}/locations/{l}".
-          const id = `${a.name}/${l.name}`;
-          out.push({ id, name: l.title || l.name, handle: l.title || l.name, ...base(t) });
-        }
-      }
-      return out;
-    }
     case "pi": {
       const me = await getJson("https://api.pinterest.com/v5/user_account", { headers: bearer(t.accessToken) });
       const boards = await getJson("https://api.pinterest.com/v5/boards?page_size=100", { headers: bearer(t.accessToken) });
@@ -245,8 +229,6 @@ export function noTargetsReason(platform: string): string {
       return "No Instagram professional account was found. Switch Instagram to a Business or Creator account and link it to a Facebook Page.";
     case "yt":
       return "This Google account has no YouTube channel yet.";
-    case "gb":
-      return "No Business Profile locations were found on this Google account.";
     case "pi":
       return "Create a Pinterest board first, then connect again.";
     case "tu":

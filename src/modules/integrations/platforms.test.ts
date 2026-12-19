@@ -112,8 +112,8 @@ describe("post checks per network", () => {
     expect(r.warnings.join(" ")).toMatch(/text only/);
   });
   it("blocks a video-only post on a network without video", () => {
-    expect(validateForPlatform("gb", { text: "hi", mediaCount: 1, hasVideo: true }).ok).toBe(false);
-    expect(validateForPlatform("gb", { text: "hi", mediaCount: 2, hasVideo: true, hasImage: true }).ok).toBe(true);
+    expect(validateForPlatform("rd", { text: "hi", mediaCount: 1, hasVideo: true }).ok).toBe(false);
+    expect(validateForPlatform("rd", { text: "hi", mediaCount: 2, hasVideo: true, hasImage: true }).ok).toBe(true);
   });
 });
 
