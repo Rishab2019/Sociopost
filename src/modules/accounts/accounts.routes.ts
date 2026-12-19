@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
-import { verifyManual } from "../integrations/verify";
+import { assertPublicHttps, verifyManual } from "../integrations/verify";
 import { jwtExpiry } from "../oauth/refresh";
 import { upsertAccount } from "./connect.service";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
@@ -17,7 +17,7 @@ accountsRouter.get("/platforms", async (_req, res) => {
   const platforms = await prisma.socialPlatform.findMany({ where: { enabled: true }, orderBy: { name: "asc" } });
   // connect: how an account is added. ready: whether that works on this server now
   // (sign-in networks need their developer app keys set).
-  const how = (key: string) => (key === "bs" || MANUAL_PLATFORMS.includes(key) ? "manual" : PROVIDERS[key] ? "oauth" : "assisted");
+  const how = (key: string) => (key === "bs" || key === "lm" || MANUAL_PLATFORMS.includes(key) ? "manual" : PROVIDERS[key] ? "oauth" : "assisted");
   res.json(
     platforms.map((p) => {
       const connect = how(p.key);
@@ -40,7 +40,7 @@ accountsRouter.get("/", async (req, res) => {
 // Networks connected with the user's own credential (no developer app needed).
 // X is here too: each customer brings their own X developer app keys and pays X for
 // their own posts. Sign-in networks (Facebook, LinkedIn...) connect through /api/oauth.
-export const MANUAL_PLATFORMS = ["ms", "tg", "dc", "wp", "ln", "md", "tw"];
+export const MANUAL_PLATFORMS = ["ms", "tg", "dc", "wp", "ln", "md", "tw", "px", "ns"];
 
 const connectSchema = z.object({
   platformKey: z.string(),
@@ -102,6 +102,59 @@ accountsRouter.post("/bluesky/connect", validate(blueskySchema), async (req, res
     refreshToken: session.refreshJwt ?? null,
     expiresAt: jwtExpiry(session.accessJwt),
     meta: { pds: host },
+  });
+  res.status(201).json(account);
+});
+
+// Lemmy connect: log in once with the customer's username and password to get a
+// session token, then look up the community to post to. The password is not stored.
+const lemmySchema = z.object({
+  instance: z.string().min(1), // e.g. lemmy.world
+  username: z.string().min(1),
+  password: z.string().min(1),
+  totp: z.string().optional(), // only if the account has two-factor sign-in
+  community: z.string().min(1), // e.g. technology or technology@lemmy.world
+});
+accountsRouter.post("/lemmy/connect", validate(lemmySchema), async (req, res) => {
+  const b = req.body as z.infer<typeof lemmySchema>;
+  const instance = b.instance.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  assertPublicHttps(`https://${instance}`, "Server");
+  const community = b.community.trim().replace(/^!/, "").replace(/^https?:\/\/[^/]+\/c\//, "");
+  let jwt: string | undefined;
+  try {
+    const r = await fetch(`https://${instance}/api/v3/user/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username_or_email: b.username.trim(), password: b.password, ...(b.totp ? { totp_2fa_token: b.totp.trim() } : {}) }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const d: any = await r.json().catch(() => ({}));
+    if (d?.error === "missing_totp_token") throw new AppError(400, "This Lemmy account uses two-factor sign-in. Enter the 6-digit code too.");
+    if (!r.ok || !d?.jwt) throw new AppError(400, "Lemmy didn't accept that username and password.");
+    jwt = d.jwt;
+  } catch (e) {
+    if (e instanceof AppError) throw e;
+    throw new AppError(502, `Couldn't reach ${instance}. Check the server name.`);
+  }
+  const auth = { Authorization: `Bearer ${jwt}` };
+  const cr = await fetch(`https://${instance}/api/v3/community?name=${encodeURIComponent(community)}`, { headers: auth }).catch(() => null);
+  const cd: any = cr ? await cr.json().catch(() => ({})) : {};
+  const c = cd?.community_view?.community;
+  if (!c?.id) throw new AppError(400, `Couldn't find the community "${community}" on ${instance}. Use its name, e.g. technology or technology@lemmy.world.`);
+  let host = instance;
+  try {
+    host = new URL(c.actor_id).host;
+  } catch {
+    /* keep instance */
+  }
+  const account = await upsertAccount(req.workspaceId!, {
+    platformKey: "lm",
+    handle: `!${c.name}@${host}`,
+    displayName: c.title || c.name,
+    externalId: String(c.id),
+    accessToken: jwt!,
+    expiresAt: jwtExpiry(jwt!),
+    meta: { instance, community: c.name, user: b.username.trim() },
   });
   res.status(201).json(account);
 });

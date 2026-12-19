@@ -27,7 +27,10 @@ Redirect URL to register in every developer app:
 Bluesky (app password), Mastodon (access token), Telegram (bot token), Discord
 (webhook), WordPress (application password), LINE (channel access token, text only),
 Medium (existing integration token only: Medium stopped issuing new ones), and
-X / Twitter (`tw`).
+X / Twitter (`tw`), Pixelfed (`px`, server + access token), Lemmy (`lm`, server +
+username and password used once to sign in, not stored, + community) and Nostr
+(`ns`, the customer's own nsec key, text notes sent to public relays).
+Pixelfed, Lemmy and Nostr are open to every plan.
 Each credential is checked with the network before it is saved.
 
 X: SocioPost doesn't provide an X app. Each customer creates their own at

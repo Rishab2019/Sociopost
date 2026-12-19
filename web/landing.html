@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SocioPost — one post, every platform, done right</title>
-<meta name="description" content="SocioPost is the AI social media manager that adapts one post to all 20 networks, schedules it, and tracks it. Join the waitlist or grab a lifetime deal." />
+<meta name="description" content="SocioPost is the AI social media manager that adapts one post to all 22 networks, schedules it, and tracks it. Join the waitlist or grab a lifetime deal." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet" />
@@ -214,7 +214,7 @@
 <div class="logos-strip" id="platforms">
   <div class="lab">Built for every network your audience is on</div>
   <div class="logos-grid" id="logos"></div>
-  <div class="logos-note"><span class="live-dot"></span>Live today on Mastodon, Bluesky, Telegram, Discord, WordPress and LINE. The rest switch on as each network approves us.</div>
+  <div class="logos-note" id="logosNote"><span class="live-dot"></span>Live today on Mastodon, Pixelfed, Lemmy, Nostr, Bluesky, Telegram, Discord, WordPress and LINE. The rest switch on as each network approves us.</div>
 </div>
 
 <div class="sec" id="features">
@@ -228,7 +228,7 @@
 <div class="sec" id="pricing">
   <div class="sec-head">
     <h2>Simple pricing that grows with you.</h2>
-    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes all 20 networks.</p>
+    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes all 22 networks.</p>
   </div>
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
@@ -362,6 +362,9 @@ const BRAND = {
   rd:{name:'Reddit',bg:'#FF4500',svg:'<path fill="#fff" d="M22 11.8c0-1.2-1-2.17-2.17-2.17-.57 0-1.1.23-1.48.6a7.3 7.3 0 0 0-3.9-1.23l.66-3.12 2.17.46a1.55 1.55 0 1 0 .16-1.03l-2.42-.51a.5.5 0 0 0-.6.39l-.74 3.47a7.4 7.4 0 0 0-3.96 1.2 2.17 2.17 0 1 0-2.4 3.55 4.2 4.2 0 0 0-.05.63c0 3.17 3.69 5.74 8.23 5.74s8.23-2.57 8.23-5.74c0-.2-.02-.4-.05-.6.52-.4.86-1.01.86-1.7M7.3 13.35a1.55 1.55 0 1 1 3.1 0 1.55 1.55 0 0 1-3.1 0m8.68 4.1c-1.06 1.06-3.1 1.14-3.7 1.14-.6 0-2.64-.08-3.7-1.14a.4.4 0 0 1 .57-.57c.67.67 2.1.9 3.13.9 1.03 0 2.46-.23 3.13-.9a.4.4 0 1 1 .57.57zm-.3-2.55a1.55 1.55 0 1 1 0-3.1 1.55 1.55 0 0 1 0 3.1"/>'},
   tg:{name:'Telegram',bg:'#26A5E4',svg:'<path fill="#fff" d="M21.9 4.3 18.6 19.9c-.25 1.1-.9 1.37-1.83.85l-5.05-3.72-2.44 2.35c-.27.27-.5.5-1.02.5l.36-5.14 9.36-8.46c.4-.36-.09-.56-.63-.2L5.12 13.2.14 11.64c-1.08-.34-1.1-1.08.23-1.6L20.5 2.72c.9-.34 1.69.2 1.4 1.58"/>'},
   bs:{name:'Bluesky',bg:'#0085FF',svg:'<path fill="#fff" d="M12 10.8C10.9 8.7 7.9 4.7 5.1 2.8 2.4.9 1.4 1.2.7 1.5 0 1.9 0 3 0 3.6c0 .7.4 5.5.6 6.3.8 2.6 3.5 3.5 6 3.2-3.7.5-7 1.9-2.7 6.7 4.8 5 6.5-1 7.4-4.1.9 3.1 1.9 8.9 7.2 4.1 4-4.1 1.1-6.2-2.6-6.7 2.5.3 5.2-.6 6-3.2.2-.8.6-5.6.6-6.3 0-.6 0-1.7-.7-2.1-.7-.3-1.7-.6-4.4 1.3-2.8 1.9-5.8 5.9-6.9 8z"/>'},
+  px:{name:'Pixelfed',bg:'#7C3AED',svg:'<text x="12" y="16.6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#fff">P</text>'},
+  lm:{name:'Lemmy',bg:'#14854F',svg:'<text x="12" y="16.6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#fff">L</text>'},
+  ns:{name:'Nostr',bg:'#8E30EB',svg:'<text x="12" y="16.6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#fff">N</text>'},
   ms:{name:'Mastodon',bg:'#6364FF',svg:'<path fill="#fff" d="M21.3 5.3c-.3-2.4-2.4-4.3-4.9-4.7-.4-.06-2-.3-5.6-.3h-.03c-3.6 0-4.4.24-4.8.3-2.4.38-4.6 2.1-5.1 4.5-.26 1.2-.28 2.5-.24 3.7.07 1.7.08 3.4.24 5.1.1 1.1.3 2.2.57 3.3.5 2 2.5 3.6 4.4 4.3 2.1.73 4.3.85 6.4.35.24-.06.47-.13.7-.2.5-.17 1.1-.35 1.6-.66a.07.07 0 0 0 .03-.05v-1.6a.07.07 0 0 0-.08-.06c-1.3.3-2.7.46-4 .46-2.3 0-2.9-1.1-3.1-1.5-.14-.4-.23-.8-.26-1.2a.07.07 0 0 1 .08-.07c1.3.3 2.6.46 3.9.46.3 0 .6 0 .92-.01 1.3-.04 2.7-.1 4-.35l.1-.02c2-.4 3.9-1.6 4.1-4.6.01-.12.03-1.25.03-1.37 0-.42.14-3-.02-4.54M18 13.6h-2.1v-5c0-1-.45-1.6-1.35-1.6-1 0-1.5.63-1.5 1.9v2.7h-2V8.9c0-1.26-.5-1.9-1.5-1.9-.9 0-1.35.5-1.35 1.6v5H4.7V8.4c0-1 .26-1.84.8-2.44.55-.6 1.26-.9 2.15-.9 1 0 1.8.4 2.3 1.17l.5.86.52-.86c.5-.77 1.3-1.17 2.3-1.17.9 0 1.6.3 2.15.9.54.6.8 1.4.8 2.44z"/>'},
   tu:{name:'Tumblr',bg:'#36465D',svg:'<path fill="#fff" d="M14.6 21.6c-3.3 0-5.8-1.7-5.8-5.8V9.5H6.3V6.7c2.6-.67 3.7-2.9 3.9-4.7h2.7v4.3h3.1v3.2h-3.1v5.6c0 1.3.65 1.8 1.7 1.8h1.5v3.6c-.4.06-1.9.1-1.5.1z"/>'},
   sn:{name:'Snapchat',bg:'#FFFC00',svg:'<path fill="#000" d="M12 2c2.4 0 4.3 1.9 4.4 4.3l.1 2c0 .3.3.5.6.4l.9-.3c.5-.2 1 .5.6.9-.3.3-1.2.7-1.3 1.2-.1.4.5 1.3 1 2 .7 1 1.7 1.6 2.9 1.9.3.1.4.5.1.7-.6.4-1.7.5-2 1-.2.4.1 1 0 1.1-.2.2-1 0-1.7.1-.6.1-1 .9-1.6 1.2-.6.3-1.5-.1-2.4-.1-.9 0-1.4.6-2.3.6s-1.4-.6-2.3-.6c-.9 0-1.8.4-2.4.1-.6-.3-1-1.1-1.6-1.2-.7-.1-1.5.1-1.7-.1-.1-.1.2-.7 0-1.1-.3-.5-1.4-.6-2-1-.3-.2-.2-.6.1-.7a4.9 4.9 0 0 0 2.9-1.9c.5-.7 1.1-1.6 1-2-.1-.5-1-.9-1.3-1.2-.4-.4.1-1.1.6-.9l.9.3c.3.1.6-.1.6-.4l.1-2C7.7 3.9 9.6 2 12 2"/>'},
@@ -371,15 +374,15 @@ const BRAND = {
   md:{name:'Medium',bg:'#000',svg:'<path fill="#fff" d="M4.4 7.5a.9.9 0 0 0-.3-.76L2 4.2v-.3h6.3l4.9 10.7L17.5 3.9H23v.3l-1.8 1.7a.5.5 0 0 0-.2.5v12.9a.5.5 0 0 0 .2.5l1.8 1.7v.3h-8.8v-.3l1.8-1.8c.2-.18.2-.23.2-.5V8.3l-5 12.6h-.68L4.7 8.3v8.44c-.05.36.07.72.33.98l2.4 2.9v.3H.6v-.3l2.4-2.9a1.1 1.1 0 0 0 .3-.98z"/>'},
   wp:{name:'WordPress',bg:'#21759B',svg:'<path fill="#fff" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M3 12c0-1.3.28-2.54.78-3.66l4.3 11.78A9 9 0 0 1 3 12m9 9c-.88 0-1.74-.13-2.55-.37l2.7-7.87 2.77 7.6.06.14A9 9 0 0 1 12 21m1.24-13.23c.54-.03 1.03-.09 1.03-.09.48-.06.43-.77-.06-.74 0 0-1.46.11-2.4.11-.88 0-2.37-.11-2.37-.11-.49-.03-.55.7-.06.74 0 0 .46.06.95.09l1.4 3.85-1.97 5.9L6.9 7.77c.55-.03 1.04-.09 1.04-.09.48-.06.43-.77-.06-.74 0 0-1.46.11-2.4.11l-.42-.01A9 9 0 0 1 12 3a9 9 0 0 1 6.78 3.08l-.17-.01c-.88 0-1.5.77-1.5 1.59 0 .74.42 1.36.88 2.1.35.6.76 1.36.76 2.46 0 .77-.3 1.65-.68 2.9l-.9 2.98zM19.5 8.3A9 9 0 0 1 16.4 20l2.76-7.98c.52-1.3.68-2.33.68-3.26 0-.16 0-.3-.03-.46z"/>'},
 };
-const PLATS = ['ig','fb','li','tw','pi','tk','yt','th','rd','tg','bs','ms','tu','sn','dc','vk','ln','md','wp'];
+const PLATS = ['ig','fb','li','tw','pi','tk','yt','th','rd','tg','bs','ms','px','lm','ns','tu','sn','dc','vk','ln','md','wp'];
 function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span class="${cls}" title="${b.name}" style="background:${b.bg}">${b.svg}</span>`; }
-  const LIVE = new Set(['ms','bs','tg','dc','wp','ln']);
+  let LIVE = new Set(['ms','px','lm','ns','bs','tg','dc','wp','ln']);
   const brandHtml = `<span class="logo-mark">${ic('send')}</span><span class="logo-word">SocioPost</span>`;
   document.getElementById('brandTop').innerHTML = brandHtml;
   document.getElementById('brandFoot').innerHTML = brandHtml;
   document.getElementById('yr').textContent = new Date().getFullYear();
   document.getElementById('heroCta').insertAdjacentHTML('beforeend', ic('arrowR','ico-sm'));
-  document.getElementById('heroKick').innerHTML = `${plat('ig','pl-xs')}${plat('li','pl-xs')}${plat('tw','pl-xs')}<span style="margin-left:4px">Built for 20 networks · Launching soon</span>`;
+  document.getElementById('heroKick').innerHTML = `${plat('ig','pl-xs')}${plat('li','pl-xs')}${plat('tw','pl-xs')}<span style="margin-left:4px">Built for 22 networks · Launching soon</span>`;
   document.getElementById('heroNote').innerHTML = `${ic('check','ico-sm')} Free plan at launch · Lifetime deals for early supporters`;
 
   // Hero product preview: one idea, adapted per network.
@@ -401,15 +404,29 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
           </div>
           <span class="badge ${st==='Scheduled'?'b-pos':'b-accent'}"><span class="dot"></span>${st}</span>
         </div>`).join('')}
-      <div class="mock-row" style="border-style:dashed;color:var(--ink-3);justify-content:center;font-size:12.5px">${ic('plus','ico-sm')} 17 more networks</div>
+      <div class="mock-row" style="border-style:dashed;color:var(--ink-3);justify-content:center;font-size:12.5px">${ic('plus','ico-sm')} ${PLATS.length-3} more networks</div>
     </div>`;
 
-  // Platforms strip; a green dot marks the networks that publish today.
-  document.getElementById('logos').innerHTML = PLATS.map(p => {
-    const b = BRAND[p]; if (!b) return '';
-    const live = LIVE.has(p);
-    return `<span class="pl pl-lg${live?' live':''}" title="${b.name}${live?' · live now':' · coming soon'}" style="background:${b.bg}">${b.svg}</span>`;
-  }).join('');
+  // Platforms strip; a green dot marks the networks that publish today. The server
+  // says which ones are switched on, so the strip stays right as keys are added.
+  const drawLogos = () => {
+    document.getElementById('logos').innerHTML = PLATS.map(p => {
+      const b = BRAND[p]; if (!b) return '';
+      const live = LIVE.has(p);
+      return `<span class="pl pl-lg${live?' live':''}" title="${b.name}${live?' · live now':' · coming soon'}" style="background:${b.bg}">${b.svg}</span>`;
+    }).join('');
+  };
+  drawLogos();
+  fetch('/api/accounts/platforms').then(r => r.ok ? r.json() : null).then(list => {
+    if (!Array.isArray(list)) return;
+    const ready = list.filter(p => p.ready && BRAND[p.key]).map(p => p.key);
+    if (!ready.length) return;
+    LIVE = new Set(ready);
+    drawLogos();
+    const names = PLATS.filter(k => LIVE.has(k)).map(k => BRAND[k].name);
+    const note = document.getElementById('logosNote');
+    if (note) note.innerHTML = `<span class="live-dot"></span>Live today on ${names.slice(0,-1).join(', ')}${names.length>1?' and ':''}${names.slice(-1)}. The rest switch on as each network approves us.`;
+  }).catch(() => {});
 
   // Features.
   document.getElementById('feats').innerHTML = [
@@ -496,7 +513,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <li>${ic('check')} ${num(aiPosts(t))} AI posts${t.economyImages>0?' + '+plural(t.economyImages,'AI image'):''} / mo included</li>
         <li>${ic('check')} ${t.economyImages>0?'Unlimited AI text and images on your own key':'Unlimited AI text on your own key; images on your own ChatGPT or Gemini key'}</li>
         <li>${ic('check')} ${plural(t.maxUsers,'seat')}</li>
-        <li>${ic('check')} All 20 networks, for life</li>
+        <li>${ic('check')} All 22 networks, for life</li>
       </ul>
       ${PAYMENTS_ON
         ? `<button type="button" class="btn ${feat?'btn-primary':'btn-secondary'} btn-full" onclick="preorder('${t.key}','${(t.name||'').replace(/'/g,'')}',${t.oneTimePrice})">Get it for life</button>`
@@ -516,7 +533,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   }
   async function loadPricing(){
     await loadConfig();
-    if(!PAYMENTS_ON) document.getElementById('pricingSub').textContent = "Plans open at launch. Join the waitlist and we'll email you the moment they do. Every plan includes all 20 networks.";
+    if(!PAYMENTS_ON) document.getElementById('pricingSub').textContent = "Plans open at launch. Join the waitlist and we'll email you the moment they do. Every plan includes all 22 networks.";
     try{
       const data = await (await fetch('/api/plans')).json();
       PRICING.plans = (data.plans||[]).filter(p=>p.active!==false);

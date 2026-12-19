@@ -185,6 +185,9 @@ STILL BEING BUILT (say so honestly if asked; give no date)
 CONNECTING NETWORKS (Accounts page)
 - Bluesky: in the Bluesky app, Settings > App Passwords > Add, then paste the handle and that app password (not the main password).
 - Mastodon: on the Mastodon website, Preferences > Development > New application (write scope), copy the access token, and enter the server name and token.
+- Pixelfed: on the customer's Pixelfed server, Settings > Applications > Personal access tokens, create one with read and write access, then enter the server (e.g. pixelfed.social) and the token. Every Pixelfed post needs a photo or video.
+- Lemmy: enter the server (e.g. lemmy.world), the Lemmy username and password (used once to sign in, not stored) and the community to post to. The first line of the post becomes its title.
+- Nostr: paste the Nostr secret key that starts with nsec1 (stored encrypted, only used to sign posts). Posts are text only and go to popular public relays.
 - Telegram: create a bot with @BotFather to get a bot token, add the bot to the channel as an admin, then enter the token and the channel @name.
 - Discord: Channel settings > Integrations > Webhooks > New Webhook > Copy URL, and paste that URL.
 - WordPress: Users > Profile > Application Passwords > add one, then enter the site URL, username and that application password (not the login password).

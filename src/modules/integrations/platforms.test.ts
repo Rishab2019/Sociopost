@@ -133,3 +133,22 @@ describe("Bluesky session expiry", () => {
     expect(jwtExpiry("garbage")).toBeNull();
   });
 });
+
+describe("Lemmy titles", () => {
+  it("uses the first line as the title and the rest as the body", async () => {
+    const { splitTitle } = await import("./adapters/lemmy");
+    expect(splitTitle("Big news\nWe launched today.")).toEqual({ title: "Big news", body: "We launched today." });
+    const long = "word ".repeat(60).trim();
+    const r = splitTitle(long);
+    expect(r.title.length).toBeLessThanOrEqual(200);
+    expect(r.body).toBe(long);
+  });
+});
+
+describe("Pixelfed posting", () => {
+  it("needs a photo or video", async () => {
+    const { PixelfedAdapter } = await import("./adapters/pixelfed");
+    const r = await PixelfedAdapter.publish({ accessToken: "t", text: "hi", externalAccountId: "pixelfed.social" });
+    expect(r.ok).toBe(false);
+  });
+});

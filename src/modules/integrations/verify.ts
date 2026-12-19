@@ -3,6 +3,7 @@
 // (401/403/404) blocks the connect; a network hiccup or rate limit doesn't.
 import { AppError } from "../../middleware/error";
 import { wpAuthHeader } from "./adapters/wordpress";
+import { npubOf, parseSecretKey, publicKeyHex } from "../../lib/nostr";
 import { oauth1Header, parseXKeys } from "./adapters/xkeys";
 
 export interface ManualCredential {
@@ -70,6 +71,22 @@ export async function verifyManual(platformKey: string, c: ManualCredential): Pr
       if (rejected(r)) throw new AppError(400, "Mastodon didn't accept that access token. Check it has the write scope.");
       const acct = r?.data?.acct;
       return { externalId: instance, handle: acct ? `@${acct}@${instance}` : c.handle, displayName: r?.data?.display_name };
+    }
+    case "px": {
+      const instance = (c.externalId || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+      if (!instance) throw new AppError(400, "Enter your Pixelfed server, e.g. pixelfed.social");
+      assertPublicHttps(`https://${instance}`, "Server");
+      const r = await probe(`https://${instance}/api/v1/accounts/verify_credentials`, { headers: { Authorization: `Bearer ${c.accessToken}`, Accept: "application/json" } });
+      if (rejected(r)) throw new AppError(400, "Pixelfed didn't accept that access token. Create a new one with write access and paste it again.");
+      const acct = r?.data?.acct || r?.data?.username;
+      return { externalId: instance, handle: acct ? `@${acct}@${instance}` : c.handle, displayName: r?.data?.display_name };
+    }
+    case "ns": {
+      const secret = parseSecretKey(c.accessToken);
+      if (!secret) throw new AppError(400, "That isn't a Nostr secret key. Paste the key that starts with nsec1.");
+      const pub = publicKeyHex(secret);
+      const npub = npubOf(pub);
+      return { externalId: pub, handle: c.handle || `${npub.slice(0, 12)}…${npub.slice(-6)}`, displayName: npub };
     }
     case "wp": {
       if (!c.externalId) throw new AppError(400, "Enter your WordPress site address");
