@@ -46,6 +46,7 @@ const API = (() => {
     oauthChoose: (id, ids) => req("POST", `/oauth/pending/${encodeURIComponent(id)}/choose`, { ids }),
     aiCredits: () => req("GET", "/ai/credits"),
     aiText: (b) => req("POST", "/ai/text", b),
+    aiAdapt: (b) => req("POST", "/ai/adapt", b),
     aiImage: (b) => req("POST", "/ai/image", b),
     aiFromUrl: (b) => req("POST", "/ai/from-url", b),
     aiLinkImage: (b) => req("POST", "/ai/link-image", b),
