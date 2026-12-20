@@ -228,7 +228,7 @@
 <div class="sec" id="pricing">
   <div class="sec-head">
     <h2>Simple pricing that grows with you.</h2>
-    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes all 22 networks, and every paid plan and lifetime deal comes with a 7-day refund, no questions asked. Monthly and yearly plans are paid with PayPal and renew automatically until you cancel.</p>
+    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes all 22 networks, and every paid plan and lifetime deal comes with a 7-day refund, no questions asked. Monthly and yearly plans are paid with PayPal and renew automatically, cancel anytime.</p>
   </div>
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
@@ -499,6 +499,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <li>${ic('check')} ${p.maxUsers>=1000?'Unlimited seats':plural(p.maxUsers,'seat')} · ${gb(p.storageMb)} storage</li>`}
       </ul>
       ${cta}
+      ${!free&&!custom&&PAYMENTS_ON?`<div class="muted3" style="font-size:12px;text-align:center;margin-top:8px">Renews automatically, cancel anytime</div>`:''}
     </div>`;
   }
   function ltdCard(t,i){
