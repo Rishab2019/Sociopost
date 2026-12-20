@@ -293,18 +293,18 @@ export async function listRefundable(user: RefundUser, now = new Date()): Promis
 }
 
 /** Puts the workspace on Free after the payment behind its plan or lifetime deal was refunded. Runs inside the caller's transaction. */
-async function moveToFree(tx: any, workspaceId: string, paid: Allow | null): Promise<void> {
+export async function moveToFree(tx: any, workspaceId: string, paid: Allow | null, reason = "refunded: moved to Free"): Promise<void> {
   const free = await tx.plan.findUnique({ where: { key: "free" } });
   const addons = await tx.purchase.findMany({ where: { workspaceId, kind: "addon_one_time", status: "active" }, include: { bundle: true } });
   const ent = freeEntitlement(free, addons.map((a: any) => a.bundle).filter(Boolean));
-  await tx.workspace.update({ where: { id: workspaceId }, data: { planId: free?.id ?? null, ltdTierId: null } });
+  await tx.workspace.update({ where: { id: workspaceId }, data: { planId: free?.id ?? null, ltdTierId: null, paidUntil: null } });
   await tx.entitlement.upsert({ where: { workspaceId }, update: ent, create: { workspaceId, ...ent } });
   const wallet = await tx.creditWallet.findUnique({ where: { workspaceId } });
   if (wallet) {
     const next = walletAfterRefund(wallet, paid, free);
     await tx.creditWallet.update({ where: { workspaceId }, data: next });
     await tx.creditLedger.create({
-      data: { walletId: wallet.id, kind: "deduct", resource: "units", amount: BigInt(next.unitsRemaining - wallet.unitsRemaining), balanceAfter: BigInt(next.unitsRemaining), actor: "system:refund", reason: "refunded: moved to Free" },
+      data: { walletId: wallet.id, kind: "deduct", resource: "units", amount: BigInt(next.unitsRemaining - wallet.unitsRemaining), balanceAfter: BigInt(next.unitsRemaining), actor: reason.startsWith("refunded") ? "system:refund" : "system:expiry", reason },
     });
   }
 }
@@ -454,6 +454,12 @@ export async function requestRefund(user: RefundUser, ref: string, opts: { now?:
     }
     await tx.refund.update({ where: { id: refundId }, data: { status, amount, currency, providerRefundId: res.refundId || null, error: null, movedToFree } });
   });
+
+  // A refunded plan must not renew and charge again.
+  if (movedToFree && t.workspaceId) {
+    const { stopRenewals } = await import("./subscriptions");
+    await stopRenewals(t.workspaceId, "Refunded by SocioPost").catch((e: any) => logger.error({ err: e?.message, ref: t.ref }, "could not stop renewals after a refund"));
+  }
 
   const amountLabel = fmtMoney(amount, currency);
   const after = t.kind === "lifetime"

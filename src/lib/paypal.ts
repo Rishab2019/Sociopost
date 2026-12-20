@@ -227,3 +227,156 @@ export async function refundCapture(captureId: string, amountMinor: number, curr
   const status = String(j?.status || "UNKNOWN");
   return { ok: status === "COMPLETED" || status === "PENDING", status, refundId: j?.id };
 }
+
+// ---- Subscriptions (auto-renewing plans) ----
+// A plan is bought as a PayPal subscription: PayPal charges the buyer every
+// month or year until they cancel. Each charge arrives as PAYMENT.SALE.COMPLETED;
+// we only grant a plan period for a payment PayPal reports as completed.
+
+async function ppJson(method: string, path: string, body?: unknown, requestId?: string): Promise<{ ok: boolean; status: number; j: any }> {
+  const token = await accessToken();
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  if (requestId) headers["PayPal-Request-Id"] = requestId;
+  const resp = await fetch(`${paypalBase}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j: any = resp.status === 204 ? {} : await resp.json().catch(() => ({}));
+  return { ok: resp.ok, status: resp.status, j };
+}
+
+/** Creates the one PayPal catalog product that every SocioPost plan hangs off. */
+export async function createProduct(requestId: string): Promise<string> {
+  const r = await ppJson("POST", "/v1/catalogs/products", { name: "SocioPost", description: "SocioPost plans", type: "SERVICE", category: "SOFTWARE" }, requestId);
+  if (!r.ok || !r.j?.id) {
+    logger.warn({ status: r.status, name: r.j?.name }, "paypal create product failed");
+    throw new Error("Could not set up PayPal plans");
+  }
+  return String(r.j.id);
+}
+
+export interface BillingPlanInput {
+  productId: string;
+  name: string;
+  interval: "monthly" | "annual";
+  amountMinor: number;
+  currency: string;
+}
+
+/** Creates a PayPal billing plan: a fixed price every month or year, no end date. */
+export async function createBillingPlan(input: BillingPlanInput, requestId: string): Promise<string> {
+  const r = await ppJson("POST", "/v1/billing/plans", {
+    product_id: input.productId,
+    name: input.name.slice(0, 127),
+    status: "ACTIVE",
+    billing_cycles: [
+      {
+        frequency: { interval_unit: input.interval === "annual" ? "YEAR" : "MONTH", interval_count: 1 },
+        tenure_type: "REGULAR",
+        sequence: 1,
+        total_cycles: 0, // renews until cancelled
+        pricing_scheme: { fixed_price: { value: toPayPalValue(input.amountMinor), currency_code: input.currency } },
+      },
+    ],
+    payment_preferences: {
+      auto_bill_outstanding: true, // a missed payment is retried with the next one
+      payment_failure_threshold: 3, // PayPal suspends after 3 failed tries
+    },
+  }, requestId);
+  if (!r.ok || !r.j?.id) {
+    logger.warn({ status: r.status, name: r.j?.name, details: r.j?.details }, "paypal create plan failed");
+    throw new Error("Could not set up PayPal plans");
+  }
+  return String(r.j.id);
+}
+
+/** Starts a subscription for the buyer to approve in the PayPal window. custom_id carries the workspace. */
+// startTime: first charge later (turning auto-renew on for a plan already paid
+// to that date). Without it, PayPal charges when the buyer approves.
+export async function createSubscription(planId: string, customId: string, returnUrl: string, requestId: string, startTime?: Date): Promise<string> {
+  const r = await ppJson("POST", "/v1/billing/subscriptions", {
+    plan_id: planId,
+    custom_id: customId.slice(0, 127),
+    ...(startTime ? { start_time: startTime.toISOString() } : {}),
+    application_context: {
+      brand_name: "SocioPost",
+      shipping_preference: "NO_SHIPPING",
+      user_action: "SUBSCRIBE_NOW",
+      return_url: returnUrl,
+      cancel_url: returnUrl,
+    },
+  }, requestId);
+  if (!r.ok || !r.j?.id) {
+    logger.warn({ status: r.status, name: r.j?.name, details: r.j?.details }, "paypal create subscription failed");
+    throw new Error("Could not start PayPal");
+  }
+  return String(r.j.id);
+}
+
+export interface PayPalSubscription {
+  id: string;
+  status: string; // APPROVAL_PENDING | APPROVED | ACTIVE | SUSPENDED | CANCELLED | EXPIRED
+  planId: string;
+  customId: string;
+  nextBillingTime: Date | null;
+  cyclesCompleted: number;
+}
+
+/** Reads a PayPal subscription object (from the API or a webhook resource). Pure. */
+export function readSubscription(j: any): PayPalSubscription {
+  const cycles = Array.isArray(j?.billing_info?.cycle_executions) ? j.billing_info.cycle_executions : [];
+  const regular = cycles.find((c: any) => c?.tenure_type === "REGULAR") || cycles[0];
+  const next = j?.billing_info?.next_billing_time ? new Date(j.billing_info.next_billing_time) : null;
+  return {
+    id: String(j?.id || ""),
+    status: String(j?.status || "UNKNOWN"),
+    planId: String(j?.plan_id || ""),
+    customId: String(j?.custom_id || ""),
+    nextBillingTime: next && !isNaN(next.getTime()) ? next : null,
+    cyclesCompleted: Number(regular?.cycles_completed) || 0,
+  };
+}
+
+export async function getSubscription(id: string): Promise<PayPalSubscription | null> {
+  const r = await ppJson("GET", `/v1/billing/subscriptions/${encodeURIComponent(id)}`);
+  if (!r.ok) {
+    logger.warn({ status: r.status, name: r.j?.name }, "paypal get subscription failed");
+    return null;
+  }
+  return readSubscription(r.j);
+}
+
+export interface SubscriptionPayment {
+  id: string; // the transaction (sale) id; also what a refund is made against
+  status: string;
+  amountMinor: number;
+  currency: string;
+  time: Date;
+}
+
+/** Completed payments on a subscription between two times. */
+export async function listSubscriptionPayments(id: string, from: Date, to: Date): Promise<SubscriptionPayment[]> {
+  const q = `start_time=${encodeURIComponent(from.toISOString())}&end_time=${encodeURIComponent(to.toISOString())}`;
+  const r = await ppJson("GET", `/v1/billing/subscriptions/${encodeURIComponent(id)}/transactions?${q}`);
+  if (!r.ok) {
+    logger.warn({ status: r.status, name: r.j?.name }, "paypal list subscription transactions failed");
+    return [];
+  }
+  const list = Array.isArray(r.j?.transactions) ? r.j.transactions : [];
+  return list
+    .map((t: any) => ({
+      id: String(t?.id || ""),
+      status: String(t?.status || ""),
+      amountMinor: fromPayPalValue(t?.amount_with_breakdown?.gross_amount?.value || "0"),
+      currency: String(t?.amount_with_breakdown?.gross_amount?.currency_code || ""),
+      time: new Date(t?.time || 0),
+    }))
+    .filter((t: SubscriptionPayment) => t.id && t.status === "COMPLETED");
+}
+
+/** Stops a subscription from renewing. Already cancelled counts as done. */
+export async function cancelSubscription(id: string, reason: string): Promise<boolean> {
+  const r = await ppJson("POST", `/v1/billing/subscriptions/${encodeURIComponent(id)}/cancel`, { reason: reason.slice(0, 127) });
+  if (r.ok) return true;
+  const issue = r.j?.details?.[0]?.issue;
+  if (r.status === 422 && issue === "SUBSCRIPTION_STATUS_INVALID") return true; // already cancelled or expired
+  logger.warn({ status: r.status, name: r.j?.name, issue }, "paypal cancel subscription failed");
+  return false;
+}

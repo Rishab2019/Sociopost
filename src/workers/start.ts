@@ -3,6 +3,7 @@ import { publisher } from "./publisher";
 import { startScheduler } from "./scheduler";
 import { cleanupOAuthLeftovers, cleanupTransientMedia, expireDrafts, resetAllowances } from "./maintenance";
 import { runAutomations } from "./automations";
+import { expirePaidPlans } from "../modules/billing/subscriptions";
 import { syncAnalytics } from "./analytics";
 import { runWeeklyBrandDrafts } from "./brandWeekly";
 
@@ -26,6 +27,7 @@ export function startWorkers() {
   started = true;
   startScheduler();
   every(5 * 60_000, runAutomations, "automations");
+  every(60 * 60_000, () => expirePaidPlans(), "plan-expiry");
   every(60 * 60_000, resetAllowances, "allowance-reset");
   every(60 * 60_000, expireDrafts, "draft-expiry");
   every(60 * 60_000, cleanupTransientMedia, "media-cleanup");

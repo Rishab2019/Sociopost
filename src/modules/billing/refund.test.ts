@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prisma, paypal, sendEmail } = vi.hoisted(() => {
+const { prisma, paypal, sendEmail, stopRenewals } = vi.hoisted(() => {
   const prisma: any = {
     purchase: { findUnique: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     workspaceMember: { findUnique: vi.fn(), findMany: vi.fn() },
@@ -17,6 +17,7 @@ const { prisma, paypal, sendEmail } = vi.hoisted(() => {
     prisma,
     paypal: { getCapture: vi.fn(), refundCapture: vi.fn(), paypalConfigured: vi.fn(() => true) },
     sendEmail: vi.fn(async () => {}),
+    stopRenewals: vi.fn(async () => {}),
   };
 });
 vi.mock("../../lib/prisma", () => ({ prisma }));
@@ -24,6 +25,7 @@ vi.mock("../../lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), err
 vi.mock("../../lib/email", () => ({ sendEmail, sendReceipt: vi.fn() }));
 vi.mock("../../lib/paypal", () => paypal);
 vi.mock("./billing.service", () => ({ applyAddon: vi.fn(), applySubscription: vi.fn(), markWebhook: vi.fn(), unmarkWebhook: vi.fn() }));
+vi.mock("./subscriptions", () => ({ stopRenewals }));
 
 import { freeEntitlement, listRefundable, refundAmount, refundDecision, requestRefund, walletAfterRefund, REFUND_WINDOW_MS } from "./refund";
 
@@ -137,7 +139,9 @@ describe("requestRefund", () => {
     expect(paypal.refundCapture).toHaveBeenCalledWith("CAP1", 900, "USD", "sociopost-refund-p1", expect.any(String));
     expect(prisma.refund.create.mock.calls[0][0].data).toMatchObject({ purchaseId: "p1", accountKey: "u1", status: "pending" });
     expect(prisma.purchase.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { status: "refunded" } });
-    expect(prisma.workspace.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { planId: "free", ltdTierId: null } });
+    expect(prisma.workspace.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { planId: "free", ltdTierId: null, paidUntil: null } });
+    // A refunded plan must not renew and charge again.
+    expect(stopRenewals).toHaveBeenCalledWith("w1", expect.any(String));
     expect(sendEmail).toHaveBeenCalledWith("buyer@example.com", expect.stringContaining("$9.00"), expect.any(String));
   });
 
@@ -235,7 +239,7 @@ describe("lifetime deal refunds", () => {
     expect(prisma.refund.create.mock.calls[0][0].data).toMatchObject({ codeId: "c1", kind: "lifetime", accountKey: "u1" });
     expect(prisma.appSumoCode.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { status: "revoked" } });
     expect(prisma.purchase.updateMany).toHaveBeenCalledWith({ where: { providerRef: "appsumo:PRE-ABC" }, data: { status: "refunded" } });
-    expect(prisma.workspace.update).toHaveBeenCalledWith({ where: { id: "w9" }, data: { planId: "free", ltdTierId: null } });
+    expect(prisma.workspace.update).toHaveBeenCalledWith({ where: { id: "w9" }, data: { planId: "free", ltdTierId: null, paidUntil: null } });
   });
 
   it("revokes an unredeemed code without touching any workspace", async () => {

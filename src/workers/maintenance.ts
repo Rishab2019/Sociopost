@@ -13,7 +13,9 @@ const MONTH_MS = 30 * 864e5;
 export async function resetAllowances() {
   const cutoff = new Date(Date.now() - MONTH_MS);
   const wallets = await prisma.creditWallet.findMany({
-    where: { periodStart: { lt: cutoff } },
+    // A plan whose paid time ran out is moved to Free by expirePaidPlans; don't
+    // refill it from the paid allowance in the meantime.
+    where: { periodStart: { lt: cutoff }, workspace: { OR: [{ paidUntil: null }, { paidUntil: { gte: new Date() } }] } },
     include: { workspace: { include: { entitlement: true } } },
     take: 500,
   });

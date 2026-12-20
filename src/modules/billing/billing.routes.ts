@@ -10,6 +10,8 @@ import { logger } from "../../lib/logger";
 import { captureFailure, fulfilOnce, fulfilPayPalCapture, grantFromNotes } from "./fulfil";
 import { markRefundCompleted } from "./refund";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture, verifyWebhook as ppVerify } from "../../lib/paypal";
+import { AppError } from "../../middleware/error";
+import { billingStatus, cancelAutoRenew, confirmSubscription, handleSubscriptionEvent, startSubscription } from "./subscriptions";
 
 // Payment providers: Razorpay for India (UPI/cards/Google Pay in its modal),
 // PayPal for global/international (PayPal balance + card + Google Pay button).
@@ -166,6 +168,66 @@ billingRouter.post("/paypal/capture", strictLimiter, async (req, res) => {
   }
 });
 
+// ---- Auto-renewing plans (PayPal Subscriptions) ----
+// Monthly and yearly plans are bought as PayPal subscriptions: PayPal charges the
+// buyer every month or year until they cancel. See subscriptions.ts.
+const subSchema = z.object({
+  planKey: z.string().min(1).max(40),
+  interval: z.enum(["monthly", "annual"]).default("monthly"),
+});
+// Only the workspace owner buys, changes or cancels its plan.
+function ownerOnly(req: Request, res: Response): boolean {
+  if (req.memberRole === "OWNER") return true;
+  res.status(403).json({ error: "Only the workspace owner can change its plan." });
+  return false;
+}
+function sendBillingError(res: Response, e: any, fallback: string) {
+  if (e instanceof AppError) return res.status(e.status).json({ error: e.message });
+  logger.warn({ err: e?.message }, fallback);
+  return res.status(502).json({ error: fallback });
+}
+
+billingRouter.post("/paypal/subscription", strictLimiter, validate(subSchema), async (req, res) => {
+  if (!paymentsEnabled()) return res.status(503).json({ disabled: true, error: "Payments are temporarily disabled while we finish building SocioPost." });
+  if (!paypalConfigured()) return res.status(503).json({ error: "PayPal is not configured" });
+  if (!ownerOnly(req, res)) return;
+  const b = req.body as z.infer<typeof subSchema>;
+  try {
+    const out = await startSubscription(req.workspaceId!, b.planKey, b.interval);
+    res.json({ provider: "paypal", subscriptionId: out.id, firstChargeAt: out.firstChargeAt });
+  } catch (e: any) {
+    sendBillingError(res, e, "Couldn't start PayPal. Please try again.");
+  }
+});
+
+// After the buyer approves in the PayPal window. The server reads the
+// subscription from PayPal; the browser's word is never taken for it.
+billingRouter.post("/paypal/subscription/confirm", strictLimiter, async (req, res) => {
+  if (!paypalConfigured()) return res.status(503).json({ error: "PayPal is not configured" });
+  const id = String((req.body as any)?.subscriptionId || "");
+  if (!id || id.length > 64) return res.status(422).json({ error: "subscriptionId required" });
+  try {
+    res.json(await confirmSubscription(req.workspaceId!, id));
+  } catch (e: any) {
+    sendBillingError(res, e, "We couldn't check the subscription with PayPal just now.");
+  }
+});
+
+// Settings → Plan & billing: the plan, when it renews or ends.
+billingRouter.get("/subscription", async (req, res) => {
+  res.json(await billingStatus(req.workspaceId!));
+});
+
+// Stops renewals. The plan keeps working until the end of what was paid.
+billingRouter.post("/subscription/cancel", strictLimiter, async (req, res) => {
+  if (!ownerOnly(req, res)) return;
+  try {
+    res.json({ ok: true, ...(await cancelAutoRenew(req.workspaceId!)) });
+  } catch (e: any) {
+    sendBillingError(res, e, "PayPal didn't take the cancellation just now. Please try again in a minute.");
+  }
+});
+
 // ---- PayPal webhook (signature verified via PayPal's API over the raw body) ----
 // Redundant with the capture grant above; both are idempotent via markWebhook.
 export const paypalWebhook = [
@@ -189,6 +251,16 @@ export const paypalWebhook = [
       if (out.state === "duplicate") return res.json({ received: true, duplicate: true });
       // Non-2xx makes PayPal resend the event, so a failed grant gets another go.
       if (out.state === "failed") return res.status(500).json({ received: true, retry: true });
+    }
+    // Auto-renewing plans: renewals, failed payments, cancellations. These only
+    // arrive if the events are ticked on the PayPal webhook (see DEPLOY.md).
+    if (event.event_type === "PAYMENT.SALE.COMPLETED" || String(event.event_type || "").startsWith("BILLING.SUBSCRIPTION.")) {
+      try {
+        await handleSubscriptionEvent(event);
+      } catch (e: any) {
+        logger.error({ err: e?.message, type: event.event_type, id: event.id }, "paypal subscription event failed; PayPal will resend it");
+        return res.status(500).json({ received: true, retry: true });
+      }
     }
     // A 7-day refund that PayPal first reported as PENDING has gone through.
     // (Only arrives if PAYMENT.CAPTURE.REFUNDED is ticked on the PayPal webhook.)

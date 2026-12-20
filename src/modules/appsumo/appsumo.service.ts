@@ -1,5 +1,6 @@
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middleware/error";
+import { logger } from "../../lib/logger";
 
 /**
  * Redeem an AppSumo code against a workspace. Idempotent and race-safe:
@@ -16,7 +17,7 @@ export async function redeemCode(code: string, workspaceId: string) {
 
   const tier = existing.ltdTier;
 
-  return prisma.$transaction(async (tx) => {
+  const out = await prisma.$transaction(async (tx) => {
     const claim = await tx.appSumoCode.updateMany({
       where: { id: existing.id, status: "available" },
       data: { status: "redeemed", redeemedByWorkspaceId: workspaceId, redeemedAt: new Date() },
@@ -24,7 +25,7 @@ export async function redeemCode(code: string, workspaceId: string) {
     if (claim.count !== 1) throw new AppError(409, "Code was just redeemed");
 
     // Apply the lifetime tier to the workspace: entitlement + wallet allocation.
-    await tx.workspace.update({ where: { id: workspaceId }, data: { ltdTierId: tier.id, planId: null } });
+    await tx.workspace.update({ where: { id: workspaceId }, data: { ltdTierId: tier.id, planId: null, paidUntil: null } });
     await tx.entitlement.upsert({
       where: { workspaceId },
       update: {
@@ -49,4 +50,8 @@ export async function redeemCode(code: string, workspaceId: string) {
 
     return { tier: tier.name, alreadyRedeemed: false };
   });
+  // The lifetime deal replaces a monthly/yearly plan: stop it from renewing.
+  const { stopRenewals } = await import("../billing/subscriptions");
+  await stopRenewals(workspaceId, "Replaced by a SocioPost lifetime deal").catch((e: any) => logger.error({ err: e?.message, workspaceId }, "could not stop renewals after a lifetime redeem"));
+  return out;
 }

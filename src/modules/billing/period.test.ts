@@ -1,0 +1,108 @@
+import { describe, it, expect } from "vitest";
+import { DAY_MS, GRACE_DAYS, billingView, mapSubStatus, prepaidUntil, renewalDate, shouldExpire, subscriptionPaidUntil } from "./period";
+import { readSubscription } from "../../lib/paypal";
+
+const now = new Date("2027-01-10T00:00:00Z");
+const days = (n: number) => n * DAY_MS;
+
+describe("prepaidUntil", () => {
+  it("runs one month plus grace from now for a new plan", () => {
+    expect(prepaidUntil(now, null, false, "monthly").getTime()).toBe(now.getTime() + days(31 + GRACE_DAYS));
+  });
+  it("runs a year plus grace for a yearly plan", () => {
+    expect(prepaidUntil(now, null, false, "annual").getTime()).toBe(now.getTime() + days(366 + GRACE_DAYS));
+  });
+  it("adds to the current end when the same plan is paid again early", () => {
+    const end = new Date(now.getTime() + days(10 + GRACE_DAYS));
+    expect(prepaidUntil(now, end, true, "monthly").getTime()).toBe(now.getTime() + days(10 + 31 + GRACE_DAYS));
+  });
+  it("starts from now when switching plans or when the old time has run out", () => {
+    const end = new Date(now.getTime() + days(10));
+    expect(prepaidUntil(now, end, false, "monthly").getTime()).toBe(now.getTime() + days(31 + GRACE_DAYS));
+    const past = new Date(now.getTime() - days(1));
+    expect(prepaidUntil(now, past, true, "monthly").getTime()).toBe(now.getTime() + days(31 + GRACE_DAYS));
+  });
+});
+
+describe("subscriptionPaidUntil", () => {
+  it("is PayPal's next billing date plus grace", () => {
+    const next = new Date(now.getTime() + days(30));
+    expect(subscriptionPaidUntil(next, "monthly", now).getTime()).toBe(next.getTime() + days(GRACE_DAYS));
+    expect(renewalDate(subscriptionPaidUntil(next, "monthly", now)).getTime()).toBe(next.getTime());
+  });
+  it("falls back to one period when PayPal gives no future date", () => {
+    expect(subscriptionPaidUntil(null, "annual", now).getTime()).toBe(now.getTime() + days(366 + GRACE_DAYS));
+    expect(subscriptionPaidUntil(new Date(now.getTime() - 1), "monthly", now).getTime()).toBe(now.getTime() + days(31 + GRACE_DAYS));
+  });
+});
+
+describe("shouldExpire", () => {
+  const past = new Date(now.getTime() - 1);
+  it("moves a paid plan past its end to Free", () => {
+    expect(shouldExpire({ paidUntil: past, planKey: "creator", ltdTierId: null, isAdmin: false }, now)).toBe(true);
+  });
+  it("never ends admins, lifetime deals, Free or plans with no end date", () => {
+    expect(shouldExpire({ paidUntil: past, planKey: "creator", ltdTierId: null, isAdmin: true }, now)).toBe(false);
+    expect(shouldExpire({ paidUntil: past, planKey: null, ltdTierId: "ltd1", isAdmin: false }, now)).toBe(false);
+    expect(shouldExpire({ paidUntil: past, planKey: "free", ltdTierId: null, isAdmin: false }, now)).toBe(false);
+    expect(shouldExpire({ paidUntil: null, planKey: "enterprise", ltdTierId: null, isAdmin: false }, now)).toBe(false);
+  });
+  it("keeps a plan that still has time", () => {
+    expect(shouldExpire({ paidUntil: new Date(now.getTime() + 1), planKey: "solo", ltdTierId: null, isAdmin: false }, now)).toBe(false);
+  });
+});
+
+describe("mapSubStatus", () => {
+  it("maps PayPal statuses", () => {
+    expect(mapSubStatus("ACTIVE")).toBe("active");
+    expect(mapSubStatus("APPROVAL_PENDING")).toBe("pending");
+    expect(mapSubStatus("APPROVED")).toBe("pending");
+    expect(mapSubStatus("SUSPENDED")).toBe("suspended");
+    expect(mapSubStatus("CANCELLED")).toBe("cancelled");
+    expect(mapSubStatus("EXPIRED")).toBe("expired");
+  });
+});
+
+describe("billingView", () => {
+  const paidUntil = new Date(now.getTime() + days(20 + GRACE_DAYS));
+  const base = { isAdmin: false, ltdTierName: null, planKey: "creator", planName: "Creator", paidUntil };
+  const sub = (status: string) => ({ status, interval: "monthly", amount: 1900, currency: "USD" });
+  it("shows the renewal date for an active subscription, with cancel", () => {
+    const v = billingView({ ...base, sub: sub("active") });
+    expect(v.state).toBe("renews");
+    expect(v.canCancel).toBe(true);
+    expect(v.renewsOn).toBe(new Date(now.getTime() + days(20)).toISOString());
+  });
+  it("warns when a renewal failed", () => {
+    expect(billingView({ ...base, sub: sub("past_due") }).state).toBe("payment_failed");
+    expect(billingView({ ...base, sub: sub("suspended") }).state).toBe("payment_failed");
+  });
+  it("shows the end date once auto-renew is off", () => {
+    const v = billingView({ ...base, sub: sub("cancelled") });
+    expect(v.state).toBe("ends");
+    expect(v.canCancel).toBe(false);
+    expect(v.paidThrough).toBe(new Date(now.getTime() + days(20)).toISOString());
+  });
+  it("covers one-time payments, lifetime, Free, admin and hand-set plans", () => {
+    expect(billingView({ ...base, sub: null }).state).toBe("prepaid");
+    expect(billingView({ ...base, ltdTierName: "LTD Pro", planKey: null, sub: null }).state).toBe("lifetime");
+    expect(billingView({ ...base, planKey: "free", paidUntil: null, sub: null }).state).toBe("free");
+    expect(billingView({ ...base, isAdmin: true, sub: null }).state).toBe("admin");
+    expect(billingView({ ...base, planKey: "enterprise", paidUntil: null, sub: null }).state).toBe("managed");
+  });
+});
+
+describe("readSubscription", () => {
+  it("reads a PayPal subscription body", () => {
+    const s = readSubscription({
+      id: "I-ABC", status: "ACTIVE", plan_id: "P-1", custom_id: "ws_1",
+      billing_info: { next_billing_time: "2027-02-10T10:00:00Z", cycle_executions: [{ tenure_type: "REGULAR", cycles_completed: 2 }] },
+    });
+    expect(s).toEqual({ id: "I-ABC", status: "ACTIVE", planId: "P-1", customId: "ws_1", nextBillingTime: new Date("2027-02-10T10:00:00Z"), cyclesCompleted: 2 });
+  });
+  it("copes with missing fields", () => {
+    const s = readSubscription({ id: "I-X", status: "APPROVAL_PENDING" });
+    expect(s.nextBillingTime).toBeNull();
+    expect(s.cyclesCompleted).toBe(0);
+  });
+});
