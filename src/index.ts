@@ -130,6 +130,8 @@ for (const page of LEGAL_PAGES) {
     res.type("html").send(renderLegal(tpl, legalDetails()));
   });
 }
+// A plain address for the pricing section (payment providers ask for a pricing page).
+app.get("/pricing", (_req, res) => res.redirect(302, "/#pricing"));
 app.get("/app", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "index.html")); });
 // Password-reset emails sent before the reset screen moved into the app linked to
 // /reset?token=...; send those to the app's reset screen.

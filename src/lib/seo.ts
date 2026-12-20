@@ -7,6 +7,9 @@ export const PUBLIC_PAGES: { path: string; changefreq: string; priority: string 
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
   { path: "/data-deletion", changefreq: "yearly", priority: "0.3" },
+  { path: "/about", changefreq: "monthly", priority: "0.5" },
+  { path: "/contact", changefreq: "yearly", priority: "0.4" },
+  { path: "/refund", changefreq: "yearly", priority: "0.3" },
 ];
 
 /** Canonical site origin, e.g. "https://sociopostai.com" (no trailing slash). */

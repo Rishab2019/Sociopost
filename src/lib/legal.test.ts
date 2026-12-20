@@ -16,6 +16,8 @@ describe("legal pages", () => {
       expect(html).toContain('href="/privacy"');
       expect(html).toContain('href="/terms"');
       expect(html).toContain('href="/data-deletion"');
+      expect(html).toContain('href="/refund"');
+      expect(html).toContain('href="/contact"');
     }
   });
 

@@ -1,12 +1,13 @@
-// Public legal pages: Privacy Policy, Terms of Service and Data deletion.
+// Public pages: Privacy Policy, Terms of Service, Data deletion, About, Contact
+// and the Cancellation and Refund Policy (Razorpay's website review asks for these).
 // Every network's app review asks for these at public URLs on our own domain.
 // The HTML lives in /legal (outside /web, so the raw templates are never served)
 // and is filled in here with the operator's details.
 
-export const LEGAL_PAGES = ["privacy", "terms", "data-deletion"] as const;
+export const LEGAL_PAGES = ["privacy", "terms", "data-deletion", "about", "contact", "refund"] as const;
 export type LegalPage = (typeof LEGAL_PAGES)[number];
 
-export const LEGAL_UPDATED = "December 18, 2026";
+export const LEGAL_UPDATED = "December 20, 2026";
 
 export interface LegalDetails {
   operator: string;
