@@ -711,10 +711,18 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
     <div class="card" style="max-width:560px"><div class="section-row">${ic('layers','ico-sm')}<span class="card-title">Plans</span></div>
       ${state.plans.map(p=>{const custom=p.features&&p.features.custom;return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${custom||p.adaptivePosts>=100000?'unlimited posting':(p.adaptivePosts+' posts')} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><span class="mono fb">${custom?'Custom':p.monthlyPrice?'$'+(p.monthlyPrice/100).toFixed(0)+'/mo':'Free'}</span></div>`;}).join('')}
       <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan to get?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
-      ${isUnlimited()?`<div class="note mt3">${ic('info')}<span>You're an admin, so everything in SocioPost is free and unlimited for you. Nothing to buy.</span></div>`:state.payCfg&&state.payCfg.paymentsEnabled?`<div class="flex ac gap2 mt3"><button class="btn btn-primary btn-sm" onclick="showUpgrade('Choose a plan')">${ic('bolt','ico-sm')} Upgrade</button><button class="btn btn-secondary btn-sm" onclick="redeemInApp()">${ic('gift','ico-sm')} Redeem a code</button></div>`:`<div class="note mt3">${ic('info')}<span>Billing opens at launch. Redeem an AppSumo code any time from the login screen.</span></div>`}
+      ${isUnlimited()?`<div class="note mt3">${ic('info')}<span>You're an admin, so everything in SocioPost is free and unlimited for you. Nothing to buy.</span></div>`:state.payCfg&&state.payCfg.paymentsEnabled?`<div class="flex ac gap2 mt3"><button class="btn btn-primary btn-sm" onclick="showUpgrade('Choose a plan')">${ic('bolt','ico-sm')} Upgrade</button><button class="btn btn-secondary btn-sm" onclick="redeemInApp()">${ic('gift','ico-sm')} Redeem a code</button></div>${refundNote()}`:`<div class="note mt3">${ic('info')}<span>Billing opens at launch. Redeem an AppSumo code any time from the login screen.</span></div>`}
     </div>`}
   </div></div>`;
 }
+
+// 7-day refund on every paid plan, done in the Help chat (web/support.js). The
+// server checks every rule; this only tells people where to go.
+function refundNote(){ return `<div class="note mt3">${ic('info')}<span>Every paid plan comes with a 7-day refund, no questions asked. Within 7 days of paying, <a class="link" onclick="openRefundChat()" style="cursor:pointer;text-decoration:underline">ask for a refund in Help</a>. Each account can get one refund, of exactly what was paid.</span></div>`; }
+function openRefundChat(){ if(window.SocioPostSupport&&window.SocioPostSupport.openRefund) window.SocioPostSupport.openRefund(); else toast('Help is still loading','Please try again in a moment.','warning'); }
+window.openRefundChat=openRefundChat;
+// After a refund in the chat moves the workspace to Free, show the new plan straight away.
+window.addEventListener('sociopost:plan-changed',async()=>{ try{ state.credits=await API.aiCredits(); const me=await API.me(); state.user=me.user; render(); }catch(_){} });
 
 // ---------- in-development pages ----------
 function Media(){ return Topbar('Media')+`<div class="content"><div class="wrap">${PageHead('Media library','Images you keep to reuse in posts.')}<div id="media_body">${comingSoon('folder','Loading…','')}</div></div></div>`; }
@@ -779,7 +787,7 @@ function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.co
 
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
-  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries'],['support','info','Support']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
+  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries'],['support','info','Support'],['refunds','card','Refunds']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
   <div id="adm_body">${comingSoon('shield','Loading admin…','')}</div></div></div>`; }
 async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!box)return;
   if(state.adminTab==='traffic'){ return renderAdminTraffic(box); }
@@ -787,6 +795,7 @@ async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!b
   state.admin={usage,users,codes,enquiries};
   const tab=state.adminTab;
   if(tab==='support'){ return renderAdminSupport(box); }
+  if(tab==='refunds'){ return renderAdminRefunds(box); }
   if(tab==='overview'){ const aiCost=usage.reduce((s,u)=>s+Number(u._sum&&u._sum.providerCostUsd||0),0),redeemed=codes.filter(c=>c.status==='redeemed').length,avail=codes.filter(c=>c.status==='available').length;
     box.innerHTML=`<div class="stat-row">${[['users','Users',users.length],['key','Codes',codes.length],['checkCircle','Redeemed',redeemed],['layers','Available',avail],['bolt','AI cost','$'+aiCost.toFixed(2)]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>`;
   } else if(tab==='users'){ box.innerHTML=`<div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead><tbody>${users.length?users.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div></div></div></td><td>${String(u.role||'').toLowerCase()==='admin'?`<span class="badge b-accent"><span class="dot"></span>admin</span>`:'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No users.</td></tr>`}</tbody></table></div>`;
@@ -794,6 +803,22 @@ async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!b
       <div class="tw"><table><thead><tr><th>Code</th><th>Tier</th><th>Status</th><th></th></tr></thead><tbody>${codes.length?codes.slice(0,60).map(c=>`<tr><td><code class="tsm" style="background:var(--surface-2);padding:3px 7px;border-radius:5px">${esc(c.code)}</code></td><td>${esc(c.ltdTier&&c.ltdTier.name||'')}</td><td>${badge(c.status)}</td><td>${c.status==='available'?`<button class="btn btn-danger btn-sm" onclick="doRevokeCode('${c.id}')">Revoke</button>`:''}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No codes yet.</td></tr>`}</tbody></table></div>`;
   } else { box.innerHTML=`<div class="card">${enquiries.length?enquiries.slice(0,50).map(e=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="flex ac" style="justify-content:space-between"><span class="tsm fsb">${esc(e.name||e.email||'Enquiry')}</span>${e.handled?'<span class="badge b-pos"><span class="dot"></span>handled</span>':'<span class="badge b-warn"><span class="dot"></span>new</span>'}</div><div class="txs muted3">${esc(e.email||'')} · ${new Date(e.createdAt).toLocaleDateString()}</div>${e.message?`<div class="txs mt1">${esc(String(e.message).slice(0,160))}</div>`:''}</div>`).join(''):comingSoon('message','No enquiries yet','Business enquiries from your landing page will appear here.')}</div>`; }
 }
+// 7-day refunds customers asked for in the Help chat. Failed ones also arrive as a
+// support request, so the team can refund them by hand in PayPal.
+async function renderAdminRefunds(box){ if(!box)return;
+  let rows; try{ rows=await API.adminRefunds(); }catch(e){ box.innerHTML=comingSoon('card','Couldn\'t load refunds',e.message||''); return; }
+  const money=(m,c)=>((m||0)/100).toLocaleString('en-US',{style:'currency',currency:c||'USD'});
+  const st=(r)=>r.status==='completed'?'<span class="badge b-pos"><span class="dot"></span>refunded</span>':r.status==='pending'?'<span class="badge b-warn"><span class="dot"></span>PayPal processing</span>':'<span class="badge b-neg"><span class="dot"></span>failed</span>';
+  const done=rows.filter(r=>r.status==='completed').reduce((s,r)=>s+(r.amount||0),0);
+  box.innerHTML=`<div class="txs muted3 mb2">${rows.length?`${rows.length} refund${rows.length===1?'':'s'} · ${money(done,(rows[0]&&rows[0].currency)||'USD')} refunded.`:''} Customers refund a plan payment themselves in the Help chat within 7 days: once per payment, once per account, never more than they paid.</div>
+  <div class="tw"><table><thead><tr><th>Customer</th><th>Plan</th><th>Paid</th><th>Refunded</th><th>Status</th><th>When</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr>
+    <td><div class="tsm fsb">${esc(r.email)}</div><div class="txs muted3">${esc(r.workspace||'')}</div></td>
+    <td class="tsm">${esc(r.planKey||'—')}${r.interval?` · ${esc(r.interval)}`:''}${r.movedToFree?'<div class="txs muted3">moved to Free</div>':''}</td>
+    <td class="tsm mono">${r.paid!=null?money(r.paid,r.currency):'—'}<div class="txs muted3">${r.paidAt?new Date(r.paidAt).toLocaleDateString():''}</div></td>
+    <td class="tsm mono">${r.status==='failed'?'—':money(r.amount,r.currency)}</td>
+    <td>${st(r)}${r.error?`<div class="txs muted3" style="max-width:220px;white-space:normal">${esc(r.error)}</div>`:''}${r.paypalRefund?`<div class="txs muted3 mono">${esc(r.paypalRefund)}</div>`:''}</td>
+    <td class="txs muted mono">${new Date(r.createdAt).toLocaleString()}</td></tr>`).join(''):`<tr><td colspan="6" class="muted">No refunds yet.</td></tr>`}</tbody></table></div>`; }
+
 // Questions the support assistant handed to a person. Reply by email; mark handled here.
 async function renderAdminSupport(box){ if(!box)return;
   let items; try{ items=await API.adminSupport(); }catch(e){ box.innerHTML=comingSoon('message','Couldn\'t load support requests',e.message||''); return; }
@@ -876,7 +901,7 @@ function setUpgradeInterval(i){ upgradeInterval=i; renderModal(); }
 function planPrice(p,interval){ return interval==='annual'&&p.annualPrice>0?p.annualPrice:p.monthlyPrice; }
 function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); const live=!!state.payCfg.paymentsEnabled; const hasAnnual=paid.some(p=>p.annualPrice>0); const iv=hasAnnual?upgradeInterval:'monthly'; return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
-  <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan. It turns on as soon as your payment goes through.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
+  <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan. It turns on as soon as your payment goes through. Changed your mind? You get a full refund within 7 days, no questions asked.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
     ${live&&hasAnnual?`<div class="flex ac gap2 mb3"><button class="btn btn-sm ${iv==='monthly'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('monthly')">Monthly</button><button class="btn btn-sm ${iv==='annual'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('annual')">Yearly · 2 months free</button></div>`:''}
     ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(p.name).replace(/'/g,'')}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
     <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
@@ -896,6 +921,7 @@ function inAppPayModal(){
       <div id="apPaypal"></div><div id="apGpay" style="margin-top:8px"></div>
       <div id="apMsg" style="min-height:18px;font-size:13px;text-align:center;margin-top:10px"></div>
       <div style="font-size:11.5px;color:var(--muted3,#8a8d96);text-align:center;margin-top:12px">🔒 Processed securely. We never see your card details.</div>
+      <div id="apRefund" style="font-size:11.5px;color:var(--muted3,#8a8d96);text-align:center;margin-top:6px">7-day refund, no questions asked: ask in Help within 7 days of paying.</div>
     </div></div></div>`;
   document.body.appendChild(m); return m;
 }

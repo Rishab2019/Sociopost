@@ -53,7 +53,7 @@ export interface GrantResult { redeemCode?: string }
 export async function grantFromNotes(notes: any, amount: number, ref: string, provider: string, currency: string): Promise<GrantResult> {
   if (notes?.kind === "subscription") {
     // false = this payment was already applied earlier, so its receipt went out then.
-    if (!(await applySubscription(notes.workspaceId, notes.key, ref, amount, provider, notes.interval))) return {};
+    if (!(await applySubscription(notes.workspaceId, notes.key, ref, amount, provider, notes.interval, currency))) return {};
     const buyer = await workspaceBuyer(notes.workspaceId);
     const plan = await prisma.plan.findUnique({ where: { key: notes.key } });
     if (buyer && plan) {

@@ -80,6 +80,7 @@ export async function getKnowledge(): Promise<string> {
 export interface SupportAnswer {
   reply: string;
   handoff: boolean;
+  refund?: boolean; // show the customer's payments so they can ask for a 7-day refund
 }
 
 const NO_AI_REPLY = "I can't answer that right now, but I can pass your question to the SocioPost team and they'll reply by email.";
@@ -97,7 +98,9 @@ export function visitorSignInLine(): string {
 export async function answer(history: ChatMessage[], fetchImpl: typeof fetch = fetch, opts: { signedIn?: boolean } = {}): Promise<SupportAnswer> {
   const signedIn = !!opts.signedIn;
   const a = await rawAnswer(history, fetchImpl, signedIn);
-  if (signedIn || !a.handoff) return a;
+  if (signedIn) return a;
+  // Visitors can't see payments or reach the team until they sign in.
+  if (!a.handoff) return { reply: a.reply, handoff: false };
   const reply = a.reply && a.reply !== NO_AI_REPLY && /sign in/i.test(a.reply) ? a.reply : visitorSignInLine();
   return { reply, handoff: false };
 }
@@ -138,8 +141,8 @@ async function rawAnswer(history: ChatMessage[], fetchImpl: typeof fetch, signed
     } else {
       return { reply: NO_AI_REPLY, handoff: true };
     }
-    const { text, handoff } = parseReply(raw);
-    return { reply: text || NO_AI_REPLY, handoff: handoff || !text };
+    const { text, handoff, refund } = parseReply(raw);
+    return { reply: text || NO_AI_REPLY, handoff: handoff || !text, ...(refund ? { refund: true } : {}) };
   } catch (e) {
     logger.warn({ err: (e as Error).message }, "support assistant failed");
     return { reply: NO_AI_REPLY, handoff: true };

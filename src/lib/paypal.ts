@@ -168,3 +168,62 @@ export async function verifyWebhook(headers: Record<string, string | undefined>,
   const j = (await resp.json()) as { verification_status: string };
   return j.verification_status === "SUCCESS";
 }
+
+// ---- Refunds ----
+
+export interface CaptureInfo {
+  ok: boolean;
+  status: string; // COMPLETED, PARTIALLY_REFUNDED, REFUNDED, PENDING, DECLINED...
+  amountMinor?: number;
+  currency?: string;
+}
+
+// Read one capture as PayPal has it now, so a refund is checked against what
+// PayPal really charged (and whether any of it was refunded already).
+export async function getCapture(captureId: string): Promise<CaptureInfo> {
+  const token = await accessToken();
+  const resp = await fetch(`${paypalBase}/v2/payments/captures/${encodeURIComponent(captureId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const j: any = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    logger.warn({ status: resp.status, name: j?.name }, "paypal get capture failed");
+    return { ok: false, status: j?.name || `HTTP_${resp.status}` };
+  }
+  return {
+    ok: true,
+    status: String(j?.status || "UNKNOWN"),
+    amountMinor: j?.amount?.value ? fromPayPalValue(j.amount.value) : undefined,
+    currency: j?.amount?.currency_code,
+  };
+}
+
+export interface RefundResult {
+  ok: boolean;
+  status: string; // COMPLETED | PENDING | error name
+  refundId?: string;
+  issue?: string;
+}
+
+// Refund a capture for an exact amount. requestId goes in PayPal-Request-Id:
+// PayPal treats a repeat with the same id as the same request, so a retry after
+// a timeout returns the first refund instead of sending the money twice.
+export async function refundCapture(captureId: string, amountMinor: number, currency: string, requestId: string, note?: string): Promise<RefundResult> {
+  const token = await accessToken();
+  const resp = await fetch(`${paypalBase}/v2/payments/captures/${encodeURIComponent(captureId)}/refund`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "PayPal-Request-Id": requestId, Prefer: "return=representation" },
+    body: JSON.stringify({
+      amount: { value: toPayPalValue(amountMinor), currency_code: currency },
+      ...(note ? { note_to_payer: note.slice(0, 255) } : {}),
+    }),
+  });
+  const j: any = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const issue: string | undefined = j?.details?.[0]?.issue;
+    logger.warn({ status: resp.status, name: j?.name, issue }, "paypal refund failed");
+    return { ok: false, status: j?.name || `HTTP_${resp.status}`, issue };
+  }
+  const status = String(j?.status || "UNKNOWN");
+  return { ok: status === "COMPLETED" || status === "PENDING", status, refundId: j?.id };
+}

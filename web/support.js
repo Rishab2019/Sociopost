@@ -9,7 +9,8 @@
   const KEY = "sociopost_support_chat";
   const TOKEN_KEY = "sociopost_token";
   const GREETING = "Hi! I can answer questions about SocioPost: features, plans, pricing and connecting your networks. What would you like to know?";
-  let state = { open: false, busy: false, messages: [{ role: "assistant", content: GREETING }], handoff: null, sent: false };
+  let state = { open: false, busy: false, messages: [{ role: "assistant", content: GREETING }], handoff: null, sent: false, refund: null };
+  // refund: null, or { loading, items, error, confirm (purchaseId), working } while the refund panel shows.
   try { const saved = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (saved && Array.isArray(saved.messages)) state = { ...state, ...saved, busy: false }; } catch (e) { /* fresh chat */ }
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ messages: state.messages.slice(-30), handoff: state.handoff, sent: state.sent, open: state.open })); } catch (e) { /* private mode */ } };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -38,6 +39,10 @@
   .sp-sup-link{border:0;background:none;padding:0;color:var(--accent,#1f45ff);font:inherit;cursor:pointer;text-decoration:underline}
   .sp-sup-dots{align-self:flex-start;color:var(--ink-3,#8a8d96);font-size:13px}
   .sp-sup-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+  .sp-sup-pay{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--line,#e5e5df);border-radius:10px;font-size:13px}
+  .sp-sup-pay b{font-weight:600}
+  .sp-sup-pay .m{color:var(--ink-3,#8a8d96);font-size:12px}
+  .sp-sup-pay .sp-sup-go{align-self:flex-start;margin-top:4px}
   body .toast{bottom:78px}
   @media (max-width:520px){.sp-sup-btn span{display:none}.sp-sup-btn{padding:13px}}`;
   const style = document.createElement("style");
@@ -60,6 +65,16 @@
     state.open = !state.open; save(); render();
     if (state.open) { focusInput(); loadAccount().then(() => { if (!signedIn()) state.handoff = null; render(); focusInput(); }); }
   });
+
+  async function get(path) {
+    const headers = {};
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`/api/support/${path}`, { headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const err = new Error(data.error || "Something went wrong. Please try again."); err.status = res.status; throw err; }
+    return data;
+  }
 
   async function post(path, body) {
     const headers = { "Content-Type": "application/json" };
@@ -98,6 +113,63 @@
     </form>`;
   }
 
+  // ---- 7-day refund: the customer's own payments, checked by the server ----
+  const day = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }); } catch (e) { return ""; } };
+  const dayTime = (iso) => { try { return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } };
+  function refundPanel() {
+    const r = state.refund;
+    if (!r || !signedIn()) return "";
+    if (r.loading) return '<div class="sp-sup-dots">Loading your payments…</div>';
+    if (r.error) return `<div class="sp-sup-m note">${esc(r.error)}</div>`;
+    const items = r.items || [];
+    if (!items.length) return `<div class="sp-sup-m note">I don't see any plan payments on your account in the last 30 days, so there's nothing to refund here. <button class="sp-sup-link" type="button" data-refund-close>Close</button></div>`;
+    return items.map((it) => {
+      const head = `<b>${esc(it.item)}</b><span>${esc(it.amountLabel)}${it.workspace ? ` · ${esc(it.workspace)}` : ""}</span>`;
+      if (r.confirm === it.purchaseId) {
+        return `<div class="sp-sup-pay">${head}
+          <span>Refund ${esc(it.amountLabel)}? It goes back to the PayPal account or card you paid with, and this workspace moves to the Free plan. Each account can get one refund.</span>
+          <div class="sp-sup-row"><button class="sp-sup-go" type="button" data-refund-go="${esc(it.purchaseId)}" ${r.working ? "disabled" : ""}>${r.working ? "Refunding…" : `Yes, refund ${esc(it.amountLabel)}`}</button><button class="sp-sup-link" type="button" data-refund-back ${r.working ? "disabled" : ""}>Not now</button></div>
+        </div>`;
+      }
+      const when = it.eligible ? `Paid ${day(it.paidAt)} · refundable until ${dayTime(it.deadline)}` : `Paid ${day(it.paidAt)}`;
+      return `<div class="sp-sup-pay">${head}<span class="m">${when}</span>
+        ${it.eligible ? `<button class="sp-sup-go" type="button" data-refund-pick="${esc(it.purchaseId)}">Refund ${esc(it.amountLabel)}</button>` : `<span class="m">${esc(it.message || "This payment can't be refunded.")}</span>`}
+      </div>`;
+    }).join("") + '<button class="sp-sup-link" type="button" data-refund-close style="align-self:flex-start;font-size:12px">Hide payments</button>';
+  }
+
+  async function openRefund() {
+    await loadAccount();
+    if (!signedIn()) { state.refund = null; state.messages.push({ role: "assistant", content: "Every paid plan can be refunded in full within 7 days of paying, no questions asked. Sign in to your SocioPost account and ask here again, and I'll show your payments." }); save(); render(); return; }
+    state.refund = { loading: true }; state.handoff = null; render();
+    try {
+      const d = await get("refund");
+      state.refund = { items: d.items || [] };
+    } catch (e) {
+      state.refund = { error: e.message || "I couldn't load your payments. Please try again." };
+    }
+    save(); render();
+  }
+
+  async function doRefund(purchaseId) {
+    const r = state.refund;
+    if (!r || r.working) return;
+    r.working = true; render();
+    try {
+      const out = await post("refund", { purchaseId, confirm: true });
+      state.refund = null;
+      state.messages.push({ role: "assistant", content: out.status === "completed"
+        ? `Done. ${out.amountLabel} for your ${out.item} is on its way back to the PayPal account or card you paid with. PayPal usually shows it within a few days; a card can take up to 10 business days.${out.movedToFree ? " Your workspace is now on the Free plan, and your posts and connected accounts are kept." : ""} A confirmation is in your email.`
+        : `Your refund of ${out.amountLabel} for your ${out.item} is accepted and PayPal is processing it now.${out.movedToFree ? " Your workspace is now on the Free plan." : ""} A confirmation is in your email.` });
+      if (out.movedToFree) { try { window.dispatchEvent(new CustomEvent("sociopost:plan-changed")); } catch (e) { /* old browser */ } }
+    } catch (e) {
+      state.refund = null;
+      if (e.status === 401) account = { checked: true, email: "" };
+      state.messages.push({ role: "assistant", content: e.message || "The refund didn't go through. Please try again." });
+    }
+    save(); render();
+  }
+
   function render() {
     btn.style.display = state.open ? "none" : "flex";
     panel.classList.toggle("on", state.open);
@@ -109,6 +181,7 @@
       <div class="sp-sup-log" aria-live="polite">
         ${state.messages.map((m) => `<div class="sp-sup-m ${m.role === "user" ? "u" : "a"}">${esc(m.content)}</div>`).join("")}
         ${state.busy ? '<div class="sp-sup-dots">Typing…</div>' : ""}
+        ${refundPanel()}
         ${handoffForm()}
       </div>
       <div class="sp-sup-in"><textarea id="spSupMsg" placeholder="Ask a question…" aria-label="Your question" maxlength="1500"></textarea><button class="sp-sup-send" type="button" ${state.busy ? "disabled" : ""}>Send</button></div>
@@ -118,6 +191,12 @@
     const ta = panel.querySelector("#spSupMsg");
     if (draft && !state.busy) ta.value = draft;
     ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+    panel.querySelectorAll("[data-refund-pick]").forEach((b) => { b.onclick = () => { state.refund.confirm = b.getAttribute("data-refund-pick"); render(); }; });
+    panel.querySelectorAll("[data-refund-back]").forEach((b) => { b.onclick = () => { state.refund.confirm = null; render(); }; });
+    panel.querySelectorAll("[data-refund-go]").forEach((b) => { b.onclick = () => doRefund(b.getAttribute("data-refund-go")); });
+    panel.querySelectorAll("[data-refund-close]").forEach((b) => { b.onclick = () => { state.refund = null; save(); render(); }; });
+    const refundLink = panel.querySelector("#spSupRefund");
+    if (refundLink) refundLink.onclick = openRefund;
     const human = panel.querySelector("#spSupHuman");
     if (human) human.onclick = () => { state.handoff = "asked"; save(); render(); };
     const form = panel.querySelector("#spSupForm");
@@ -131,7 +210,7 @@
   function footLink() {
     if (!account.checked) return "";
     if (!signedIn()) return location.pathname.startsWith("/app") ? "" : '<a class="sp-sup-link" href="/app">Sign in</a> for help from our team · ';
-    return state.handoff || state.sent ? "" : '<button class="sp-sup-link" type="button" id="spSupHuman">Talk to a person</button> · ';
+    return (state.handoff || state.sent ? "" : '<button class="sp-sup-link" type="button" id="spSupHuman">Talk to a person</button> · ') + (state.refund ? "" : '<button class="sp-sup-link" type="button" id="spSupRefund">Refund</button> · ');
   }
   function focusInput() { const ta = panel.querySelector("#spSupMsg"); if (ta) ta.focus(); }
 
@@ -146,6 +225,7 @@
       state.messages.push({ role: "assistant", content: r.reply || "Sorry, I didn't catch that." });
       if (r.signedIn === false && signedIn()) account = { checked: true, email: "" }; // signed out meanwhile
       if (r.handoff) { await loadAccount(); state.handoff = signedIn() ? r.reason || "unanswered" : null; }
+      if (r.refund) { state.busy = false; await openRefund(); }
     } catch (e) {
       state.messages.push({ role: "assistant", content: e.message || "I couldn't reach the server. Please try again." });
     }
@@ -174,6 +254,11 @@
       go.disabled = false; err.textContent = ex.message;
     }
   }
+
+  // Lets the app open the chat straight at the refund step (Settings > Plan & billing).
+  window.SocioPostSupport = {
+    openRefund() { state.open = true; save(); render(); openRefund(); },
+  };
 
   render();
   if (state.open) loadAccount().then(() => { if (!signedIn()) state.handoff = null; render(); });

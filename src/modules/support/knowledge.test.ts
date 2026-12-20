@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiPosts, buildKnowledge, formatAddOns, formatLtds, formatNetworks, formatPlans, parseReply, SIGNED_IN_NOTE, staticFacts, VISITOR_NOTE, visitorSignIn, wantsHuman, type PlanRow } from "./knowledge";
+import { aiPosts, buildKnowledge, formatAddOns, formatLtds, formatNetworks, formatPlans, parseReply, REFUND_SIGNED_IN, refundVisitor, SIGNED_IN_NOTE, staticFacts, VISITOR_NOTE, visitorSignIn, wantsHuman, wantsRefund, type PlanRow } from "./knowledge";
 
 const M = 1_000_000;
 const plan = (o: Partial<PlanRow> & { key: string; name: string }): PlanRow => ({
@@ -95,8 +95,8 @@ describe("buildKnowledge", () => {
 
 describe("parseReply", () => {
   it("strips the handoff token and flags it", () => {
-    expect(parseReply("I'm not sure about that. I can pass this to the team.\n[[HANDOFF]]")).toEqual({ text: "I'm not sure about that. I can pass this to the team.", handoff: true });
-    expect(parseReply("Growth is $39 a month.")).toEqual({ text: "Growth is $39 a month.", handoff: false });
+    expect(parseReply("I'm not sure about that. I can pass this to the team.\n[[HANDOFF]]")).toEqual({ text: "I'm not sure about that. I can pass this to the team.", handoff: true, refund: false });
+    expect(parseReply("Growth is $39 a month.")).toEqual({ text: "Growth is $39 a month.", handoff: false, refund: false });
     expect(parseReply("ok [[ handoff ]]").handoff).toBe(true);
   });
 });
@@ -133,7 +133,7 @@ describe("common questions", () => {
     ["Do you provide X/Twitter access?", ["SocioPost does not provide X access", "developer.x.com"]],
     ["Can I use my own ChatGPT key?", ["own Claude, ChatGPT or Gemini key"]],
     ["Do you have RSS automation?", ["RSS-to-social", "in active development"]],
-    ["Can I get a refund?", ["Refunds follow the terms shown at purchase"]],
+    ["Can I get a refund?", ["7-day refund, no questions asked", "within 7 days of paying", "each account can get one refund", "never more", "Free plan", "[[REFUND]]"]],
     ["How do I delete my account?", ["Delete my SocioPost account", "within 30 days"]],
     ["Do you have an enterprise plan?", ["from $199/month", "Contact us"]],
     ["I forgot my password", ["no self-serve reset", "pass it to the team"]],
@@ -156,5 +156,25 @@ describe("visitors and signed-in customers", () => {
   it("lets signed-in customers reach the team at their account email", () => {
     expect(SIGNED_IN_NOTE).toContain("is signed in");
     expect(SIGNED_IN_NOTE).toContain("account email");
+  });
+});
+
+describe("7-day refunds in the chat", () => {
+  it("spots short refund requests, not other questions", () => {
+    for (const t of ["I want a refund", "refund please", "Can I get my money back?", "how do refunds work", "I'd like a reimbursement"]) expect(wantsRefund(t)).toBe(true);
+    for (const t of ["How much is Growth?", "Can I connect Bluesky?", "", "x".repeat(250) + " refund"]) expect(wantsRefund(t)).toBe(false);
+  });
+  it("states the policy the same way every time", () => {
+    expect(REFUND_SIGNED_IN).toContain("within 7 days");
+    expect(REFUND_SIGNED_IN).toContain("no questions asked");
+    expect(REFUND_SIGNED_IN).toContain("one refund");
+    expect(refundVisitor()).toContain("Sign in");
+  });
+  it("reads the [[REFUND]] token and strips it from the reply", () => {
+    expect(parseReply("You can get a refund within 7 days.\n[[REFUND]]")).toEqual({ text: "You can get a refund within 7 days.", handoff: false, refund: true });
+    expect(parseReply("Hi [[HANDOFF]]")).toEqual({ text: "Hi", handoff: true, refund: false });
+  });
+  it("never lets the assistant claim it made or refused a refund", () => {
+    expect(VISITOR_NOTE).toContain("don't use [[REFUND]]");
   });
 });

@@ -8,6 +8,7 @@ import { validate } from "../../middleware/validate";
 import { strictLimiter } from "../../middleware/rateLimit";
 import { logger } from "../../lib/logger";
 import { captureFailure, fulfilOnce, fulfilPayPalCapture, grantFromNotes } from "./fulfil";
+import { markRefundCompleted } from "./refund";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture, verifyWebhook as ppVerify } from "../../lib/paypal";
 
 // Payment providers: Razorpay for India (UPI/cards/Google Pay in its modal),
@@ -184,6 +185,11 @@ export const paypalWebhook = [
       if (out.state === "duplicate") return res.json({ received: true, duplicate: true });
       // Non-2xx makes PayPal resend the event, so a failed grant gets another go.
       if (out.state === "failed") return res.status(500).json({ received: true, retry: true });
+    }
+    // A 7-day refund that PayPal first reported as PENDING has gone through.
+    // (Only arrives if PAYMENT.CAPTURE.REFUNDED is ticked on the PayPal webhook.)
+    if (event.event_type === "PAYMENT.CAPTURE.REFUNDED" && event.resource?.status === "COMPLETED") {
+      await markRefundCompleted(String(event.resource.id || "")).catch((e: any) => logger.warn({ err: e?.message }, "refund webhook update failed"));
     }
     res.json({ received: true });
   },

@@ -33,6 +33,30 @@ adminRouter.post("/support/:id/handled", async (req, res) => {
   res.json(row);
 });
 
+// ---- 7-day refunds customers asked for in the support chat ----
+adminRouter.get("/refunds", async (_req, res) => {
+  const rows = await prisma.refund.findMany({ orderBy: { createdAt: "desc" }, take: 500, include: { purchase: { select: { amount: true, createdAt: true, interval: true, providerRef: true } } } });
+  const ws = await prisma.workspace.findMany({ where: { id: { in: [...new Set(rows.map((r: any) => r.workspaceId))] as string[] } }, select: { id: true, name: true } });
+  const wsName = new Map(ws.map((w: { id: string; name: string }) => [w.id, w.name]));
+  res.json(rows.map((r: any) => ({
+    id: r.id,
+    email: r.email,
+    workspace: wsName.get(r.workspaceId) || "",
+    planKey: r.planKey,
+    interval: r.purchase?.interval || null,
+    paid: r.purchase?.amount ?? null,
+    paidAt: r.purchase?.createdAt ?? null,
+    amount: r.amount,
+    currency: r.currency,
+    status: r.status,
+    error: r.error,
+    movedToFree: r.movedToFree,
+    paypalCapture: r.purchase?.providerRef || null,
+    paypalRefund: r.providerRefundId,
+    createdAt: r.createdAt,
+  })));
+});
+
 adminRouter.get("/waitlist", async (_req, res) => {
   const items = await prisma.waitlist.findMany({ orderBy: { createdAt: "desc" }, take: 2000 });
   res.json(items);
