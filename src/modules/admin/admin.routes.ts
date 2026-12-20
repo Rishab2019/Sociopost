@@ -139,7 +139,7 @@ adminRouter.post("/codes/:id/revoke", async (req, res) => {
 // ---- Users ----
 adminRouter.get("/users", async (_req, res) => {
   const users = await prisma.user.findMany({
-    select: { id: true, email: true, name: true, role: true, createdAt: true, memberships: { select: { workspaceId: true, memberRole: true } } },
+    select: { id: true, email: true, name: true, role: true, emailVerified: true, googleId: true, createdAt: true, memberships: { select: { workspaceId: true, memberRole: true } } },
     orderBy: { createdAt: "desc" },
     take: 500,
   });
@@ -163,7 +163,20 @@ adminRouter.post("/test-logins", async (req, res) => {
   if (problem) return res.status(422).json({ error: problem, field: "password" });
   const admins = (process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || "").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
   if (admins.includes(email)) return res.status(422).json({ error: "That address is an admin address. Use another one for a test login.", field: "email" });
-  if (await findUserByEmail(email)) return res.status(409).json({ error: "An account with this email already exists. Pick another address.", field: "email" });
+  const existing = await findUserByEmail(email);
+  if (existing) {
+    // Typing the password again fixes a test login whose password doesn't work,
+    // or one first made through the normal sign-up (still waiting on its code).
+    // Only for non-admin accounts on SocioPost's own domain or never confirmed,
+    // so this can't take over a customer's account.
+    const ownDomain = email.endsWith("@sociopostai.com");
+    if (existing.role === "ADMIN" || !(ownDomain || !existing.emailVerified)) {
+      return res.status(409).json({ error: "A customer account already uses this email. Pick another address for the test login.", field: "email" });
+    }
+    await prisma.user.update({ where: { id: existing.id }, data: { passwordHash: await hashPassword(password), emailVerified: true, sessionVersion: { increment: 1 } } });
+    logger.info({ admin: req.userId, testUser: existing.id }, "admin reset a test login");
+    return res.json({ ok: true, updated: true, email: existing.email, name: existing.name });
+  }
   try {
     const user = await createAccount({ email, passwordHash: await hashPassword(password), name, workspaceName: `${name} test workspace`, emailVerified: true });
     logger.info({ admin: req.userId, testUser: user.id }, "admin made a test login");
