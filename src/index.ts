@@ -4,7 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
-import { env } from "./config/env";
+import { env, checkProductionSecrets } from "./config/env";
 import { logger } from "./lib/logger";
 import { siteOrigin, robotsTxt, sitemapXml, normalizeVerificationCode, injectVerificationTag } from "./lib/seo";
 import { LEGAL_PAGES, legalDetails, renderLegal } from "./lib/legal";
@@ -32,6 +32,9 @@ import { billingRouter, razorpayWebhook, paypalWebhook } from "./modules/billing
 (BigInt.prototype as any).toJSON = function () {
   return this.toString();
 };
+
+// Never run in production on the public development secrets.
+checkProductionSecrets({ error: (m) => logger.error(m) });
 
 const app = express();
 // Render (and most hosts) sit behind a reverse proxy that sets X-Forwarded-For.

@@ -1,4 +1,4 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { logger } from "./logger";
 
@@ -38,4 +38,15 @@ export async function presignDownload(key: string, expiresSec = 3600): Promise<s
 export async function deleteObject(key: string): Promise<void> {
   if (!client) return;
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+/** The stored size and type of an object, or null if it isn't there (or storage is off). */
+export async function headObject(key: string): Promise<{ bytes: number; contentType: string } | null> {
+  if (!client) return null;
+  try {
+    const r = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return { bytes: Number(r.ContentLength ?? 0), contentType: String(r.ContentType || "") };
+  } catch {
+    return null;
+  }
 }

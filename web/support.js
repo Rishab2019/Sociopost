@@ -122,8 +122,13 @@
     if (r.loading) return '<div class="sp-sup-dots">Loading your payments…</div>';
     if (r.error) return `<div class="sp-sup-m note">${esc(r.error)}</div>`;
     const items = r.items || [];
-    if (!items.length) return `<div class="sp-sup-m note">I don't see any plan or lifetime deal payments on your account in the last 30 days, so there's nothing to refund here. <button class="sp-sup-link" type="button" data-refund-close>Close</button></div>`;
-    return items.map((it) => {
+    // A lifetime deal is matched to the email it was bought with only after the
+    // account confirms that email (so nobody can claim someone else's purchase).
+    const confirmNote = r.emailVerified === false
+      ? `<div class="sp-sup-m note">Bought a lifetime deal with this email? It shows here once you confirm your email. Use the link in our confirmation email, or send it again from Settings in the app.</div>`
+      : "";
+    if (!items.length) return `${confirmNote}<div class="sp-sup-m note">I don't see any plan or lifetime deal payments on your account in the last 30 days, so there's nothing to refund here. <button class="sp-sup-link" type="button" data-refund-close>Close</button></div>`;
+    return confirmNote + items.map((it) => {
       const head = `<b>${esc(it.item)}</b><span>${esc(it.amountLabel)}${it.workspace ? ` · ${esc(it.workspace)}` : ""}</span>`;
       if (r.confirm === it.ref) {
         return `<div class="sp-sup-pay">${head}
@@ -144,7 +149,7 @@
     state.refund = { loading: true }; state.handoff = null; render();
     try {
       const d = await get("refund");
-      state.refund = { items: d.items || [] };
+      state.refund = { items: d.items || [], emailVerified: d.emailVerified !== false };
     } catch (e) {
       state.refund = { error: e.message || "I couldn't load your payments. Please try again." };
     }

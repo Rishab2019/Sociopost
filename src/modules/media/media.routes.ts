@@ -4,7 +4,8 @@ import { randomToken } from "../../lib/crypto";
 import { prisma } from "../../lib/prisma";
 import { checkLibraryRoom } from "../../lib/libraryRoom";
 import { isAdminWorkspace } from "../../lib/freePlan";
-import { presignUpload, presignDownload, deleteObject, storageEnabled } from "../../lib/storage";
+import { presignUpload, presignDownload, deleteObject, headObject, storageEnabled } from "../../lib/storage";
+import { allowedUploadType, ownsKey, safeFilename } from "../../lib/mediaKeys";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { AppError } from "../../middleware/error";
@@ -47,19 +48,24 @@ async function libraryQuota(workspaceId: string) {
 }
 
 
-const signSchema = z.object({ filename: z.string(), contentType: z.string(), kind: z.enum(["image", "video"]) });
+const signSchema = z.object({ filename: z.string().max(255), contentType: z.string().max(100), kind: z.enum(["image", "video"]) });
 
 // Step 1: get a presigned URL so the browser uploads straight to the bucket.
+// Only ordinary image and video types; the file name is cleaned so it can't add
+// folders or characters that break a page.
 mediaRouter.post("/sign", validate(signSchema), async (req, res) => {
   const b = req.body as z.infer<typeof signSchema>;
   if (!storageEnabled) throw new AppError(503, "Object storage is not configured");
-  const key = `${req.workspaceId}/${randomToken().slice(0, 16)}-${b.filename}`;
+  if (!allowedUploadType(b.kind, b.contentType)) {
+    throw new AppError(415, b.kind === "image" ? "Use a JPG, PNG, WebP, GIF, AVIF or HEIC image." : "Use an MP4, MOV or WebM video.");
+  }
+  const key = `${req.workspaceId}/${randomToken().slice(0, 16)}-${safeFilename(b.filename)}`;
   const url = await presignUpload(key, b.contentType);
   res.json({ uploadUrl: url, key });
 });
 
 const registerSchema = z.object({
-  key: z.string(),
+  key: z.string().max(300),
   kind: z.enum(["image", "video"]),
   width: z.number().optional(),
   height: z.number().optional(),
@@ -71,6 +77,14 @@ const registerSchema = z.object({
 // (transient:false) is gated by the plan's storedMedia allowance.
 mediaRouter.post("/register", validate(registerSchema), async (req, res) => {
   const b = req.body as z.infer<typeof registerSchema>;
+  // Only a file this workspace uploaded (its key starts with the workspace id).
+  if (!ownsKey(b.key, req.workspaceId!)) throw new AppError(403, "That file isn't in this workspace.");
+  // Trust the bucket, not the browser, for the size (it counts against storage).
+  if (storageEnabled) {
+    const head = await headObject(b.key);
+    if (!head) throw new AppError(400, "The upload didn't finish. Try again.");
+    b.bytes = head.bytes;
+  }
   if (!b.transient) {
     const q = await libraryQuota(req.workspaceId!);
     const msg = checkLibraryRoom(q, b.bytes ?? 0);

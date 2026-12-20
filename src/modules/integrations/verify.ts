@@ -5,6 +5,7 @@ import { AppError } from "../../middleware/error";
 import { wpAuthHeader } from "./adapters/wordpress";
 import { npubOf, parseSecretKey, publicKeyHex } from "../../lib/nostr";
 import { oauth1Header, parseXKeys } from "./adapters/xkeys";
+import { publicFetch, SafeFetchError } from "../../lib/safeFetch";
 
 export interface ManualCredential {
   accessToken: string;
@@ -35,9 +36,14 @@ export function assertPublicHttps(raw: string, what: string): URL {
   return u;
 }
 
-async function probe(url: string, init: RequestInit = {}): Promise<{ status: number; data: any } | null> {
+// typed = the host came from the customer (their server, site or webhook), so it
+// must be a public address; fixed network APIs (Telegram, X...) use plain fetch.
+async function probe(url: string, init: RequestInit = {}, typed = false): Promise<{ status: number; data: any } | null> {
   try {
-    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
+    // publicFetch refuses private addresses (also after DNS) so a typed server name
+    // can't point the server at its own network.
+    const opts = { ...init, signal: AbortSignal.timeout(10_000) };
+    const res = typed ? await publicFetch(url, opts) : await fetch(url, opts);
     let data: any = {};
     try {
       data = await res.json();
@@ -45,7 +51,8 @@ async function probe(url: string, init: RequestInit = {}): Promise<{ status: num
       /* not JSON */
     }
     return { status: res.status, data };
-  } catch {
+  } catch (e) {
+    if (e instanceof SafeFetchError && (e.reason === "blocked_address" || e.reason === "invalid_url")) throw new AppError(400, e.message);
     return null; // unreachable right now — don't block on it
   }
 }
@@ -67,7 +74,7 @@ export async function verifyManual(platformKey: string, c: ManualCredential): Pr
       const instance = (c.externalId || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
       if (!instance) throw new AppError(400, "Enter your Mastodon instance, e.g. mastodon.social");
       assertPublicHttps(`https://${instance}`, "Instance");
-      const r = await probe(`https://${instance}/api/v1/accounts/verify_credentials`, { headers: { Authorization: `Bearer ${c.accessToken}` } });
+      const r = await probe(`https://${instance}/api/v1/accounts/verify_credentials`, { headers: { Authorization: `Bearer ${c.accessToken}` } }, true);
       if (rejected(r)) throw new AppError(400, "Mastodon didn't accept that access token. Check it has the write scope.");
       const acct = r?.data?.acct;
       return { externalId: instance, handle: acct ? `@${acct}@${instance}` : c.handle, displayName: r?.data?.display_name };
@@ -76,7 +83,7 @@ export async function verifyManual(platformKey: string, c: ManualCredential): Pr
       const instance = (c.externalId || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
       if (!instance) throw new AppError(400, "Enter your Pixelfed server, e.g. pixelfed.social");
       assertPublicHttps(`https://${instance}`, "Server");
-      const r = await probe(`https://${instance}/api/v1/accounts/verify_credentials`, { headers: { Authorization: `Bearer ${c.accessToken}`, Accept: "application/json" } });
+      const r = await probe(`https://${instance}/api/v1/accounts/verify_credentials`, { headers: { Authorization: `Bearer ${c.accessToken}`, Accept: "application/json" } }, true);
       if (rejected(r)) throw new AppError(400, "Pixelfed didn't accept that access token. Create a new one with write access and paste it again.");
       const acct = r?.data?.acct || r?.data?.username;
       return { externalId: instance, handle: acct ? `@${acct}@${instance}` : c.handle, displayName: r?.data?.display_name };
@@ -91,7 +98,7 @@ export async function verifyManual(platformKey: string, c: ManualCredential): Pr
     case "wp": {
       if (!c.externalId) throw new AppError(400, "Enter your WordPress site address");
       const site = assertPublicHttps(c.externalId, "Site address").toString().replace(/\/$/, "");
-      const r = await probe(`${site}/wp-json/wp/v2/users/me?context=edit`, { headers: { Authorization: wpAuthHeader(c.accessToken) } });
+      const r = await probe(`${site}/wp-json/wp/v2/users/me?context=edit`, { headers: { Authorization: wpAuthHeader(c.accessToken) } }, true);
       if (rejected(r)) throw new AppError(400, "WordPress didn't accept those details. Use an Application Password, and check the site address.");
       return { externalId: site, displayName: r?.data?.name };
     }
@@ -100,7 +107,7 @@ export async function verifyManual(platformKey: string, c: ManualCredential): Pr
       if (!/(^|\.)discord(app)?\.com$/i.test(u.hostname) || !u.pathname.startsWith("/api/webhooks/")) {
         throw new AppError(400, "That isn't a Discord webhook URL. Copy it from Channel settings → Integrations → Webhooks.");
       }
-      const r = await probe(u.toString());
+      const r = await probe(u.toString(), {}, true);
       if (rejected(r)) throw new AppError(400, "Discord says that webhook doesn't exist. Create a new one and paste its URL.");
       return { displayName: r?.data?.name };
     }

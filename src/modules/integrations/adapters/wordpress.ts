@@ -1,3 +1,4 @@
+import { publicFetch } from "../../../lib/safeFetch";
 import { download, fail, json, mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
@@ -35,7 +36,7 @@ export const WordPressAdapter: PlatformAdapter = {
       let featured: number | undefined;
       for (const m of mediaOf(input).slice(0, 20)) {
         const file = await download(m.url, m.kind);
-        const up = await fetch(`${site}/wp-json/wp/v2/media`, {
+        const up = await publicFetch(`${site}/wp-json/wp/v2/media`, {
           method: "POST",
           headers: { Authorization: auth, "Content-Type": file.type, "Content-Disposition": `attachment; filename="${file.filename}"` },
           body: file.buf,
@@ -52,7 +53,7 @@ export const WordPressAdapter: PlatformAdapter = {
         .split(/\n{2,}/)
         .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br />")}</p>`)
         .join("\n");
-      const res = await fetch(`${site}/wp-json/wp/v2/posts`, {
+      const res = await publicFetch(`${site}/wp-json/wp/v2/posts`, {
         method: "POST",
         headers: { Authorization: auth, "Content-Type": "application/json" },
         body: JSON.stringify({ title, content: [...blocks, paragraphs].join("\n"), status: "publish", ...(featured ? { featured_media: featured } : {}) }),

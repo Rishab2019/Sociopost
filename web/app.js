@@ -115,7 +115,7 @@ const platReady = k => !!platInfo(k).ready;
 const LIMITS = {ig:2200,fb:63206,li:3000,tw:280,pi:500,tk:4000,yt:5000,th:500,rd:40000,tg:4096,bs:300,ms:500,px:500,lm:10000,ns:10000,dc:2000,wp:100000,ln:5000,vk:16000,tu:4000,md:100000,sn:250};
 
 // ---------- helpers ----------
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function fmt(n){ n=Number(n)||0; if(n>=1e6)return (n/1e6).toFixed(1).replace('.0','')+'M'; if(n>=1e3)return (n/1e3).toFixed(1).replace('.0','')+'K'; return ''+n; }
 function cap1(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
 function toast(title,msg='',type='success'){
@@ -189,6 +189,10 @@ function navigate(p){ state.page=p; state.sidebarOpen=false; render(); const c=d
 function toggleDark(){ state.dark=!state.dark; localStorage.setItem('sp_dark',state.dark?'1':'0'); document.documentElement.classList.toggle('dark',state.dark); render(); }
 function toggleSidebar(){ state.sidebarOpen=!state.sidebarOpen; render(); }
 function logout(){ API.setToken(''); API.setWs(''); state.user=null; renderAuth('login'); }
+// Ends every other session on the account; this device gets a new token and stays signed in.
+async function logoutOtherDevices(){ if(!confirm('Sign out of SocioPost on every other device and browser?'))return; await guard(async()=>{ const r=await API.logoutAll(); if(r&&r.token)API.setToken(r.token); toast('Signed out elsewhere','Every other device now has to sign in again.','success'); }); }
+async function resendVerification(){ await guard(async()=>{ const r=await API.resendVerification(); toast(r&&r.alreadyVerified?'Already confirmed':'Email sent', r&&r.alreadyVerified?'Your email is confirmed.':'Check your inbox for the confirmation link.','success'); }); }
+window.logoutOtherDevices=logoutOtherDevices; window.resendVerification=resendVerification;
 
 // ---------- auth ----------
 let authMode='login';
@@ -701,7 +705,12 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
     <div class="tabs">${[['profile','Profile'],['billing','Plan & billing']].map(([t,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.profileTab='${t}';render()">${l}</div>`).join('')}</div>
     ${tab==='profile'?`<div class="card" style="max-width:560px"><div class="section-row">${ic('users','ico-sm')}<span class="card-title">Profile</span></div>
       <div class="flex ac gap3 mb3"><span class="avatar avatar-lg">${esc((state.user&&state.user.name||'U')[0]).toUpperCase()}</span><div><div class="fb">${esc(state.user&&state.user.name||'')}</div><div class="muted tsm">${esc(state.user&&state.user.email||'')}</div></div></div>
-      <button class="btn btn-secondary" onclick="logout()">${ic('logout','ico-sm')} Log out</button>
+      ${state.user&&state.user.emailVerified===false?`<div class="txs muted3 mb3">Your email isn't confirmed yet. <a onclick="resendVerification()" style="color:var(--accent-ink);font-weight:600;cursor:pointer">Send the confirmation email again</a></div>`:''}
+      <div class="flex gap2 wrap-f">
+        <button class="btn btn-secondary" onclick="logout()">${ic('logout','ico-sm')} Log out</button>
+        <button class="btn btn-ghost" onclick="logoutOtherDevices()">Sign out of all other devices</button>
+      </div>
+      <div class="txs muted3 mt2">Signed in somewhere you don't recognise? Sign out everywhere else, then change your password with "Forgot password".</div>
     </div>`
     :`<div class="card mb3" style="max-width:560px"><div class="section-row">${ic('card','ico-sm')}<span class="card-title">Your allowances</span>${isUnlimited()?`<span class="badge b-pos" style="margin-left:auto"><span class="dot"></span>Admin · unlimited</span>`:''}</div>
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI posts left</span><span class="tsm mono fb">${cv.adaptive}</span></div>
@@ -903,7 +912,7 @@ function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); con
   <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan. It turns on as soon as your payment goes through. Changed your mind? You get a full refund within 7 days, no questions asked.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
     ${live&&hasAnnual?`<div class="flex ac gap2 mb3"><button class="btn btn-sm ${iv==='monthly'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('monthly')">Monthly</button><button class="btn btn-sm ${iv==='annual'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('annual')">Yearly · 2 months free</button></div>`:''}
-    ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(p.name).replace(/'/g,'')}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
+    ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(String(p.name||'').replace(/['\\]/g,''))}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
     <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
   </div></div></div>`; }
 

@@ -290,3 +290,54 @@ export async function safeFetch(rawUrl: string, o: SafeFetchOptions): Promise<Sa
     return { url: url.toString(), status, contentType, charset, body: body.body, truncated: body.truncated };
   }
 }
+
+// ---------- server requests to an address a customer typed ----------
+
+export type HostResolver = (host: string) => Promise<string[]>;
+
+const resolveAll: HostResolver = (host) =>
+  new Promise((resolve, reject) =>
+    dns.lookup(host, { all: true, verbatim: true }, (err, list) => (err ? reject(err) : resolve((list as dns.LookupAddress[]).map((a) => a.address)))),
+  );
+
+/**
+ * Checks that a URL a customer gave us (their Mastodon server, WordPress site,
+ * webhook, media link...) points at the public internet, by looking up every
+ * address the host name resolves to. Throws SafeFetchError when it doesn't.
+ */
+export async function assertPublicDestination(raw: string, opts: { resolve?: HostResolver; check?: (ip: string) => boolean } = {}): Promise<URL> {
+  const u = parsePublicUrl(raw);
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  const check = opts.check ?? isPublicAddress;
+  let addresses: string[];
+  if (net.isIP(host)) addresses = [host];
+  else {
+    try {
+      addresses = await (opts.resolve ?? resolveAll)(host);
+    } catch {
+      throw new SafeFetchError("not_found_host", "We couldn't find that website. Check the address.");
+    }
+  }
+  if (!addresses.length || addresses.some((a) => !check(a))) {
+    throw new SafeFetchError("blocked_address", "That address points to a private network, so it can't be used.");
+  }
+  return u;
+}
+
+/**
+ * fetch() for an address a customer typed. The host must be public, and
+ * redirects are followed by hand (at most 3) so each hop is checked too; a
+ * redirect is never followed for a request with a body.
+ */
+export async function publicFetch(raw: string, init: RequestInit = {}, opts: { resolve?: HostResolver; check?: (ip: string) => boolean; fetchImpl?: typeof fetch } = {}): Promise<Response> {
+  const doFetch = opts.fetchImpl ?? fetch;
+  let url = (await assertPublicDestination(raw, opts)).toString();
+  const method = (init.method || "GET").toUpperCase();
+  for (let hop = 0; ; hop++) {
+    const res = await doFetch(url, { ...init, redirect: "manual" });
+    const loc = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!loc || (method !== "GET" && method !== "HEAD")) return res;
+    if (hop >= 3) throw new SafeFetchError("too_many_redirects", "That address redirects too many times.");
+    url = (await assertPublicDestination(new URL(loc, url).toString(), opts)).toString();
+  }
+}

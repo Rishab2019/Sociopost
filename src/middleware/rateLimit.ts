@@ -18,6 +18,37 @@ export const authLimiter = rateLimit({
   message: { error: "Too many attempts, try again later." },
 });
 
+// Wrong passwords per email address (on top of authLimiter's per-address cap), so
+// one account can't be guessed at from many network addresses. Successful sign-ins
+// don't count. Runs after validate(), so the email is already checked.
+export const loginPerAccountLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req: Request) => `login:${String(req.body?.email || "").trim().toLowerCase()}`,
+  message: { error: "Too many wrong passwords for this account. Wait 15 minutes, or use \"Forgot password\"." },
+});
+
+// "Send the confirmation email again": a few per hour per address.
+export const verifyEmailLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "We've sent a few already. Check your inbox and spam folder, or try again in an hour." },
+});
+
+// Redeeming lifetime codes: slows down anyone guessing codes.
+export const redeemLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many code attempts. Please wait 15 minutes and try again." },
+});
+
 // Tight limit for public write forms and payment-order creation/capture.
 // These are unauthenticated and either side-effecting (create PayPal/Razorpay
 // orders) or spam targets (waitlist/enquiry), so they get a hard per-IP cap.

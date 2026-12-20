@@ -114,7 +114,7 @@ describe("freeEntitlement", () => {
 });
 
 describe("requestRefund", () => {
-  const user = { id: "u1", email: "buyer@example.com" };
+  const user = { id: "u1", email: "buyer@example.com", emailVerified: true };
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.purchase.findUnique.mockResolvedValue(purchase());
@@ -209,7 +209,7 @@ describe("requestRefund", () => {
 });
 
 describe("lifetime deal refunds", () => {
-  const user = { id: "u1", email: "Buyer@Example.com" };
+  const user = { id: "u1", email: "Buyer@Example.com", emailVerified: true };
   const tier = { id: "t1", key: "ltd_starter", name: "Starter lifetime", textInTokens: 60000n, textOutTokens: 24000n, economyImages: 0, monthlyUnits: 900, adaptivePosts: 60 };
   const code = (o: any = {}) => ({ id: "c1", code: "PRE-ABC", ltdTierId: "t1", ltdTier: tier, status: "redeemed", redeemedByWorkspaceId: "w9", buyerEmail: "buyer@example.com", provider: "paypal", providerRef: "CAPL", amount: 13900, currency: "USD", paidAt: daysAgo(2), createdAt: daysAgo(2), refund: null, ...o });
   beforeEach(() => {
@@ -251,6 +251,16 @@ describe("lifetime deal refunds", () => {
     await expect(requestRefund(other, "ltd:c1", { now: NOW })).rejects.toMatchObject({ status: 404 });
     prisma.workspaceMember.findUnique.mockResolvedValue({ memberRole: "OWNER" });
     await expect(requestRefund(other, "ltd:c1", { now: NOW })).resolves.toMatchObject({ ok: true });
+  });
+
+  it("doesn't match the buyer by an email the account hasn't confirmed", async () => {
+    const unconfirmed = { id: "u3", email: "buyer@example.com", emailVerified: false };
+    await expect(requestRefund(unconfirmed, "ltd:c1", { now: NOW })).rejects.toMatchObject({ status: 404 });
+    expect(paypal.refundCapture).not.toHaveBeenCalled();
+    prisma.plan.findMany.mockResolvedValue([]);
+    const out = await listRefundable(unconfirmed, NOW);
+    expect(out.emailVerified).toBe(false);
+    expect(out.items).toHaveLength(0);
   });
 
   it("can't refund an AppSumo code (no payment on it)", async () => {

@@ -80,6 +80,8 @@ describe("answer", () => {
     expect(r.reply).not.toContain("[[HANDOFF]]");
     const body = JSON.parse((fetchImpl.mock.calls[0] as any)[1].body);
     expect(body.system[1].text).toContain("is signed in");
+    // The browser sends the history, so the model is told earlier "assistant" turns may be edited.
+    expect(body.system[1].text).toContain("may have been edited by the visitor");
     expect(body.system[1].cache_control).toBeUndefined();
   });
 

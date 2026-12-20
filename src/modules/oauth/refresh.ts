@@ -1,3 +1,4 @@
+import { publicFetch } from "../../lib/safeFetch";
 import { prisma } from "../../lib/prisma";
 import { decrypt, encrypt } from "../../lib/crypto";
 import { logger } from "../../lib/logger";
@@ -43,7 +44,7 @@ async function refreshFor(platformKey: string, current: string, refreshToken: st
     // Bluesky: the refresh JWT is the bearer for refreshSession; both tokens rotate.
     if (!refreshToken) return null;
     const host = (meta.pds as string) || "bsky.social";
-    const res = await fetch(`https://${host}/xrpc/com.atproto.server.refreshSession`, {
+    const res = await publicFetch(`https://${host}/xrpc/com.atproto.server.refreshSession`, {
       method: "POST",
       headers: { Authorization: `Bearer ${refreshToken}` },
     });

@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import { verifyToken } from "../lib/auth";
+import { sessionFromToken } from "../lib/session";
 import { prisma } from "../lib/prisma";
 
 declare global {
@@ -14,17 +14,16 @@ declare global {
   }
 }
 
-export function authGuard(req: Request, res: Response, next: NextFunction) {
+export async function authGuard(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) return res.status(401).json({ error: "Missing bearer token" });
-  try {
-    const payload = verifyToken(header.slice(7));
-    req.userId = payload.sub;
-    req.role = payload.role;
-    next();
-  } catch {
-    return res.status(401).json({ error: "Invalid or expired token" });
-  }
+  // Checks the token, that the account still exists and that the session wasn't
+  // ended; the role is read from the database, never trusted from the token.
+  const user = await sessionFromToken(header.slice(7));
+  if (!user) return res.status(401).json({ error: "Invalid or expired token" });
+  req.userId = user.id;
+  req.role = user.role;
+  next();
 }
 
 export function adminGuard(req: Request, res: Response, next: NextFunction) {

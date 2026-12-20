@@ -1,3 +1,4 @@
+import { publicFetch } from "../../../lib/safeFetch";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 import { env } from "../../../config/env";
 import { download, mediaOf } from "./media";
@@ -32,14 +33,14 @@ export const DiscordAdapter: PlatformAdapter = {
     };
     const send = () =>
       files.length
-        ? fetch(accessToken, { method: "POST", body: multipart() })
+        ? publicFetch(accessToken, { method: "POST", body: multipart() })
         : relay
         ? fetch(relay, {
             method: "POST",
             headers: { "Content-Type": "application/json", "X-Relay-Secret": env.discordRelaySecret },
             body: JSON.stringify({ webhook: accessToken, content: text }),
           })
-        : fetch(accessToken, {
+        : publicFetch(accessToken, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ content: text }),

@@ -1,8 +1,7 @@
 import { Router, type Request } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
-import { prisma } from "../../lib/prisma";
-import { verifyToken } from "../../lib/auth";
+import { sessionFromHeader } from "../../lib/session";
 import { honeypot, strictLimiter } from "../../middleware/rateLimit";
 import { validate } from "../../middleware/validate";
 import { answer, cleanHistory, createTicket, visitorSignInLine } from "./support.service";
@@ -27,16 +26,11 @@ const chatSchema = z.object({
 const ASK_FOR_DETAILS = "Of course. I'll pass this to the SocioPost team. Add any details below and they'll reply to your account email.";
 
 // The signed-in user, if any. Visitors who aren't signed in get general answers only;
-// handing a question to the team is for signed-in customers.
-async function optionalUser(req: Request): Promise<{ id: string; email: string } | null> {
-  const h = req.headers.authorization;
-  if (!h?.startsWith("Bearer ")) return null;
-  try {
-    const { sub } = verifyToken(h.slice(7));
-    return await prisma.user.findUnique({ where: { id: sub }, select: { id: true, email: true } });
-  } catch {
-    return null;
-  }
+// handing a question to the team is for signed-in customers. Ended sessions
+// (password reset, "sign out of all devices") count as signed out.
+async function optionalUser(req: Request): Promise<{ id: string; email: string; emailVerified: boolean } | null> {
+  const u = await sessionFromHeader(req.headers.authorization);
+  return u ? { id: u.id, email: u.email, emailVerified: u.emailVerified } : null;
 }
 
 

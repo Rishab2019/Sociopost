@@ -11,6 +11,7 @@ import { SPECS } from "../integrations/specs";
 import * as credits from "../credits/credits.service";
 import { moderateText } from "../moderation/moderation.service";
 import { isAdminWorkspace, isFreePlan } from "../../lib/freePlan";
+import { checkMediaKeys } from "../../lib/mediaKeys";
 
 export const postsRouter = Router();
 postsRouter.use(authGuard, workspaceGuard);
@@ -60,6 +61,8 @@ postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
   const accountIds = b.destinations.map((d) => d.accountId);
   const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId } });
   if (accounts.length !== accountIds.length) throw new AppError(400, "One or more accounts are invalid for this workspace");
+  // Files must be this workspace's own uploads, or links to the public internet.
+  for (const d of b.destinations) await checkMediaKeys(d.mediaKeys, req.workspaceId!);
 
   // Each plan caps how many social accounts one post can go to at once.
   const perPost = await prisma.entitlement.findUnique({ where: { workspaceId: req.workspaceId! }, select: { maxAccountsPerPost: true } });
@@ -131,7 +134,7 @@ postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
 });
 
 postsRouter.get("/", async (req, res) => {
-  const status = req.query.status as string | undefined;
+  const status = typeof req.query.status === "string" ? req.query.status : undefined;
   const posts = await prisma.post.findMany({
     where: { workspaceId: req.workspaceId, ...(status ? { status } : {}) },
     include: { destinations: { include: { socialAccount: { include: { platform: { select: { key: true } } } } } } },
@@ -170,6 +173,7 @@ postsRouter.patch("/:id", validate(editSchema), async (req, res) => {
   const accountIds = b.destinations.map((d) => d.accountId);
   const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId } });
   if (accounts.length !== new Set(accountIds).size) throw new AppError(400, "One or more accounts are invalid for this workspace");
+  for (const d of b.destinations) await checkMediaKeys(d.mediaKeys, req.workspaceId!);
 
   await prisma.$transaction([
     prisma.postDestination.deleteMany({ where: { postId: post.id } }),

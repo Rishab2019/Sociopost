@@ -1,3 +1,4 @@
+import { publicFetch } from "../../../lib/safeFetch";
 import { download, fail, json, mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
@@ -37,13 +38,13 @@ export const LemmyAdapter: PlatformAdapter = {
         const file = await download(image.url, "image");
         const fd = new FormData();
         fd.append("images[]", new Blob([file.buf], { type: file.type }), file.filename);
-        const up = await fetch(`https://${instance}/pictrs/image`, { method: "POST", headers: auth, body: fd });
+        const up = await publicFetch(`https://${instance}/pictrs/image`, { method: "POST", headers: auth, body: fd });
         const d = await json(up);
         const name = d?.files?.[0]?.file;
         if (!up.ok || !name) return fail(`Lemmy image upload ${up.status}: ${d?.msg ?? d?.error ?? ""}`);
         url = `https://${instance}/pictrs/image/${name}`;
       }
-      const res = await fetch(`https://${instance}/api/v3/post`, {
+      const res = await publicFetch(`https://${instance}/api/v3/post`, {
         method: "POST",
         headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify({ name: title, community_id: communityId, ...(body ? { body } : {}), ...(url ? { url } : {}) }),

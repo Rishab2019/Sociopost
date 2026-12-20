@@ -1,3 +1,4 @@
+import { publicFetch } from "../../../lib/safeFetch";
 import { MediaItem, PublishInput, PublishResult } from "./types";
 
 const VIDEO_EXT = /\.(mp4|mov|m4v|webm|avi|mkv)(\?|#|$)/i;
@@ -25,7 +26,8 @@ export interface Downloaded {
 
 /** Fetch a media file into memory (we re-upload to networks that won't fetch URLs). */
 export async function download(url: string, kind?: "image" | "video"): Promise<Downloaded> {
-  const res = await fetch(url);
+  // The link may be one the customer typed, so only public addresses are read.
+  const res = await publicFetch(url);
   if (!res.ok) throw new Error(`could not read media (${res.status})`);
   const buf = Buffer.from(await res.arrayBuffer());
   let type = res.headers.get("content-type") || "";

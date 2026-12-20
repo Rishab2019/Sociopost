@@ -35,6 +35,8 @@ const API = (() => {
     googleStatus: () => req("GET", "/auth/google/status", null, false),
     googleExchange: (code) => req("POST", "/auth/google/exchange", { code }, false),
     me: () => req("GET", "/auth/me", null, false),
+    logoutAll: () => req("POST", "/auth/logout-all", {}, false),
+    resendVerification: () => req("POST", "/auth/resend-verification", {}, false),
     platforms: () => req("GET", "/accounts/platforms", null, false),
     accounts: () => req("GET", "/accounts"),
     connectManual: (b) => req("POST", "/accounts/connect", b),
