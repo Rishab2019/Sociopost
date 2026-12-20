@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DAY_MS, GRACE_DAYS, billingView, mapSubStatus, prepaidUntil, renewalDate, shouldExpire, subscriptionPaidUntil } from "./period";
+import { DAY_MS, GRACE_DAYS, RENEWAL_NOTICE_DAYS, billingView, labelPayments, mapSubStatus, prepaidUntil, renewalDate, shouldExpire, subscriptionPaidUntil } from "./period";
 import { readSubscription } from "../../lib/paypal";
 
 const now = new Date("2027-01-10T00:00:00Z");
@@ -104,5 +104,50 @@ describe("readSubscription", () => {
     const s = readSubscription({ id: "I-X", status: "APPROVAL_PENDING" });
     expect(s.nextBillingTime).toBeNull();
     expect(s.cyclesCompleted).toBe(0);
+  });
+});
+
+describe("renewal banner", () => {
+  const sub = (status: string) => ({ status, interval: "monthly", amount: 1900, currency: "USD" });
+  const at = (renewInDays: number) => ({ isAdmin: false, ltdTierName: null, planKey: "creator", planName: "Creator", paidUntil: new Date(now.getTime() + days(renewInDays + GRACE_DAYS)) });
+  it("shows nothing while the renewal date is far off", () => {
+    expect(billingView({ ...at(RENEWAL_NOTICE_DAYS + 1), sub: sub("active") }, now).notice).toBe(undefined);
+  });
+  it("shows the renewal date once it is within 3 days and not paid yet", () => {
+    const v = billingView({ ...at(2), sub: sub("active") }, now);
+    expect(v.notice).toEqual({ kind: "renews", on: new Date(now.getTime() + days(2)).toISOString() });
+  });
+  it("keeps showing after the date passes until the renewal is saved", () => {
+    expect(billingView({ ...at(-1), sub: sub("active") }, now).notice?.kind).toBe("renews");
+  });
+  it("goes away once the renewal is saved (the end moves a month on)", () => {
+    expect(billingView({ ...at(30), sub: sub("active") }, now).notice).toBe(undefined);
+  });
+  it("warns at once when a renewal payment failed", () => {
+    expect(billingView({ ...at(20), sub: sub("past_due") }, now).notice?.kind).toBe("payment_failed");
+  });
+  it("tells a plan with auto-renew off that it ends", () => {
+    expect(billingView({ ...at(1), sub: sub("cancelled") }, now).notice?.kind).toBe("ends");
+  });
+  it("never shows for Free, lifetime, admin or hand-set plans", () => {
+    expect(billingView({ ...at(1), planKey: "free", paidUntil: null, sub: null }, now).notice).toBe(undefined);
+    expect(billingView({ ...at(1), ltdTierName: "LTD Pro", sub: null }, now).notice).toBe(undefined);
+    expect(billingView({ ...at(1), isAdmin: true, sub: null }, now).notice).toBe(undefined);
+    expect(billingView({ ...at(1), planKey: "enterprise", paidUntil: null, sub: null }, now).notice).toBe(undefined);
+  });
+});
+
+describe("labelPayments", () => {
+  const row = (d: number, planKey: string, status = "active") => ({ createdAt: new Date(now.getTime() - days(d)), planKey, interval: "monthly", amount: 1900, currency: "USD", periodEnd: new Date(now.getTime() - days(d) + days(31)), status });
+  it("marks later payments of the same plan as renewals", () => {
+    const out = labelPayments([row(1, "creator"), row(31, "creator"), row(61, "solo")], (k) => ({ creator: "Creator", solo: "Solo" } as any)[k], "USD");
+    expect(out.map((p) => p.renewal)).toEqual([true, false, false]);
+    expect(out[0].item).toBe("Creator (monthly)");
+    expect(out[0].coversUntil).toBe(new Date(now.getTime() - days(1) + days(31)).toISOString());
+  });
+  it("does not count a refunded payment as the one being renewed", () => {
+    const out = labelPayments([row(1, "creator"), row(31, "creator", "refunded")], () => "Creator", "USD");
+    expect(out[0].renewal).toBe(false);
+    expect(out[1].refunded).toBe(true);
   });
 });

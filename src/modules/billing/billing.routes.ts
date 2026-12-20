@@ -11,7 +11,7 @@ import { captureFailure, fulfilOnce, fulfilPayPalCapture, grantFromNotes } from 
 import { markRefundCompleted } from "./refund";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture, verifyWebhook as ppVerify } from "../../lib/paypal";
 import { AppError } from "../../middleware/error";
-import { billingStatus, cancelAutoRenew, confirmSubscription, handleSubscriptionEvent, startSubscription } from "./subscriptions";
+import { billingStatus, cancelAutoRenew, confirmSubscription, handleSubscriptionEvent, paymentHistory, startSubscription } from "./subscriptions";
 
 // Payment providers: Razorpay for India (UPI/cards/Google Pay in its modal),
 // PayPal for global/international (PayPal balance + card + Google Pay button).
@@ -216,6 +216,11 @@ billingRouter.post("/paypal/subscription/confirm", strictLimiter, async (req, re
 // Settings → Plan & billing: the plan, when it renews or ends.
 billingRouter.get("/subscription", async (req, res) => {
   res.json(await billingStatus(req.workspaceId!));
+});
+
+// Plan payments saved in SocioPost (first payment and every renewal).
+billingRouter.get("/payments", async (req, res) => {
+  res.json({ payments: await paymentHistory(req.workspaceId!) });
 });
 
 // Stops renewals. The plan keeps working until the end of what was paid.
