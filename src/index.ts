@@ -5,6 +5,7 @@ import helmet from "helmet";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { env, checkProductionSecrets } from "./config/env";
+import { duplicateEmailKeys } from "./modules/admin/duplicates";
 import { logger } from "./lib/logger";
 import { siteOrigin, robotsTxt, sitemapXml, normalizeVerificationCode, injectVerificationTag } from "./lib/seo";
 import { LEGAL_PAGES, legalDetails, renderLegal } from "./lib/legal";
@@ -149,7 +150,14 @@ app.use(express.static(webDir, {
 app.use("/api", notFound);
 app.use(errorHandler);
 
-app.listen(env.port, () => logger.info(`SocioPost API listening on :${env.port}`));
+app.listen(env.port, () => {
+  logger.info(`SocioPost API listening on :${env.port}`);
+  // Count (never list) accounts whose emails differ only in capitals, so a deploy
+  // log shows whether any need attention. Admin > Users lists them.
+  duplicateEmailKeys()
+    .then((keys) => logger.info(`Accounts sharing an email in different capitals: ${keys.length} email${keys.length === 1 ? "" : "s"}${keys.length ? " (see Admin > Users)" : ""}`))
+    .catch((err) => logger.warn({ err: String(err) }, "duplicate email check failed"));
+});
 
 // Single-instance mode: run the background workers inside the web process so one
 // service can run everything (cheaper first deploy). Dynamically imported so the

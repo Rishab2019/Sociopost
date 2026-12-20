@@ -103,6 +103,7 @@ const API = (() => {
     // admin (role=admin only; backend enforces)
     adminUsage: () => req("GET", "/admin/usage", null, false),
     adminUsers: () => req("GET", "/admin/users", null, false),
+    adminDuplicates: () => req("GET", "/admin/duplicate-emails", null, false),
     adminCodes: () => req("GET", "/admin/codes", null, false),
     adminGenCodes: (b) => req("POST", "/admin/codes/generate", b, false),
     adminRevokeCode: (id) => req("POST", `/admin/codes/${id}/revoke`, {}, false),

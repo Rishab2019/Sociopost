@@ -6,6 +6,7 @@ import { adminGuard, authGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { grant } from "../credits/credits.service";
 import { AppError } from "../../middleware/error";
+import { findDuplicateEmailGroups } from "./duplicates";
 
 export const adminRouter = Router();
 adminRouter.use(authGuard, adminGuard);
@@ -100,6 +101,12 @@ adminRouter.get("/users", async (_req, res) => {
     take: 500,
   });
   res.json(users);
+});
+
+// Accounts whose emails differ only in capitals (made before sign-up matched emails
+// ignoring case). Read-only: shows what each one holds so an admin can decide.
+adminRouter.get("/duplicate-emails", async (_req, res) => {
+  res.json(await findDuplicateEmailGroups());
 });
 
 // ---- Credit adjustments (append to the ledger) ----
