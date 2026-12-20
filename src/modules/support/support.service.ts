@@ -46,8 +46,7 @@ let cache: { text: string; at: number } | null = null;
 
 export async function getKnowledge(): Promise<string> {
   if (cache && Date.now() - cache.at < KNOWLEDGE_TTL_MS) return cache.text;
-  const { MANUAL_PLATFORMS } = await import("../accounts/accounts.routes");
-  const { PROVIDERS, isConfigured } = await import("../oauth/providers");
+  const { platformStatus } = await import("../accounts/platformStatus");
   const [plans, ltds, addons, platforms] = await Promise.all([
     prisma.plan.findMany({ where: { active: true }, orderBy: { displayOrder: "asc" } }),
     prisma.ltdTier.findMany({ where: { active: true }, orderBy: { displayOrder: "asc" } }),
@@ -55,8 +54,8 @@ export async function getKnowledge(): Promise<string> {
     prisma.socialPlatform.findMany({ where: { enabled: true }, orderBy: { name: "asc" } }),
   ]);
   const networks: NetworkRow[] = platforms.map((p: { key: string; name: string }) => {
-    const connect = p.key === "bs" || MANUAL_PLATFORMS.includes(p.key) ? "manual" : PROVIDERS[p.key] ? "oauth" : "assisted";
-    return { key: p.key, name: p.name, connect, ready: connect === "manual" || (connect === "oauth" && isConfigured(p.key)) };
+    const st = platformStatus(p.key);
+    return { key: p.key, name: p.name, connect: st.connect, ready: st.ready, soonReason: st.soonReason };
   });
   const legal = legalDetails();
   const text = buildKnowledge({

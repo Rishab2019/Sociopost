@@ -9,6 +9,14 @@ Redirect URL to register in every developer app:
 
 ## 1. Sign in with the network (needs our developer app keys)
 
+A network whose keys aren't set (or still hold a placeholder such as
+`paste-value-here`) shows as **Coming soon** and can't be connected.
+
+**Meta's networks (Facebook, Instagram, Threads) are held back** until Meta verifies
+the business and approves the app: they show "Coming soon · waiting on Meta approval"
+and the server refuses new connections, even with keys set. Once Meta approves, set
+`META_ENABLED=true` on Render and they switch on, with no code change.
+
 | Network | Render settings | Where to get them | Before it works for customers |
 |---|---|---|---|
 | Facebook Pages (`fb`) | `OAUTH_META_CLIENT_ID`, `OAUTH_META_CLIENT_SECRET` (or `OAUTH_FB_*`) | developers.facebook.com → My Apps → Create app (Business) → App settings → Basic | App Review for `pages_manage_posts`, `pages_read_engagement`, `pages_show_list`; Business verification |

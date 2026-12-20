@@ -10,6 +10,7 @@ import { validate } from "../../middleware/validate";
 import { remainingSlots, upsertAccount } from "../accounts/connect.service";
 import { ConnectTarget, exchangeCode, listTargets, noTargetsReason } from "./connectors";
 import { PROVIDERS, appUrl, buildAuthorizeUrl, getProviderConfig, isConfigured } from "./providers";
+import { comingSoonMessage } from "../accounts/platformStatus";
 
 export const oauthRouter = Router();
 
@@ -35,7 +36,10 @@ oauthRouter.get("/:platform/start", authGuard, workspaceGuard, async (req, res) 
   const platform = req.params.platform;
   const conf = getProviderConfig(platform);
   if (!conf) throw new AppError(400, `OAuth not configured for ${platform}`);
-  if (!isConfigured(platform)) throw new AppError(400, `This network's developer app isn't set up yet`);
+  if (!isConfigured(platform)) {
+    const name = (await prisma.socialPlatform.findUnique({ where: { key: platform }, select: { name: true } }))?.name;
+    throw new AppError(400, comingSoonMessage(platform, name));
+  }
 
   const state = randomToken();
   const codeVerifier = conf.pkce ? randomToken() : null;
@@ -67,7 +71,7 @@ oauthRouter.get("/:platform/callback", async (req, res) => {
   await prisma.oAuthState.delete({ where: { id: row.id } });
 
   const conf = getProviderConfig(platform);
-  if (!conf || !isConfigured(platform)) return fail("This network's developer app isn't set up yet.");
+  if (!conf || !isConfigured(platform)) return fail(comingSoonMessage(platform));
 
   let targets: ConnectTarget[];
   try {

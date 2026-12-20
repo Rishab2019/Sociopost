@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildAuthorizeUrl, getProviderConfig, isConfigured, PROVIDERS, redirectUri, tokenRequest } from "./providers";
+import { buildAuthorizeUrl, getProviderConfig, hasKeys, isConfigured, isPlaceholder, pausedReason, PROVIDERS, redirectUri, tokenRequest } from "./providers";
 
 function clearOAuthEnv() {
   for (const k of Object.keys(process.env)) if (k.startsWith("OAUTH_")) delete process.env[k];
@@ -40,6 +40,40 @@ describe("oauth providers", () => {
     expect(getProviderConfig("yt")?.clientSecret).toBe("g-secret");
     process.env.OAUTH_IG_CLIENT_ID = "ig-own";
     expect(getProviderConfig("ig")?.clientId).toBe("ig-own"); // specific wins
+  });
+
+  it("treats placeholder values left in the host's settings as not set", () => {
+    for (const v of ["paste-value-here", "PASTE_VALUE_HERE", "<your client id>", "changeme", "xxx", "TODO", "  ", "your-client-secret"]) expect(isPlaceholder(v)).toBe(true);
+    for (const v of ["2101588960558224", "86abcdEF-secret_value9", "a1b2c3"]) expect(isPlaceholder(v)).toBe(false);
+    process.env.OAUTH_TU_CLIENT_ID = "paste-value-here";
+    process.env.OAUTH_TU_CLIENT_SECRET = "paste-value-here";
+    expect(isConfigured("tu")).toBe(false);
+    process.env.OAUTH_TU_CLIENT_ID = "real-consumer-key";
+    expect(isConfigured("tu")).toBe(false); // secret still a placeholder
+    process.env.OAUTH_TU_CLIENT_SECRET = "real-consumer-secret";
+    expect(isConfigured("tu")).toBe(true);
+  });
+
+  it("holds Facebook, Instagram and Threads back until META_ENABLED=true, even with keys set", () => {
+    const prev = process.env.META_ENABLED;
+    try {
+      delete process.env.META_ENABLED;
+      process.env.OAUTH_META_CLIENT_ID = "meta-id";
+      process.env.OAUTH_META_CLIENT_SECRET = "meta-secret";
+      process.env.OAUTH_TH_CLIENT_ID = "th-id";
+      process.env.OAUTH_TH_CLIENT_SECRET = "th-secret";
+      for (const k of ["fb", "ig", "th"]) {
+        expect(hasKeys(k)).toBe(true);
+        expect(pausedReason(k)).toBe("meta_review");
+        expect(isConfigured(k)).toBe(false);
+      }
+      expect(pausedReason("li")).toBeNull();
+      process.env.META_ENABLED = "true";
+      for (const k of ["fb", "ig", "th"]) expect(isConfigured(k)).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.META_ENABLED;
+      else process.env.META_ENABLED = prev;
+    }
   });
 
   it("lets YouTube reuse the Sign in with Google client", () => {

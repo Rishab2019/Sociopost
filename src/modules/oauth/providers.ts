@@ -111,12 +111,41 @@ export const PROVIDERS: Record<string, BaseConfig> = {
   },
 };
 
+/**
+ * True for a value that was left as a placeholder in the host's settings
+ * ("paste-value-here", "changeme", "<your id>", "TODO"...). Such a value counts as
+ * not set, so the network shows as coming soon instead of failing at sign-in.
+ */
+export function isPlaceholder(v: string | undefined | null): boolean {
+  const s = (v ?? "").trim().toLowerCase();
+  if (!s) return true;
+  if (/^<.*>$/.test(s) || /^\$\{.*\}$/.test(s)) return true;
+  if (/^(x+|\.+|-+|\*+|0+)$/.test(s)) return true;
+  if (["todo", "tbd", "none", "null", "undefined", "changeme", "change-me", "placeholder", "secret", "value", "your-key", "your-secret", "your-client-id", "your-client-secret"].includes(s)) return true;
+  return /paste[-_ ]?(your[-_ ]?)?(value|key|id|secret|token|here)|^your[-_ ]|replace[-_ ]?me|fill[-_ ]?me/.test(s);
+}
+
 function envValue(keys: string[], suffix: "CLIENT_ID" | "CLIENT_SECRET"): string {
   for (const k of keys) {
     const v = process.env[`OAUTH_${k}_${suffix}`];
-    if (v && v.trim()) return v.trim();
+    if (v && !isPlaceholder(v)) return v.trim();
   }
   return "";
+}
+
+// ---- Meta's networks (Facebook, Instagram, Threads) ----
+// All three run on one Meta developer app, and Meta must verify the business
+// before SocioPost can post for customers. Until then they show as "Coming soon"
+// and can't be connected. Set META_ENABLED=true on the host to switch them back on.
+export const META_PLATFORMS = ["fb", "ig", "th"];
+
+export function metaEnabled(): boolean {
+  return (process.env.META_ENABLED || "").trim().toLowerCase() === "true";
+}
+
+/** Why a sign-in network is held back even if its keys are set, or null. */
+export function pausedReason(platform: string): "meta_review" | null {
+  return META_PLATFORMS.includes(platform) && !metaEnabled() ? "meta_review" : null;
 }
 
 /** The env-name stems a platform reads, most specific first (e.g. ["FB","META"]). */
@@ -136,17 +165,24 @@ export function getProviderConfig(platform: string): OAuthProviderConfig | null 
   // YouTube can reuse the "Sign in with Google" client (same Google project, with
   // the YouTube Data API on and /api/oauth/yt/callback as a redirect URI).
   if (platform === "yt" && !clientId) {
-    clientId = (process.env.GOOGLE_SIGNIN_CLIENT_ID || "").trim();
-    clientSecret = (process.env.GOOGLE_SIGNIN_CLIENT_SECRET || "").trim();
+    const id = process.env.GOOGLE_SIGNIN_CLIENT_ID;
+    const secret = process.env.GOOGLE_SIGNIN_CLIENT_SECRET;
+    clientId = isPlaceholder(id) ? "" : (id as string).trim();
+    clientSecret = isPlaceholder(secret) ? "" : (secret as string).trim();
   }
   return { ...rest, clientId, clientSecret };
 }
 
 /** True when the developer-app credentials are set. VK ID needs only the app id. */
-export function isConfigured(platform: string): boolean {
+export function hasKeys(platform: string): boolean {
   const c = getProviderConfig(platform);
   if (!c || !c.clientId) return false;
   return platform === "vk" ? true : Boolean(c.clientSecret);
+}
+
+/** True when customers can connect this sign-in network now: keys set and not held back. */
+export function isConfigured(platform: string): boolean {
+  return !pausedReason(platform) && hasKeys(platform);
 }
 
 export function appUrl(): string {

@@ -63,6 +63,8 @@
   .pl-lg{width:38px;height:38px;border-radius:9px}
   .pl-xs{width:16px;height:16px;border-radius:4px}
   .pl.live::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--pos);border:2px solid var(--paper)}
+  .pl.soon{opacity:.45;filter:grayscale(.5)}
+  .logos-note b{color:var(--ink-2);font-weight:600}
 
   /* Public nav */
   .pubnav{height:64px;display:flex;align-items:center;padding:0 32px;gap:26px;border-bottom:1px solid var(--line);position:sticky;top:0;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(10px);z-index:50}
@@ -215,7 +217,7 @@
 <div class="logos-strip" id="platforms">
   <div class="lab">Built for every network your audience is on</div>
   <div class="logos-grid" id="logos"></div>
-  <div class="logos-note" id="logosNote"><span class="live-dot"></span>Live today on Mastodon, Pixelfed, Lemmy, Nostr, Bluesky, Telegram, Discord, WordPress and LINE. The rest switch on as each network approves us.</div>
+  <div class="logos-note" id="logosNote"><span class="live-dot"></span>Live today on X, YouTube, Bluesky, Mastodon, Pixelfed, Lemmy, Nostr, Telegram, Discord, WordPress, LINE and Medium. Coming soon: Facebook, Instagram and Threads, once Meta approves SocioPost.</div>
 </div>
 
 <div class="sec" id="features">
@@ -229,13 +231,14 @@
 <div class="sec" id="pricing">
   <div class="sec-head">
     <h2>Simple pricing that grows with you.</h2>
-    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes all 22 networks, and every paid plan and lifetime deal comes with a 7-day refund, no questions asked. Monthly and yearly plans are paid with PayPal and renew automatically, cancel anytime.</p>
+    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes every network that's live, and every paid plan and lifetime deal comes with a 7-day refund, no questions asked. Monthly and yearly plans are paid with PayPal and renew automatically, cancel anytime.</p>
   </div>
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
   <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with a set number of posts each month and a monthly allowance of our AI for writing them. Connect your own Claude, ChatGPT or Gemini key for unlimited writing once it runs out, and your own ChatGPT or Gemini key for unlimited images.</p></div>
   <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
+  <p id="pricingSoon" class="muted3" style="font-size:12.5px;margin-top:18px;display:none"></p>
   <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Pay once with PayPal or a card. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code". Full refund within 7 days, no questions asked.</p>
 </div>
 
@@ -383,13 +386,16 @@ const BRAND = {
 };
 const PLATS = ['ig','fb','li','tw','pi','tk','yt','th','rd','tg','bs','ms','px','lm','ns','tu','sn','dc','vk','ln','md','wp'];
 function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span class="${cls}" title="${b.name}" style="background:${b.bg}"><svg viewBox="0 0 24 24" role="img" aria-label="${b.name}">${b.svg}</svg></span>`; }
-  let LIVE = new Set(['ms','px','lm','ns','bs','tg','dc','wp','ln']);
+  let LIVE = new Set(['tw','yt','ms','px','lm','ns','bs','tg','dc','wp','ln','md']);
+  // Coming soon: sign-in networks that can't be connected yet. Meta's three wait for Meta's approval.
+  let SOON = new Set(['fb','ig','th']);
+  let META_SOON = new Set(['fb','ig','th']);
   const brandHtml = `<span class="logo-mark">${ic('send')}</span><span class="logo-word">SocioPost</span>`;
   document.getElementById('brandTop').innerHTML = brandHtml;
   document.getElementById('brandFoot').innerHTML = brandHtml;
   document.getElementById('yr').textContent = new Date().getFullYear();
   document.getElementById('heroCta').insertAdjacentHTML('beforeend', ic('arrowR','ico-sm'));
-  document.getElementById('heroKick').innerHTML = `${plat('ig','pl-xs')}${plat('li','pl-xs')}${plat('tw','pl-xs')}<span style="margin-left:4px">Built for 22 networks · Launching soon</span>`;
+  document.getElementById('heroKick').innerHTML = `${plat('tw','pl-xs')}${plat('bs','pl-xs')}${plat('ms','pl-xs')}<span style="margin-left:4px">Built for 22 networks · Launching soon</span>`;
   document.getElementById('heroNote').innerHTML = `${ic('check','ico-sm')} Free plan at launch · Lifetime deals for early supporters`;
 
   // Hero product preview: one idea, adapted per network.
@@ -402,7 +408,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       </div>
       ${[['tw','X · 212 / 280','Spring menu just dropped 🌸 Three new bakes, every weekend.','Adapted'],
          ['li','LinkedIn · longer, with a takeaway','What we learned planning a seasonal menu, plus the three bakes…','Adapted'],
-         ['ig','Instagram · image + hashtags','Three new bakes, every weekend. #springmenu #bakery','Scheduled']].map(([p,t,txt,st])=>`
+         ['bs','Bluesky · short, with hashtags','Three new bakes, every weekend. #springmenu #bakery','Scheduled']].map(([p,t,txt,st])=>`
         <div class="mock-row">
           ${plat(p,'pl')}
           <div style="flex:1;min-width:0">
@@ -419,8 +425,8 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   const drawLogos = () => {
     document.getElementById('logos').innerHTML = PLATS.map(p => {
       const b = BRAND[p]; if (!b) return '';
-      const live = LIVE.has(p);
-      return `<span class="pl pl-lg${live?' live':''}" title="${b.name}${live?' · live now':' · coming soon'}" style="background:${b.bg}"><svg viewBox="0 0 24 24" role="img" aria-label="${b.name}">${b.svg}</svg></span>`;
+      const live = LIVE.has(p), soon = SOON.has(p);
+      return `<span class="pl pl-lg${live?' live':''}${soon?' soon':''}" title="${b.name}${live?' · live now':soon?' · coming soon':' · post from its own app'}" style="background:${b.bg}"><svg viewBox="0 0 24 24" role="img" aria-label="${b.name}">${b.svg}</svg></span>`;
     }).join('');
   };
   drawLogos();
@@ -429,15 +435,23 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     const ready = list.filter(p => p.ready && BRAND[p.key]).map(p => p.key);
     if (!ready.length) return;
     LIVE = new Set(ready);
+    SOON = new Set(list.filter(p => p.comingSoon && BRAND[p.key]).map(p => p.key));
+    META_SOON = new Set(list.filter(p => p.comingSoon && p.soonReason === 'meta_review').map(p => p.key));
     drawLogos();
+    const and = a => a.length > 1 ? a.slice(0,-1).join(', ') + ' and ' + a.slice(-1) : a.join('');
     const names = PLATS.filter(k => LIVE.has(k)).map(k => BRAND[k].name);
+    const meta = PLATS.filter(k => META_SOON.has(k)).map(k => BRAND[k].name);
+    const other = PLATS.filter(k => SOON.has(k) && !META_SOON.has(k)).map(k => BRAND[k].name);
+    const soonText = [meta.length ? `${and(meta)}, once Meta approves SocioPost` : '', other.length ? and(other) : ''].filter(Boolean).join('; ');
     const note = document.getElementById('logosNote');
-    if (note) note.innerHTML = `<span class="live-dot"></span>Live today on ${names.slice(0,-1).join(', ')}${names.length>1?' and ':''}${names.slice(-1)}. The rest switch on as each network approves us.`;
+    if (note) note.innerHTML = `<span class="live-dot"></span>Live today on ${and(names)}.${soonText ? ` <b>Coming soon:</b> ${soonText}.` : ''}`;
+    const ps = document.getElementById('pricingSoon');
+    if (ps && soonText) { ps.textContent = `Coming soon to every plan: ${soonText}.`; ps.style.display = 'block'; }
   }).catch(() => {});
 
   // Features.
   document.getElementById('feats').innerHTML = [
-    ['layers','Adaptive posts','Write once. SocioPost trims for X, expands for LinkedIn, adds hashtags for Instagram and flags where an image or video is needed.'],
+    ['layers','Adaptive posts','Write once. SocioPost trims for X, expands for LinkedIn, adds hashtags where they help and flags where an image or video is needed.'],
     ['spark','Write in your voice','Set your brand voice once and let SocioPost draft a fresh week of posts for you to review, edit and schedule.'],
     ['image','On-brand images','Generate visuals that match each post, sized for the network, right from the composer.'],
     ['calendar','Schedule once','Put everything on one calendar. SocioPost publishes on time, retries when a network hiccups and shows you what went out.'],
@@ -551,7 +565,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   }
   async function loadPricing(){
     await loadConfig(); applyLaunchState();
-    if(!PAYMENTS_ON) document.getElementById('pricingSub').textContent = "Plans open at launch. Join the waitlist and we'll email you the moment they do. Every plan includes all 22 networks.";
+    if(!PAYMENTS_ON) document.getElementById('pricingSub').textContent = "Plans open at launch. Join the waitlist and we'll email you the moment they do. Every plan includes every network that's live.";
     try{
       const data = await (await fetch('/api/plans')).json();
       PRICING.plans = (data.plans||[]).filter(p=>p.active!==false);
