@@ -84,7 +84,9 @@ export async function startSubscription(workspaceId: string, planKey: string, in
   if (await isAdminWorkspace(workspaceId)) throw new AppError(409, "You're an admin, so everything is already free and unlimited.");
   const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { ltdTierId: true, paidUntil: true, plan: { select: { key: true } } } });
   if (ws?.ltdTierId) throw new AppError(409, "This workspace has a lifetime deal. Contact us if you'd like to change it.");
-  const renewing = await prisma.subscription.findFirst({ where: { workspaceId, planKey, interval, status: { in: RENEWING } } });
+  // A plan whose renewal charge failed can be paid again with another method:
+  // the new subscription replaces the failed one once its payment is saved.
+  const renewing = await prisma.subscription.findFirst({ where: { workspaceId, planKey, interval, status: "active" } });
   if (renewing) throw new AppError(409, "This plan already renews automatically. You'll find it under Settings → Plan & billing.");
   const p = await paypalPlanFor(planKey, interval);
   const startAt = firstChargeAt({ planKey: ws?.plan?.key ?? null, paidUntil: ws?.paidUntil ?? null }, planKey, new Date());

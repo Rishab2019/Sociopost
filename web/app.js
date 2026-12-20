@@ -978,7 +978,8 @@ async function loadBilling(){ const box=document.getElementById('billing_plan_bo
   else if(b.state==='managed') html=row(`<b>${name}</b>. This plan is set up by the SocioPost team, so it doesn't renew through PayPal. <a class="link" onclick="contactUs()" style="cursor:pointer;text-decoration:underline">Contact us</a> to change it.`);
   else if(b.state==='renews') html=row(`<b>${name}</b> · ${money(b.amount)} ${perLabel(b)}, paid with PayPal.<br>Renews automatically on <b>${fmtDay(b.renewsOn)}</b>.`)
     +`<div class="flex ac gap2 wrap-f">${live?`<button class="btn btn-secondary btn-sm" onclick="showUpgrade('Change your plan')">Change plan</button>`:''}<button class="btn btn-ghost btn-sm" onclick="cancelAutoRenew()">Cancel auto-renew</button></div>`;
-  else if(b.state==='payment_failed') html=`<div class="note mb2" style="border-color:var(--neg,#bd352a)">${ic('info')}<span>PayPal couldn't take the payment to renew your <b>${name}</b> plan and will try again over the next few days. Check the card or balance on your PayPal account. If it isn't paid by <b>${fmtDay(b.endsOn)}</b>, this workspace moves to the Free plan; your posts and accounts are kept.</span></div><button class="btn btn-ghost btn-sm" onclick="cancelAutoRenew()">Cancel auto-renew</button>`;
+  else if(b.state==='payment_failed') html=`<div class="note mb2" style="border-color:var(--neg,#bd352a)">${ic('info')}<span>We couldn't charge your PayPal payment method for your <b>${name}</b> plan. PayPal tries again over the next few days. To keep your plan, update the card in your PayPal account, or pay with another card or PayPal account here. If nothing is paid by <b>${fmtDay(b.endsOn)}</b>, this workspace moves to the Free plan; your posts and accounts are kept.</span></div>`
+    +`<div class="flex ac gap2 wrap-f"><a class="btn btn-primary btn-sm" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener">Update card in PayPal</a>${live?`<button class="btn btn-secondary btn-sm" onclick="resumePlan()">Pay with another method</button>`:''}<button class="btn btn-ghost btn-sm" onclick="cancelAutoRenew()">Cancel auto-renew</button></div>`;
   else if(b.state==='ends') html=row(`<b>${name}</b>. Auto-renew is off.<br>Your plan works until <b>${fmtDay(b.paidThrough)}</b>, then this workspace moves to the Free plan. Your posts and accounts are kept.`)
     +(live?`<button class="btn btn-primary btn-sm" onclick="resumePlan()">${ic('bolt','ico-sm')} Turn auto-renew back on</button>`:'');
   else if(b.state==='prepaid') html=row(`<b>${name}</b>, paid until <b>${fmtDay(b.paidThrough)}</b>. After that this workspace moves to the Free plan unless you renew.`)
@@ -989,6 +990,9 @@ async function loadBilling(){ const box=document.getElementById('billing_plan_bo
 // payment for the next period is saved yet. Dismissed until the next date.
 function renewBannerKey(n){ return 'sp_renew_banner:'+n.kind+':'+String(n.on).slice(0,10); }
 function RenewalBanner(){ const b=state.billing; const n=b&&b.notice; if(!n||isUnlimited())return '';
+  // Renewal date passed and PayPal couldn't charge the saved method: a strip that
+  // stays (no dismiss) until a payment is saved.
+  if(n.kind==='charge_failed') return `<div role="alert" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--neg,#bd352a);color:#fff;font-size:13px;font-weight:600">${ic('info','ico-sm')}<span style="flex:1;min-width:200px">We couldn't charge you this time. Update your payment method to continue.</span><button class="btn btn-sm" style="background:#fff;color:var(--neg,#bd352a);border:0" onclick="goBilling()">Update payment method</button></div>`;
   try{ if(sessionStorage.getItem(renewBannerKey(n)))return ''; }catch(_){}
   const name=esc(b.planName||'Your');
   const text=n.kind==='renews'?`Your ${name} plan renews on <b>${fmtDay(n.on)}</b>. PayPal takes ${money(b.amount)} then; nothing to do if your PayPal card is up to date.`
@@ -1298,6 +1302,7 @@ async function payPlan(planKey,name,priceCents,interval){
   document.getElementById('apAmt').textContent='$'+(priceCents/100).toFixed(0)+(interval==='annual'?' a year':' a month')+' · renews automatically, cancel anytime';
   document.getElementById('apRenew').textContent=later?`Your first payment is on ${fmtDay(b.paidThrough)}, when your paid time runs out. Cancel any time in Settings → Plan & billing.`
     :switching?`Your new plan starts today and your ${b.planName||'current'} plan stops renewing. Cancel any time in Settings → Plan & billing.`
+    :(b.state==='payment_failed'&&b.planKey===planKey)?`This pays for your plan now with the method you choose, and renews with it from then on. The payment that failed won't be tried again.`
     :`PayPal charges you every ${interval==='annual'?'year':'month'} until you cancel in Settings → Plan & billing.`;
   apMsg('');
   const rzp=document.getElementById('apRzp');

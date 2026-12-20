@@ -84,7 +84,9 @@ export interface BillingView {
   canCancel: boolean;
   // Set when the renewal date is near (or passed) and no payment for the next
   // period is saved yet: the app shows a banner above every page.
-  notice?: { kind: "renews" | "payment_failed" | "ends" | "prepaid"; on: string };
+  // charge_failed: the renewal date has passed and PayPal couldn't charge the
+  // saved payment method; the app shows a red strip until a payment is saved.
+  notice?: { kind: "renews" | "payment_failed" | "charge_failed" | "ends" | "prepaid"; on: string };
 }
 
 /**
@@ -92,7 +94,10 @@ export interface BillingView {
  * paidUntil a full period on, so the banner goes away by itself once it's paid.
  */
 export function renewalNotice(v: BillingView, now: Date): BillingView["notice"] {
-  if (v.state === "payment_failed" && v.endsOn) return { kind: "payment_failed", on: v.endsOn };
+  if (v.state === "payment_failed" && v.endsOn) {
+    const due = v.paidThrough ? new Date(v.paidThrough).getTime() : 0;
+    return { kind: now.getTime() >= due ? "charge_failed" : "payment_failed", on: v.endsOn };
+  }
   if (!v.paidThrough || !(v.state === "renews" || v.state === "ends" || v.state === "prepaid")) return undefined;
   const due = new Date(v.paidThrough).getTime();
   if (now.getTime() < due - RENEWAL_NOTICE_DAYS * DAY_MS) return undefined;
