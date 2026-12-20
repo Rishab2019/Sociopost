@@ -103,6 +103,21 @@ export const PROVIDERS: Record<string, BaseConfig> = {
     tokenUrl: "https://api.tumblr.com/v2/oauth2/token",
     scopes: ["basic", "write", "offline_access"],
   },
+  // Snapchat: Public Profile API. Snap allow-lists the app (send them the client id).
+  sn: {
+    authUrl: "https://accounts.snapchat.com/login/oauth2/authorize",
+    tokenUrl: "https://accounts.snapchat.com/login/oauth2/access_token",
+    scopes: ["snapchat-profile-api"],
+  },
+  // Blogger: a Google sign-in with the Blogger scope. Its own app (OAUTH_BG_*) or the
+  // shared Google one (OAUTH_GOOGLE_*), with the Blogger API switched on.
+  bg: {
+    authUrl: GOOGLE_AUTH,
+    tokenUrl: GOOGLE_TOKEN,
+    scopes: ["https://www.googleapis.com/auth/blogger"],
+    authExtra: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" },
+    envKeys: ["BG", "GOOGLE"],
+  },
   vk: {
     authUrl: "https://id.vk.com/authorize",
     tokenUrl: "https://id.vk.com/oauth2/auth",

@@ -16,7 +16,7 @@ describe("oauth providers", () => {
   });
 
   it("covers every sign-in network", () => {
-    expect(Object.keys(PROVIDERS).sort()).toEqual(["fb", "ig", "li", "pi", "rd", "th", "tk", "tu", "tw", "vk", "yt"]);
+    expect(Object.keys(PROVIDERS).sort()).toEqual(["bg", "fb", "ig", "li", "pi", "rd", "sn", "th", "tk", "tu", "tw", "vk", "yt"]);
   });
 
   it("is not configured until both keys are set (VK needs only the id)", () => {

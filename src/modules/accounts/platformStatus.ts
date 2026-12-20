@@ -3,7 +3,7 @@ import { PROVIDERS, isConfigured, pausedReason } from "../oauth/providers";
 // Networks connected with the user's own credential (no developer app needed).
 // X is here too: each customer brings their own X developer app keys and pays X for
 // their own posts. Sign-in networks (Facebook, LinkedIn...) connect through /api/oauth.
-export const MANUAL_PLATFORMS = ["ms", "tg", "dc", "wp", "ln", "md", "tw", "px", "ns"];
+export const MANUAL_PLATFORMS = ["ms", "tg", "dc", "wp", "ln", "md", "tw", "px", "ns", "mk", "sl", "mx", "mm", "mt", "gh", "dv", "hn", "wf"];
 
 export type ConnectKind = "manual" | "oauth" | "assisted";
 /** Why a network can't be connected yet: Meta's review, or our developer app keys not set. */

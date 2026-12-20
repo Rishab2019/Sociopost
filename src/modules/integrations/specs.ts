@@ -30,12 +30,22 @@ export const SPECS: Record<string, PlatformSpec> = {
   ns: { textMax: 10000, hashtagMax: 10, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "Text notes; photos aren't attached." },
   ms: { textMax: 500, hashtagMax: 10, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 4, videoMaxSec: 0, notes: "Instance default 500." },
   tu: { textMax: 4096, hashtagMax: 30, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 10, videoMaxSec: 600 },
-  sn: { textMax: 250, hashtagMax: 0, mediaRequired: true, mediaTypes: ["image", "video"], maxImages: 1, videoMaxSec: 60, notes: "No public posting API — prepared for manual posting." },
+  sn: { textMax: 160, hashtagMax: 3, mediaRequired: true, mediaTypes: ["image", "video"], maxImages: 1, videoMaxSec: 300, notes: "A photo goes out as a Story; a 5 to 300 second video as a Spotlight, with the text as its description (160 characters)." },
   dc: { textMax: 2000, hashtagMax: 0, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 10, videoMaxSec: 0 },
   vk: { textMax: 16000, hashtagMax: 10, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 10, videoMaxSec: 0 },
   ln: { textMax: 5000, hashtagMax: 0, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "Text broadcast to followers." },
   md: { textMax: 100000, hashtagMax: 5, mediaRequired: false, mediaTypes: ["image"], maxImages: 10, videoMaxSec: 0 },
   wp: { textMax: 1000000, hashtagMax: 0, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 50, videoMaxSec: 0 },
+  mk: { textMax: 3000, hashtagMax: 10, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 16, videoMaxSec: 0, notes: "Most servers allow 3,000 characters." },
+  sl: { textMax: 4000, hashtagMax: 0, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "Text to one channel, through an incoming webhook." },
+  mx: { textMax: 30000, hashtagMax: 0, mediaRequired: false, mediaTypes: ["image", "video"], maxImages: 10, videoMaxSec: 0, notes: "Text, then each photo or video as its own message." },
+  mm: { textMax: 16383, hashtagMax: 0, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "Text to one channel, through an incoming webhook." },
+  mt: { textMax: 20000, hashtagMax: 0, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "Text to one channel, through a Teams workflow." },
+  gh: { textMax: 1000000, hashtagMax: 10, mediaRequired: false, mediaTypes: ["image"], maxImages: 1, videoMaxSec: 0, notes: "First line is the title; the first image is the feature image; hashtags become tags." },
+  dv: { textMax: 1000000, hashtagMax: 4, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "First line is the title; the rest is Markdown; up to 4 hashtags become tags." },
+  hn: { textMax: 1000000, hashtagMax: 0, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "First line is the title; the rest is Markdown." },
+  wf: { textMax: 1000000, hashtagMax: 0, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "First line is the title; the rest is Markdown." },
+  bg: { textMax: 1000000, hashtagMax: 10, mediaRequired: false, mediaTypes: [], maxImages: 0, videoMaxSec: 0, notes: "First line is the title; hashtags become labels; text only." },
 };
 
 export function specFor(key: string): PlatformSpec | undefined {

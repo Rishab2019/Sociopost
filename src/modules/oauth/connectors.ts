@@ -215,6 +215,24 @@ export async function listTargets(platform: string, t: TokenSet, extra: { device
       }
       return [{ id: userId, name, handle: name, ...base(t), meta: { deviceId: extra.deviceId ?? null } }];
     }
+    case "sn": {
+      const d = await getJson("https://businessapi.snapchat.com/v1/public_profiles/my_profile", { headers: bearer(t.accessToken) });
+      const p = d.public_profile || d.public_profiles?.[0]?.public_profile;
+      if (!p?.id) return [];
+      return [{ id: String(p.id), name: p.display_name || p.snap_user_name || "Snapchat", handle: p.snap_user_name ? `@${p.snap_user_name}` : p.display_name || "Snapchat", ...base(t) }];
+    }
+    case "bg": {
+      const d = await getJson("https://www.googleapis.com/blogger/v3/users/self/blogs", { headers: bearer(t.accessToken) });
+      return (d.items || []).map((b: any) => {
+        let host = b.name || "Blogger";
+        try {
+          host = new URL(b.url).host;
+        } catch {
+          /* keep name */
+        }
+        return { id: String(b.id), name: b.name || host, handle: host, ...base(t) };
+      });
+    }
     default:
       return [];
   }
@@ -233,6 +251,10 @@ export function noTargetsReason(platform: string): string {
       return "Create a Pinterest board first, then connect again.";
     case "tu":
       return "No Tumblr blogs were found on this account.";
+    case "sn":
+      return "This Snapchat account has no Public Profile. Turn on a Public Profile in Snapchat, then connect again.";
+    case "bg":
+      return "This Google account has no Blogger blog yet. Create one at blogger.com, then connect again.";
     default:
       return "Nothing to publish to was found on this account.";
   }
