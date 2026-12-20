@@ -27,6 +27,8 @@ const CURRENCY = () => process.env.PAYPAL_CURRENCY || "USD";
 const APP_URL = () => process.env.APP_URL || "https://sociopostai.com";
 const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const RENEWING = ["active", "past_due", "suspended"];
+// Hidden $1-a-month plan for testing auto-renew with real money (see prisma/seed.ts).
+export const TEST_PLAN_KEY = "test_dollar";
 
 async function owner(workspaceId: string): Promise<{ email: string; name?: string } | null> {
   const m = await prisma.workspaceMember.findFirst({ where: { workspaceId, memberRole: "OWNER" }, include: { user: { select: { email: true, name: true } } } });
@@ -42,7 +44,8 @@ async function tell(workspaceId: string, subject: string, body: string): Promise
 /** The PayPal billing plan for a plan's current price, made on first use. */
 export async function paypalPlanFor(planKey: string, interval: "monthly" | "annual"): Promise<{ providerPlanId: string; amount: number; currency: string; name: string }> {
   const plan = await prisma.plan.findUnique({ where: { key: planKey } });
-  if (!plan || !plan.active) throw new AppError(404, "Unknown plan");
+  // TEST_PLAN_KEY is hidden (inactive) but can be bought from its link.
+  if (!plan || (!plan.active && plan.key !== TEST_PLAN_KEY)) throw new AppError(404, "Unknown plan");
   const amount = interval === "annual" ? plan.annualPrice : plan.monthlyPrice;
   if (!(amount > 0)) throw new AppError(422, "This plan can't be bought online. Contact us instead.");
   const currency = CURRENCY();

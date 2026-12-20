@@ -1082,6 +1082,8 @@ function openBuyFromLink(){
   if(code){ try{ history.replaceState(null,'',location.pathname+location.hash); }catch(_){} redeemInApp(code); return; }
   const key=q.get('buy'); if(!key) return;
   try{ history.replaceState(null,'',location.pathname+location.hash); }catch(_){}
+  // Hidden $1-a-month plan for testing auto-renew; not in the plan list, only this link.
+  if(key==='test_dollar'&&state.payCfg&&state.payCfg.paymentsEnabled){ payPlan('test_dollar','Test ($1)',100,'monthly'); return; }
   const p=(state.plans||[]).find(x=>x.key===key&&x.monthlyPrice>0);
   if(!p||!(state.payCfg&&state.payCfg.paymentsEnabled)){ showUpgrade('Choose a plan'); return; }
   const interval=q.get('interval')==='annual'&&p.annualPrice>0?'annual':'monthly';

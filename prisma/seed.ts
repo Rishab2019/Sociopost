@@ -137,6 +137,12 @@ async function main() {
   for (const p of plans) {
     await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
   }
+  // Hidden $1-a-month plan for testing PayPal auto-renew with real money. Not
+  // listed anywhere (active: false); bought only from /app?buy=test_dollar.
+  // Free's limits, so it gives nothing extra. Kept, not deleted, because a
+  // workspace may still point at it.
+  const testPlan = { ...plan({ key: "test_dollar", name: "Test ($1)", price: 100, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 2, units: 2, perPost: 1, order: 0 }), annualPrice: 0, active: false };
+  await db.plan.upsert({ where: { key: testPlan.key }, update: testPlan, create: testPlan });
   // Free publishes now only: no AI writing, no AI images, no media library and no
   // storage quota (manual uploads still work, kept only for the post). Workspaces
   // copied their allowance at signup, so sync existing Free ones too. Only the
