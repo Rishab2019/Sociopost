@@ -380,3 +380,48 @@ export async function cancelSubscription(id: string, reason: string): Promise<bo
   logger.warn({ status: r.status, name: r.j?.name, issue }, "paypal cancel subscription failed");
   return false;
 }
+
+// Events the PayPal webhook must send for auto-renewing plans (and the one-time
+// checkouts and refunds that were already handled).
+export const REQUIRED_WEBHOOK_EVENTS = [
+  "PAYMENT.CAPTURE.COMPLETED",
+  "PAYMENT.CAPTURE.REFUNDED",
+  "PAYMENT.SALE.COMPLETED",
+  "BILLING.SUBSCRIPTION.ACTIVATED",
+  "BILLING.SUBSCRIPTION.PAYMENT.FAILED",
+  "BILLING.SUBSCRIPTION.SUSPENDED",
+  "BILLING.SUBSCRIPTION.CANCELLED",
+  "BILLING.SUBSCRIPTION.EXPIRED",
+];
+
+/** The event list to save on the webhook: what it has plus what's missing. Pure. */
+export function mergeWebhookEvents(current: string[], required: string[]): { events: string[]; added: string[] } {
+  if (current.includes("*")) return { events: current, added: [] }; // already sends everything
+  const added = required.filter((e) => !current.includes(e));
+  return { events: [...current, ...added], added };
+}
+
+/**
+ * On start-up: makes sure the webhook in PAYPAL_WEBHOOK_ID sends every event
+ * SocioPost needs, adding any missing ones and keeping the rest.
+ */
+export async function ensureWebhookEvents(): Promise<{ ok: boolean; added: string[] }> {
+  const id = process.env.PAYPAL_WEBHOOK_ID;
+  if (!id || !paypalConfigured()) return { ok: false, added: [] };
+  const got = await ppJson("GET", `/v1/notifications/webhooks/${encodeURIComponent(id)}`);
+  if (!got.ok) {
+    logger.warn({ status: got.status, name: got.j?.name }, "paypal webhook lookup failed; tick the subscription events by hand");
+    return { ok: false, added: [] };
+  }
+  const current: string[] = (Array.isArray(got.j?.event_types) ? got.j.event_types : []).map((e: any) => String(e?.name || "")).filter(Boolean);
+  const { events, added } = mergeWebhookEvents(current, REQUIRED_WEBHOOK_EVENTS);
+  if (!added.length) return { ok: true, added };
+  const r = await ppJson("PATCH", `/v1/notifications/webhooks/${encodeURIComponent(id)}`, [
+    { op: "replace", path: "/event_types", value: events.map((name) => ({ name })) },
+  ]);
+  if (!r.ok) {
+    logger.warn({ status: r.status, name: r.j?.name, details: r.j?.details }, "paypal webhook update failed; tick the subscription events by hand");
+    return { ok: false, added: [] };
+  }
+  return { ok: true, added };
+}

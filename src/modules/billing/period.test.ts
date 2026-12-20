@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { DAY_MS, GRACE_DAYS, RENEWAL_NOTICE_DAYS, billingView, labelPayments, mapSubStatus, prepaidUntil, renewalDate, shouldExpire, subscriptionPaidUntil } from "./period";
-import { readSubscription } from "../../lib/paypal";
+import { mergeWebhookEvents, readSubscription } from "../../lib/paypal";
 
 const now = new Date("2027-01-10T00:00:00Z");
 const days = (n: number) => n * DAY_MS;
@@ -156,5 +156,15 @@ describe("labelPayments", () => {
     const out = labelPayments([row(1, "creator"), row(31, "creator", "refunded")], () => "Creator", "USD");
     expect(out[0].renewal).toBe(false);
     expect(out[1].refunded).toBe(true);
+  });
+});
+
+describe("mergeWebhookEvents", () => {
+  it("adds only the missing events and keeps the rest", () => {
+    const out = mergeWebhookEvents(["PAYMENT.CAPTURE.COMPLETED", "CHECKOUT.ORDER.APPROVED"], ["PAYMENT.CAPTURE.COMPLETED", "PAYMENT.SALE.COMPLETED"]);
+    expect(out).toEqual({ events: ["PAYMENT.CAPTURE.COMPLETED", "CHECKOUT.ORDER.APPROVED", "PAYMENT.SALE.COMPLETED"], added: ["PAYMENT.SALE.COMPLETED"] });
+  });
+  it("changes nothing when the webhook already sends every event", () => {
+    expect(mergeWebhookEvents(["*"], ["PAYMENT.SALE.COMPLETED"]).added).toEqual([]);
   });
 });
