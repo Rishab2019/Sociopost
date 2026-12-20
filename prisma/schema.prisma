@@ -48,7 +48,11 @@ model VerificationToken {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   token     String   @unique
-  kind      String // "email_verify" | "password_reset"
+  kind      String // "email_verify" | "password_reset" | "email_code"
+  // email_code only: hash of the 6-digit code (never the code itself) and how many
+  // wrong guesses were made against it.
+  codeHash  String?
+  attempts  Int      @default(0)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime @default(now())

@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { logger } from "./logger";
-import { verifyEmailHtml, welcomeEmailHtml, receiptEmailHtml, passwordResetEmailHtml, type ReceiptData } from "./emailTemplates";
+import { verifyEmailHtml, verificationCodeEmailHtml, welcomeEmailHtml, receiptEmailHtml, passwordResetEmailHtml, type ReceiptData } from "./emailTemplates";
 
 // Transactional email. Prefers Brevo's HTTP API (port 443 — works on hosts like
 // Render that block outbound SMTP ports). Falls back to SMTP if only SMTP_URL is
@@ -48,6 +48,11 @@ export async function sendVerification(to: string, token: string, baseUrl: strin
   await sendEmail(to, "Confirm your SocioPost email", text, verifyEmailHtml({ link, name }));
 }
 
+export async function sendVerificationCode(to: string, code: string, name?: string) {
+  const text = `Your SocioPost code is ${code}. Enter it on the sign-up screen to confirm your email. It expires in 10 minutes. If you didn't try to sign up, ignore this email.`;
+  await sendEmail(to, `${code} is your SocioPost code`, text, verificationCodeEmailHtml({ code, name }));
+}
+
 export async function sendWelcome(to: string, name?: string, baseUrl?: string) {
   const appLink = `${baseUrl || "https://sociopostai.com"}/app`;
   const text = `Welcome to SocioPost! Your email is confirmed. Jump in: ${appLink}`;
@@ -60,7 +65,7 @@ export async function sendReceipt(to: string, data: ReceiptData) {
 }
 
 export async function sendPasswordReset(to: string, token: string, baseUrl: string, name?: string) {
-  const link = `${baseUrl}/reset?token=${token}`;
+  const link = `${baseUrl}/app?reset=${encodeURIComponent(token)}`;
   const text = `Reset your SocioPost password: ${link} (expires in 1 hour). If you didn't request this, ignore this email.`;
   await sendEmail(to, "Reset your SocioPost password", text, passwordResetEmailHtml({ link, name }));
 }

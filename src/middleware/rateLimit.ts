@@ -40,6 +40,16 @@ export const verifyEmailLimiter = rateLimit({
   message: { error: "We've sent a few already. Check your inbox and spam folder, or try again in an hour." },
 });
 
+// Typing the 6-digit sign-up code: per network address, on top of the per-code and
+// per-account caps in emailCode.ts.
+export const codeLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many tries. Wait a few minutes and try again.", code: "RATE_LIMITED" },
+});
+
 // Redeeming lifetime codes: slows down anyone guessing codes.
 export const redeemLimiter = rateLimit({
   windowMs: 15 * 60_000,

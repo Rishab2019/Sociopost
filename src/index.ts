@@ -130,6 +130,12 @@ for (const page of LEGAL_PAGES) {
   });
 }
 app.get("/app", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "index.html")); });
+// Password-reset emails sent before the reset screen moved into the app linked to
+// /reset?token=...; send those to the app's reset screen.
+app.get("/reset", (req, res) => {
+  const t = typeof req.query.token === "string" ? req.query.token.slice(0, 200) : "";
+  res.redirect(302, t ? `/app?reset=${encodeURIComponent(t)}` : "/app?mode=forgot");
+});
 // Static JS/CSS: force the browser to revalidate (fast 304 when unchanged, fresh
 // bytes the moment a deploy changes them) instead of silently serving a stale copy.
 app.use(express.static(webDir, {
