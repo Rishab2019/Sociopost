@@ -992,7 +992,7 @@ function renewBannerKey(n){ return 'sp_renew_banner:'+n.kind+':'+String(n.on).sl
 function RenewalBanner(){ const b=state.billing; const n=b&&b.notice; if(!n||isUnlimited())return '';
   // Renewal date passed and PayPal couldn't charge the saved method: a strip that
   // stays (no dismiss) until a payment is saved.
-  if(n.kind==='charge_failed') return `<div role="alert" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--neg,#bd352a);color:#fff;font-size:13px;font-weight:600">${ic('info','ico-sm')}<span style="flex:1;min-width:200px">We couldn't charge you this time. Update your payment method to continue.</span><button class="btn btn-sm" style="background:#fff;color:var(--neg,#bd352a);border:0" onclick="goBilling()">Update payment method</button></div>`;
+  if(n.kind==='charge_failed') return `<div role="alert" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--neg,#bd352a);color:#fff;font-size:13px;font-weight:600">${ic('info','ico-sm')}<span style="flex:1;min-width:200px">We couldn't charge you this time. <a onclick="goBilling()" style="color:#fff;text-decoration:underline;cursor:pointer">Update your payment method</a> to continue.</span></div>`;
   try{ if(sessionStorage.getItem(renewBannerKey(n)))return ''; }catch(_){}
   const name=esc(b.planName||'Your');
   const text=n.kind==='renews'?`Your ${name} plan renews on <b>${fmtDay(n.on)}</b>. PayPal takes ${money(b.amount)} then; nothing to do if your PayPal card is up to date.`
