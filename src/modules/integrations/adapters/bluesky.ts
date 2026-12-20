@@ -1,3 +1,4 @@
+import { publicFetch } from "../../../lib/safeFetch";
 import { download, fail, json, mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
@@ -42,7 +43,7 @@ export const BlueskyAdapter: PlatformAdapter = {
       for (const m of mediaOf(input).filter((x) => x.kind === "image").slice(0, 4)) {
         const file = await download(m.url, "image");
         if (file.buf.length > MAX_BLOB) return fail("Bluesky images must be under 1 MB — use a smaller image.");
-        const up = await fetch(`https://${host}/xrpc/com.atproto.repo.uploadBlob`, {
+        const up = await publicFetch(`https://${host}/xrpc/com.atproto.repo.uploadBlob`, {
           method: "POST",
           headers: { ...auth, "Content-Type": file.type },
           body: file.buf,
@@ -55,7 +56,7 @@ export const BlueskyAdapter: PlatformAdapter = {
       const facets = facetsFor(text);
       if (facets.length) record.facets = facets;
       if (images.length) record.embed = { $type: "app.bsky.embed.images", images };
-      const res = await fetch(`https://${host}/xrpc/com.atproto.repo.createRecord`, {
+      const res = await publicFetch(`https://${host}/xrpc/com.atproto.repo.createRecord`, {
         method: "POST",
         headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify({ repo: externalAccountId, collection: "app.bsky.feed.post", record }),

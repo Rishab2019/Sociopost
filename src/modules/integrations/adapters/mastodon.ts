@@ -1,3 +1,4 @@
+import { publicFetch } from "../../../lib/safeFetch";
 import { download, fail, json, mediaOf, sleep } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
@@ -15,7 +16,7 @@ export const MastodonAdapter: PlatformAdapter = {
         const file = await download(m.url, m.kind);
         const fd = new FormData();
         fd.append("file", new Blob([file.buf], { type: file.type }), file.filename);
-        const up = await fetch(`https://${instance}/api/v2/media`, { method: "POST", headers: auth, body: fd });
+        const up = await publicFetch(`https://${instance}/api/v2/media`, { method: "POST", headers: auth, body: fd });
         const att = await json(up);
         if (!up.ok) return fail(`Mastodon media ${up.status}: ${att?.error ?? ""}`);
         // 202 = still processing; wait until the URL is ready (max ~2 minutes).
@@ -23,13 +24,13 @@ export const MastodonAdapter: PlatformAdapter = {
         const started = Date.now();
         while (!ready && Date.now() - started < 120_000) {
           await sleep(2000);
-          const st = await fetch(`https://${instance}/api/v1/media/${att.id}`, { headers: auth });
+          const st = await publicFetch(`https://${instance}/api/v1/media/${att.id}`, { headers: auth });
           ready = st.status === 200 && Boolean((await json(st)).url);
         }
         if (!ready) return fail("Mastodon is still processing the media — try again shortly.");
         ids.push(String(att.id));
       }
-      const res = await fetch(`https://${instance}/api/v1/statuses`, {
+      const res = await publicFetch(`https://${instance}/api/v1/statuses`, {
         method: "POST",
         headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify({ status: text, ...(ids.length ? { media_ids: ids } : {}) }),

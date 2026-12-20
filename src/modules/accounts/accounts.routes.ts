@@ -7,6 +7,7 @@ import { upsertAccount } from "./connect.service";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { AppError } from "../../middleware/error";
+import { publicFetch, SafeFetchError } from "../../lib/safeFetch";
 
 export const accountsRouter = Router();
 
@@ -81,7 +82,7 @@ accountsRouter.post("/bluesky/connect", validate(blueskySchema), async (req, res
   const host = (b.pds || "bsky.social").replace(/^https?:\/\//, "").replace(/\/$/, "");
   let session: any;
   try {
-    const r = await fetch(`https://${host}/xrpc/com.atproto.server.createSession`, {
+    const r = await publicFetch(`https://${host}/xrpc/com.atproto.server.createSession`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ identifier: b.identifier.replace(/^@/, ""), password: b.appPassword }),
@@ -90,6 +91,7 @@ accountsRouter.post("/bluesky/connect", validate(blueskySchema), async (req, res
     session = await r.json();
   } catch (e) {
     if (e instanceof AppError) throw e;
+    if (e instanceof SafeFetchError && e.reason === "blocked_address") throw new AppError(400, e.message);
     throw new AppError(502, "Couldn't reach Bluesky — try again.");
   }
   if (!session?.accessJwt || !session?.did) throw new AppError(502, "Bluesky returned no session.");
@@ -122,7 +124,7 @@ accountsRouter.post("/lemmy/connect", validate(lemmySchema), async (req, res) =>
   const community = b.community.trim().replace(/^!/, "").replace(/^https?:\/\/[^/]+\/c\//, "");
   let jwt: string | undefined;
   try {
-    const r = await fetch(`https://${instance}/api/v3/user/login`, {
+    const r = await publicFetch(`https://${instance}/api/v3/user/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username_or_email: b.username.trim(), password: b.password, ...(b.totp ? { totp_2fa_token: b.totp.trim() } : {}) }),
@@ -134,10 +136,11 @@ accountsRouter.post("/lemmy/connect", validate(lemmySchema), async (req, res) =>
     jwt = d.jwt;
   } catch (e) {
     if (e instanceof AppError) throw e;
+    if (e instanceof SafeFetchError && e.reason === "blocked_address") throw new AppError(400, e.message);
     throw new AppError(502, `Couldn't reach ${instance}. Check the server name.`);
   }
   const auth = { Authorization: `Bearer ${jwt}` };
-  const cr = await fetch(`https://${instance}/api/v3/community?name=${encodeURIComponent(community)}`, { headers: auth }).catch(() => null);
+  const cr = await publicFetch(`https://${instance}/api/v3/community?name=${encodeURIComponent(community)}`, { headers: auth }).catch(() => null);
   const cd: any = cr ? await cr.json().catch(() => ({})) : {};
   const c = cd?.community_view?.community;
   if (!c?.id) throw new AppError(400, `Couldn't find the community "${community}" on ${instance}. Use its name, e.g. technology or technology@lemmy.world.`);

@@ -1,3 +1,4 @@
+import { publicFetch } from "../../../lib/safeFetch";
 import { mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
@@ -13,7 +14,7 @@ export const YouTubeAdapter: PlatformAdapter = {
     if (!videoUrl) return { ok: false, actionRequired: true, message: "YouTube needs a video. Add one, then publish." };
     try {
       // 1) Fetch the source video (presigned URL) so we can stream it.
-      const src = await fetch(videoUrl);
+      const src = await publicFetch(videoUrl);
       if (!src.ok || !src.body) return { ok: false, actionRequired: false, message: `Could not read video (${src.status})` };
       const contentType = src.headers.get("content-type") || "video/*";
       const contentLength = src.headers.get("content-length") || undefined;

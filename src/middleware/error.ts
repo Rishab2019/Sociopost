@@ -18,6 +18,13 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof AppError) {
     return res.status(err.status).json({ error: err.message });
   }
+  // Broken JSON or an oversized body from express.json(): the caller's mistake, so
+  // a plain 4xx (not a logged 500, which would let anyone flood the error log).
+  const e = err as { type?: string; status?: number };
+  if (e && typeof e.type === "string" && typeof e.status === "number" && e.status >= 400 && e.status < 500) {
+    const msg = e.type === "entity.too.large" ? "That request is too large." : "That request couldn't be read.";
+    return res.status(e.status).json({ error: msg });
+  }
   logger.error(err);
   res.status(500).json({ error: "Internal server error" });
 }

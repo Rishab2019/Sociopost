@@ -151,10 +151,14 @@ billingRouter.post("/paypal/capture", strictLimiter, async (req, res) => {
       const f = captureFailure(cap, "PayPal is still clearing this payment. Your plan turns on as soon as it clears, and your receipt is emailed then.");
       return res.status(f.code).json(f.body);
     }
-    // Bind the grant to THIS workspace — ignore any workspaceId that might differ
-    // from the authenticated caller for subscription/addon notes.
+    // The plan goes to the workspace that created this order (the server wrote it
+    // into the order when it was made), never to whoever sends the order id. So a
+    // leaked or guessed order id can't move someone else's purchase to another workspace.
     const notes = { ...(cap.notes || {}) } as any;
-    if (notes.kind === "subscription" || notes.kind === "addon") notes.workspaceId = req.workspaceId!;
+    if ((notes.kind === "subscription" || notes.kind === "addon") && !notes.workspaceId) notes.workspaceId = req.workspaceId!;
+    if (notes.workspaceId && notes.workspaceId !== req.workspaceId) {
+      logger.warn({ orderId, caller: req.workspaceId }, "paypal capture: order belongs to another workspace; fulfilling it for its own workspace");
+    }
     res.json(await fulfilPayPalCapture(cap, notes, orderId, PP_CURRENCY));
   } catch (e: any) {
     logger.warn({ err: e?.message }, "paypal capture route error");

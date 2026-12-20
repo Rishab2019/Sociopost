@@ -256,7 +256,16 @@ function toItem(t: Target, now: Date, accountRefund: { purchaseId: string | null
 }
 
 /** The account's recent payments (plans it owns, lifetime deals it bought or redeemed), each with whether it can be refunded now. */
-export async function listRefundable(user: { id: string; email: string }, now = new Date()): Promise<{ policyDays: number; items: RefundableItem[] }> {
+// The customer asking. A lifetime deal is matched to its buyer by email only
+// once the account has confirmed that email, so nobody can sign up with someone
+// else's address and refund (and so switch off) their lifetime deal.
+export interface RefundUser {
+  id: string;
+  email: string;
+  emailVerified?: boolean;
+}
+
+export async function listRefundable(user: RefundUser, now = new Date()): Promise<{ policyDays: number; emailVerified: boolean; items: RefundableItem[] }> {
   const ids = await ownedWorkspaceIds(user.id);
   const accountRefund = await prisma.refund.findUnique({ where: { accountKey: user.id } });
   const since = new Date(now.getTime() - LIST_DAYS * DAY_MS);
@@ -268,8 +277,8 @@ export async function listRefundable(user: { id: string; email: string }, now = 
         take: 20,
       })
     : [];
-  const codes = await prisma.appSumoCode.findMany({
-    where: { providerRef: { not: null }, paidAt: { gte: since }, OR: [{ buyerEmail: user.email.toLowerCase() }, ...(ids.length ? [{ redeemedByWorkspaceId: { in: ids } }] : [])] },
+  const codes = user.emailVerified !== true && !ids.length ? [] : await prisma.appSumoCode.findMany({
+    where: { providerRef: { not: null }, paidAt: { gte: since }, OR: [...(user.emailVerified === true ? [{ buyerEmail: user.email.toLowerCase() }] : []), ...(ids.length ? [{ redeemedByWorkspaceId: { in: ids } }] : [])] },
     include: { ltdTier: { select: { name: true, key: true } }, refund: true },
     orderBy: { paidAt: "desc" },
     take: 10,
@@ -280,7 +289,7 @@ export async function listRefundable(user: { id: string; email: string }, now = 
     ...purchases.map((p: any) => planTarget(p, p.planKey ? planName.get(p.planKey) : undefined)),
     ...codes.map((c: any) => lifetimeTarget(c)),
   ].sort((a, b) => b.decisionInput.createdAt.getTime() - a.decisionInput.createdAt.getTime());
-  return { policyDays: REFUND_DAYS, items: targets.map((t) => toItem(t, now, accountRefund)) };
+  return { policyDays: REFUND_DAYS, emailVerified: user.emailVerified === true, items: targets.map((t) => toItem(t, now, accountRefund)) };
 }
 
 /** Puts the workspace on Free after the payment behind its plan or lifetime deal was refunded. Runs inside the caller's transaction. */
@@ -321,7 +330,7 @@ type FailHook = (info: { email: string; userId: string; item: string; amountLabe
 const NOT_FOUND = "I couldn't find that payment on your account.";
 
 /** Finds what the ref points to and checks this person may refund it. */
-async function resolveTarget(user: { id: string; email: string }, ref: string): Promise<{ target: Target; row: any }> {
+async function resolveTarget(user: RefundUser, ref: string): Promise<{ target: Target; row: any }> {
   const [type, id] = String(ref || "").split(":");
   if (!id) throw new AppError(404, NOT_FOUND);
   const isOwner = async (workspaceId: string | null) => {
@@ -340,7 +349,7 @@ async function resolveTarget(user: { id: string; email: string }, ref: string): 
     const c = await prisma.appSumoCode.findUnique({ where: { id }, include: { refund: true, ltdTier: true } });
     // The buyer (same email) or the owner of the workspace that redeemed it. The
     // money always goes back to whoever paid, through PayPal.
-    const buyer = !!c?.buyerEmail && c.buyerEmail.toLowerCase() === user.email.toLowerCase();
+    const buyer = user.emailVerified === true && !!c?.buyerEmail && c.buyerEmail.toLowerCase() === user.email.toLowerCase();
     if (!c || !c.providerRef || !(buyer || (await isOwner(c.redeemedByWorkspaceId)))) throw new AppError(404, NOT_FOUND);
     return { target: lifetimeTarget(c), row: c };
   }
@@ -352,7 +361,7 @@ async function resolveTarget(user: { id: string; email: string }, ref: string): 
  * the server. onFail is told when PayPal won't take the refund, so a person can
  * follow up (the support module passes the team's inbox).
  */
-export async function requestRefund(user: { id: string; email: string }, ref: string, opts: { now?: Date; onFail?: FailHook } = {}): Promise<RefundOutcome> {
+export async function requestRefund(user: RefundUser, ref: string, opts: { now?: Date; onFail?: FailHook } = {}): Promise<RefundOutcome> {
   const now = opts.now || new Date();
   const { target: t, row } = await resolveTarget(user, ref);
 

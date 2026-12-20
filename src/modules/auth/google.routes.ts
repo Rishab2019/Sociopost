@@ -122,8 +122,12 @@ googleAuthRouter.get("/callback", authLimiter, async (req, res) => {
       // Google has proven this address belongs to the person signing in. If the account
       // was never verified, whoever created it may not own the address, so their
       // password stops working; the owner can set a new one with "Forgot password".
-      const data: { googleId: string; emailVerified: boolean; passwordHash?: string } = { googleId: identity.sub, emailVerified: true };
-      if (!byEmail.emailVerified) data.passwordHash = await hashPassword(randomToken());
+      const data: { googleId: string; emailVerified: boolean; passwordHash?: string; sessionVersion?: { increment: number } } = { googleId: identity.sub, emailVerified: true };
+      if (!byEmail.emailVerified) {
+        data.passwordHash = await hashPassword(randomToken());
+        // Whoever made the unverified account may still be signed in; end those sessions too.
+        data.sessionVersion = { increment: 1 };
+      }
       user = await prisma.user.update({ where: { id: byEmail.id }, data, include });
     } else {
       try {
@@ -166,5 +170,5 @@ googleAuthRouter.post("/exchange", authLimiter, validate(exchangeSchema), async 
 
   const user = await prisma.user.findUnique({ where: { id: row.userId }, include });
   if (!user) throw new AppError(400, "That Google sign-in expired. Try again.");
-  res.json(sessionBody(signToken({ sub: user.id, role: user.role }), user));
+  res.json(sessionBody(signToken({ sub: user.id, role: user.role, sv: user.sessionVersion }), user));
 });

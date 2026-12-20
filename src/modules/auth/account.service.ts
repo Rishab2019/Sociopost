@@ -47,7 +47,7 @@ type UserWithWorkspaces = Prisma.UserGetPayload<{ include: { memberships: { incl
 export function sessionBody(token: string, user: UserWithWorkspaces) {
   return {
     token,
-    user: { id: user.id, email: user.email, name: user.name, role: user.role },
+    user: { id: user.id, email: user.email, name: user.name, role: user.role, emailVerified: user.emailVerified },
     workspaces: user.memberships.map((m) => ({ id: m.workspaceId, name: m.workspace.name, role: m.memberRole })),
   };
 }

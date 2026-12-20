@@ -1,3 +1,4 @@
+import { publicFetch } from "../../../lib/safeFetch";
 import { download, fail, json, mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
 
@@ -18,12 +19,12 @@ export const PixelfedAdapter: PlatformAdapter = {
         const file = await download(m.url, m.kind);
         const fd = new FormData();
         fd.append("file", new Blob([file.buf], { type: file.type }), file.filename);
-        const up = await fetch(`https://${instance}/api/v1/media`, { method: "POST", headers: auth, body: fd });
+        const up = await publicFetch(`https://${instance}/api/v1/media`, { method: "POST", headers: auth, body: fd });
         const att = await json(up);
         if (!up.ok || !att.id) return fail(`Pixelfed media ${up.status}: ${att?.error ?? att?.message ?? ""}`);
         ids.push(String(att.id));
       }
-      const res = await fetch(`https://${instance}/api/v1/statuses`, {
+      const res = await publicFetch(`https://${instance}/api/v1/statuses`, {
         method: "POST",
         headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify({ status: text, media_ids: ids }),

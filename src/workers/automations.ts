@@ -2,6 +2,7 @@ import Parser from "rss-parser";
 import { prisma } from "../lib/prisma";
 import { logger } from "../lib/logger";
 import { enqueueDestination } from "./queue";
+import { safeFetch } from "../lib/safeFetch";
 
 const rss = new Parser();
 
@@ -24,10 +25,24 @@ export async function runAutomations() {
   }
 }
 
+// Only accounts that belong to the automation's own workspace are posted to,
+// whatever the saved settings say.
+async function ownAccounts(workspaceId: string, ids: unknown): Promise<string[]> {
+  if (!Array.isArray(ids) || !ids.length) return [];
+  const rows = await prisma.socialAccount.findMany({ where: { id: { in: ids.filter((i) => typeof i === "string") }, workspaceId }, select: { id: true } });
+  return rows.map((r: { id: string }) => r.id);
+}
+
+// The feed address is typed by the customer, so it's read through safeFetch:
+// public addresses only, every redirect checked, a size and time limit.
+const FEED_TYPES = ["application/rss+xml", "application/atom+xml", "application/xml", "text/xml", "application/rdf+xml", "text/plain", "text/html"];
+
 async function runFeed(a: any) {
   const cfg = a.config as { feedUrl?: string; accountIds?: string[]; seen?: string[] };
-  if (!cfg.feedUrl || !cfg.accountIds?.length) return;
-  const feed = await rss.parseURL(cfg.feedUrl);
+  const accountIds = await ownAccounts(a.workspaceId, cfg.accountIds);
+  if (!cfg.feedUrl || !accountIds.length) return;
+  const res = await safeFetch(cfg.feedUrl, { accept: FEED_TYPES, maxBytes: 2_000_000, timeoutMs: 15_000, acceptHeader: "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1" });
+  const feed = await rss.parseString(res.body.toString("utf8"));
   const seen = new Set(cfg.seen ?? []);
   const fresh = (feed.items ?? []).filter((i) => i.link && !seen.has(i.link)).slice(0, 3);
   for (const item of fresh) {
@@ -37,7 +52,7 @@ async function runFeed(a: any) {
         workspaceId: a.workspaceId,
         sharedText: text,
         status: "scheduled",
-        destinations: { create: cfg.accountIds!.map((id) => ({ socialAccountId: id, status: "SCHEDULED", scheduledAt: new Date(Date.now() + 5 * 60_000) })) },
+        destinations: { create: accountIds.map((id) => ({ socialAccountId: id, status: "SCHEDULED", scheduledAt: new Date(Date.now() + 5 * 60_000) })) },
       },
       include: { destinations: true },
     });
@@ -49,7 +64,8 @@ async function runFeed(a: any) {
 
 async function runEvergreen(a: any) {
   const cfg = a.config as { accountIds?: string[] };
-  if (!cfg.accountIds?.length) return;
+  const accountIds = await ownAccounts(a.workspaceId, cfg.accountIds);
+  if (!accountIds.length) return;
   const top = await prisma.post.findFirst({ where: { workspaceId: a.workspaceId, status: "done" }, orderBy: { createdAt: "desc" } });
   if (!top) return;
   const post = await prisma.post.create({
@@ -57,7 +73,7 @@ async function runEvergreen(a: any) {
       workspaceId: a.workspaceId,
       sharedText: top.sharedText,
       status: "scheduled",
-      destinations: { create: cfg.accountIds.map((id) => ({ socialAccountId: id, status: "SCHEDULED", scheduledAt: new Date(Date.now() + 10 * 60_000) })) },
+      destinations: { create: accountIds.map((id) => ({ socialAccountId: id, status: "SCHEDULED", scheduledAt: new Date(Date.now() + 10 * 60_000) })) },
     },
     include: { destinations: true },
   });

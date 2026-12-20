@@ -4,6 +4,7 @@ import { freshAccessToken, tokenExpired } from "../oauth/refresh";
 import { kindFromUrl } from "../integrations/adapters/media";
 import type { MediaItem } from "../integrations/adapters/types";
 import { presignDownload, deleteObject } from "../../lib/storage";
+import { isExternalUrl, ownsKey } from "../../lib/mediaKeys";
 import { adapterFor } from "../integrations/registry";
 import { validateForPlatform } from "../integrations/validate";
 import * as credits from "../credits/credits.service";
@@ -11,10 +12,13 @@ import * as credits from "../credits/credits.service";
 // Networks that fetch media by URL need a publicly reachable link at publish time.
 // Each item carries its kind (from the stored asset, else guessed from the file name)
 // so adapters can pick the right endpoint for images vs video.
-export async function resolveMedia(keys: unknown): Promise<MediaItem[]> {
+// Only this workspace's own files are used (a key naming another workspace's file
+// is skipped); external links are fetched later through publicFetch.
+export async function resolveMedia(keys: unknown, workspaceId: string): Promise<MediaItem[]> {
   if (!Array.isArray(keys)) return [];
-  const stored = (keys as string[]).filter((k) => typeof k === "string" && !/^https?:\/\//.test(k));
-  const assets = stored.length ? await prisma.mediaAsset.findMany({ where: { storageKey: { in: stored } } }) : [];
+  keys = (keys as unknown[]).filter((k) => typeof k === "string" && (isExternalUrl(k) || ownsKey(k, workspaceId)));
+  const stored = (keys as string[]).filter((k) => !isExternalUrl(k));
+  const assets = stored.length ? await prisma.mediaAsset.findMany({ where: { storageKey: { in: stored }, workspaceId } }) : [];
   const kindOf = new Map(assets.map((a) => [a.storageKey, a.kind === "video" ? "video" : "image"] as const));
   const out: MediaItem[] = [];
   for (const k of keys as string[]) {
@@ -68,7 +72,7 @@ export async function publishDestination(destId: string): Promise<void> {
     return;
   }
 
-  const media = await resolveMedia(dest.mediaKeys);
+  const media = await resolveMedia(dest.mediaKeys, acct.workspaceId);
   const mediaUrls = media.map((m) => m.url);
 
   // Adapt & validate to the platform's demands before sending.
@@ -132,20 +136,21 @@ async function maybeFinalizePost(postId: string) {
   const anyPending = dests.some((d) => ["QUEUED", "PUBLISHING", "RETRY_PENDING", "SCHEDULED"].includes(d.status));
   if (anyPending) return;
   const anyFailed = dests.some((d) => d.status === "FAILED");
-  await prisma.post.update({ where: { id: postId }, data: { status: anyFailed ? "failed" : "done" } });
+  const post = await prisma.post.update({ where: { id: postId }, data: { status: anyFailed ? "failed" : "done" } });
   // We don't keep a media library: the file is only held long enough to publish.
   // Now that every destination is terminal, purge the transient objects immediately.
-  await purgePostMedia(dests);
+  await purgePostMedia(dests, post.workspaceId);
 }
 
 // Delete the storage objects and asset rows a finished post referenced.
 // Only transient assets are removed; a key that's an external URL isn't ours to delete.
-async function purgePostMedia(dests: { mediaKeys: unknown }[]) {
+// Only the post's own workspace's files, so a post can never delete another workspace's upload.
+async function purgePostMedia(dests: { mediaKeys: unknown }[], workspaceId: string) {
   const keys = [...new Set(dests.flatMap((d) => (Array.isArray(d.mediaKeys) ? (d.mediaKeys as string[]) : [])))].filter(
     (k) => typeof k === "string" && !/^https?:\/\//.test(k),
   );
   if (!keys.length) return;
-  const assets = await prisma.mediaAsset.findMany({ where: { storageKey: { in: keys } } });
+  const assets = await prisma.mediaAsset.findMany({ where: { storageKey: { in: keys }, workspaceId } });
   for (const a of assets) {
     if (!a.transient) continue; // a non-transient asset (if any) is left alone
     try {

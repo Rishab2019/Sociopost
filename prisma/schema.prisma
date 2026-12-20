@@ -25,6 +25,9 @@ model User {
   // code checks it); not @unique, because adding a unique constraint makes the
   // deploy's `prisma db push` stop with a data-loss warning.
   googleId      String?
+  // Bumped to end every signed-in session at once (password reset, "sign out of
+  // all devices"). Each session token carries the number it was issued with.
+  sessionVersion Int     @default(0)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
