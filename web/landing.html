@@ -228,14 +228,14 @@
 <div class="sec" id="pricing">
   <div class="sec-head">
     <h2>Simple pricing that grows with you.</h2>
-    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes all 22 networks.</p>
+    <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes all 22 networks, and every paid plan and lifetime deal comes with a 7-day refund, no questions asked.</p>
   </div>
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
   <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with a set number of posts each month and a monthly allowance of our AI for writing them. Connect your own Claude, ChatGPT or Gemini key for unlimited writing once it runs out, and your own ChatGPT or Gemini key for unlimited images.</p></div>
   <div class="price-grid" id="ltds"><p class="muted3">Loading lifetime deals…</p></div>
-  <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Pay once with PayPal or a card. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code".</p>
+  <p id="payNote" class="muted3" style="font-size:12.5px;margin-top:18px;display:none">Pay once with PayPal or a card. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code". Full refund within 7 days, no questions asked.</p>
 </div>
 
 <div class="sec" id="contact">
@@ -529,7 +529,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     el.innerHTML = PRICING.ltds.length ? PRICING.ltds.map(ltdCard).join('') : '<p class="muted3">Lifetime deals open soon. Join the waitlist below.</p>';
     const note = document.getElementById('payNote');
     note.style.display = PAYMENTS_ON && PRICING.ltds.length ? 'block' : 'none';
-    if(CONFIG.razorpayEnabled) note.textContent = 'Pay once with PayPal, a card, or UPI in India. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code".';
+    if(CONFIG.razorpayEnabled) note.textContent = 'Pay once with PayPal, a card, or UPI in India. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code". Full refund within 7 days, no questions asked.';
   }
   async function loadPricing(){
     await loadConfig();

@@ -81,6 +81,13 @@ openssl rand -hex 32   # TOKEN_ENC_KEY
 4. Events: **order.paid** and **payment.captured**.
 5. Test a payment in test mode; confirm the webhook returns 200 and the plan/LTD unlocks. **Entitlements are only granted by this webhook — never by the browser.**
 
+
+## 5b. 7-day refunds (PayPal)
+- Customers refund a plan payment, or a lifetime deal bought on the site, themselves in the Help chat within 7 days of paying: once per payment, once per account, never more than PayPal captured for that payment. The workspace then moves to Free; a refunded lifetime code is revoked. Lifetime codes sold before this change carry no payment record, so the chat can't refund those; refund them by hand in PayPal. Every refund shows in **Admin > Refunds**.
+- Nothing to set up: refunds use the same `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET`. The PayPal app needs the standard refund permission (on by default for REST apps).
+- Optional: tick **PAYMENT.CAPTURE.REFUNDED** on the PayPal webhook, so a refund PayPal first reports as *pending* flips to *refunded* in Admin by itself.
+- If PayPal won't take a refund, the request lands in **Admin > Support** (and the admins' email) for a manual refund in PayPal.
+
 ## 6. Domain + DNS
 - Point your domain's `A`/`CNAME` at the host (Railway/Render show the exact target).
 - Set `APP_URL` to the final `https://` domain and redeploy.

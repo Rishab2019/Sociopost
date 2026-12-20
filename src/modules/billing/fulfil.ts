@@ -27,18 +27,19 @@ async function workspaceBuyer(workspaceId: string): Promise<{ email: string; nam
 // Fulfil an early-bird LTD pre-order: mint a redeem code for the tier and email
 // it to the buyer, who redeems it in-app after signing up. The code is also
 // returned so the checkout page can show it, in case the email is slow or lost.
-async function fulfilPreorder(tierKey: string, email: string, amount: number, ref: string, currency: string): Promise<{ redeemCode: string }> {
+async function fulfilPreorder(tierKey: string, email: string, amount: number, ref: string, currency: string, provider: string): Promise<{ redeemCode: string }> {
   const tier = await prisma.ltdTier.findUnique({ where: { key: tierKey } });
   if (!tier) throw new Error(`Unknown lifetime tier ${tierKey}`);
   const code = randomCode("PRE");
-  await prisma.appSumoCode.create({ data: { code, ltdTierId: tier.id, status: "available" } });
+  // The payment rides on the code, so the buyer can get the 7-day refund.
+  await prisma.appSumoCode.create({ data: { code, ltdTierId: tier.id, status: "available", buyerEmail: email.toLowerCase(), provider, providerRef: ref || null, amount: amount || tier.oneTimePrice, currency, paidAt: new Date() } });
   await sendReceipt(email, {
     itemName: `${tier.name} (lifetime)`,
     amountLabel: fmtMoney(amount || tier.oneTimePrice, currency),
     dateLabel: todayLabel(),
     reference: ref || `pre_${Date.now()}`,
     redeemCode: code,
-    note: "Open SocioPost at sociopostai.com/app, choose \"Redeem a code\", and enter this code with your email to unlock your lifetime plan. Already signed in? Use \"Redeem a code\" under Settings → Plan & billing.",
+    note: "Open SocioPost at sociopostai.com/app, choose \"Redeem a code\", and enter this code with your email to unlock your lifetime plan. Already signed in? Use \"Redeem a code\" under Settings → Plan & billing. Changed your mind? Within 7 days of paying you can get a full refund, no questions asked: sign in with this email and ask in Help.",
   }).catch((e: any) => {
     // The code exists and was shown on the checkout page; don't fail the order.
     logger.error({ err: e?.message, ref, email }, "lifetime code email failed (code was shown on screen)");
@@ -53,7 +54,7 @@ export interface GrantResult { redeemCode?: string }
 export async function grantFromNotes(notes: any, amount: number, ref: string, provider: string, currency: string): Promise<GrantResult> {
   if (notes?.kind === "subscription") {
     // false = this payment was already applied earlier, so its receipt went out then.
-    if (!(await applySubscription(notes.workspaceId, notes.key, ref, amount, provider, notes.interval))) return {};
+    if (!(await applySubscription(notes.workspaceId, notes.key, ref, amount, provider, notes.interval, currency))) return {};
     const buyer = await workspaceBuyer(notes.workspaceId);
     const plan = await prisma.plan.findUnique({ where: { key: notes.key } });
     if (buyer && plan) {
@@ -84,7 +85,7 @@ export async function grantFromNotes(notes: any, amount: number, ref: string, pr
     return {};
   }
   if (notes?.kind === "preorder") {
-    return fulfilPreorder(notes.tier, notes.email, amount, ref, currency);
+    return fulfilPreorder(notes.tier, notes.email, amount, ref, currency, provider);
   }
   logger.error({ ref, provider }, "payment confirmed but it carries no order details to fulfil");
   return {};

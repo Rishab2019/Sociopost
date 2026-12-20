@@ -6,7 +6,8 @@ import { verifyToken } from "../../lib/auth";
 import { honeypot, strictLimiter } from "../../middleware/rateLimit";
 import { validate } from "../../middleware/validate";
 import { answer, cleanHistory, createTicket, visitorSignInLine } from "./support.service";
-import { wantsHuman } from "./knowledge";
+import { REFUND_SIGNED_IN, refundVisitor, wantsHuman, wantsRefund } from "./knowledge";
+import { listRefundable, requestRefund } from "../billing/refund";
 
 export const supportRouter = Router();
 
@@ -48,8 +49,46 @@ supportRouter.post("/chat", chatPerMinute, chatPerDay, honeypot(), validate(chat
   if (wantsHuman(last.content)) {
     return res.json(signedIn ? { reply: ASK_FOR_DETAILS, handoff: true, reason: "asked", signedIn } : { reply: visitorSignInLine(), handoff: false, signedIn });
   }
+  // A refund request needs no AI call: the policy is stated the same way every
+  // time and the chat shows the customer's own payments.
+  if (wantsRefund(last.content)) {
+    return res.json(signedIn ? { reply: REFUND_SIGNED_IN, handoff: false, refund: true, signedIn } : { reply: refundVisitor(), handoff: false, signedIn });
+  }
   const a = await answer(history, fetch, { signedIn });
-  res.json({ reply: a.reply, handoff: a.handoff, reason: a.handoff ? "unanswered" : undefined, signedIn });
+  res.json({ reply: a.reply, handoff: a.handoff, reason: a.handoff ? "unanswered" : undefined, refund: signedIn && a.refund ? true : undefined, signedIn });
+});
+
+// ---- 7-day refunds, asked for in the chat ----
+// Every rule (7 days, once per payment, once per account, never more than was
+// paid, owner only) is checked on the server in billing/refund.ts.
+const refundPerDay = rateLimit({ windowMs: 24 * 60 * 60_000, max: 20, standardHeaders: true, legacyHeaders: false, message: { error: "Too many refund requests today. Use \"Talk to a person\" and the team will help." } });
+
+supportRouter.get("/refund", strictLimiter, async (req, res) => {
+  const user = await optionalUser(req);
+  if (!user) return res.status(401).json({ error: "Please sign in to your SocioPost account to see your payments." });
+  res.json(await listRefundable(user));
+});
+
+// ref is "plan:<id>" or "ltd:<id>", as GET /refund lists it.
+const refundSchema = z.object({ ref: z.string().min(5).max(80), confirm: z.literal(true) });
+
+supportRouter.post("/refund", strictLimiter, refundPerDay, validate(refundSchema), async (req, res) => {
+  const user = await optionalUser(req);
+  if (!user) return res.status(401).json({ error: "Please sign in to your SocioPost account to ask for a refund." });
+  const out = await requestRefund(user, req.body.ref, {
+    // PayPal wouldn't take it: the team gets it in Admin > Support and by email.
+    onFail: async (f) => {
+      await createTicket({
+        email: f.email,
+        userId: f.userId,
+        question: `7-day refund for ${f.item} (${f.amountLabel}) didn't go through at PayPal: ${f.problem}. Please refund it by hand in PayPal and reply to the customer. It's listed in Admin > Refunds as failed.`,
+        reason: "asked",
+        page: "refund",
+        transcript: [],
+      });
+    },
+  });
+  res.json(out);
 });
 
 const handoffSchema = z.object({
