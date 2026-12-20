@@ -545,7 +545,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     if(!PAYMENTS_ON) return;
     const nav=document.getElementById('navCta'); if(nav){ nav.href='/app?mode=signup'; nav.textContent='Start free'; }
     const hero=document.getElementById('heroCta'); if(hero){ hero.href='/app?mode=signup'; hero.innerHTML='Start free '+ic('arrowR','ico-sm'); }
-    const kick=document.querySelector('#heroKick span'); if(kick) kick.textContent='Built for 22 networks';
+    const kick=document.querySelector('#heroKick > span:last-child'); if(kick&&!kick.classList.contains('pl')) kick.textContent='Built for 22 networks';
     const note=document.getElementById('heroNote'); if(note) note.innerHTML=`${ic('check','ico-sm')} Free plan, no card needed · Lifetime deals available`;
     const wl=document.getElementById('waitlist'); if(wl) wl.style.display='none';
   }
