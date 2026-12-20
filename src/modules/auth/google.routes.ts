@@ -112,6 +112,9 @@ googleAuthRouter.get("/callback", authLimiter, async (req, res) => {
   if (!identity.emailVerified) return fail("unverified");
 
   let user = await prisma.user.findFirst({ where: { googleId: identity.sub }, include });
+  // Whether this Google sign-in found an account that already existed, so the app
+  // can tell someone who pressed "Sign up with Google" that they already had one.
+  let existed = !!user;
   if (!user) {
     const byEmail =
       (await prisma.user.findUnique({ where: { email: identity.email }, include })) ??
@@ -129,6 +132,7 @@ googleAuthRouter.get("/callback", authLimiter, async (req, res) => {
         data.sessionVersion = { increment: 1 };
       }
       user = await prisma.user.update({ where: { id: byEmail.id }, data, include });
+      existed = true;
     } else {
       try {
         user = await createAccount({
@@ -153,7 +157,7 @@ googleAuthRouter.get("/callback", authLimiter, async (req, res) => {
   await prisma.verificationToken.create({
     data: { userId: user.id, token: loginCode, kind: LOGIN_CODE_KIND, expiresAt: new Date(Date.now() + LOGIN_CODE_TTL_MS) },
   });
-  res.redirect(backToApp({ google_login: loginCode }));
+  res.redirect(backToApp(existed ? { google_login: loginCode, existing: "1" } : { google_login: loginCode }));
 });
 
 const exchangeSchema = z.object({ code: z.string().min(16).max(128) });

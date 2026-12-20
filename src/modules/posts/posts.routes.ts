@@ -7,6 +7,7 @@ import { AppError } from "../../middleware/error";
 import { enqueueDestination } from "../../workers/queue";
 import { publishDestination } from "./publish.service";
 import { validateForPlatform } from "../integrations/validate";
+import { disconnectedAccounts, scheduleProblem } from "./postChecks";
 import { SPECS } from "../integrations/specs";
 import * as credits from "../credits/credits.service";
 import { moderateText } from "../moderation/moderation.service";
@@ -59,8 +60,24 @@ postsRouter.post("/", canPublish, validate(createSchema), async (req, res) => {
 
   // All target accounts must belong to this workspace and be connected.
   const accountIds = b.destinations.map((d) => d.accountId);
-  const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId } });
-  if (accounts.length !== accountIds.length) throw new AppError(400, "One or more accounts are invalid for this workspace");
+  const accounts = await prisma.socialAccount.findMany({ where: { id: { in: accountIds }, workspaceId: req.workspaceId }, include: { platform: { select: { key: true, name: true } } } });
+  if (accounts.length !== new Set(accountIds).size) throw new AppError(400, "One or more accounts are invalid for this workspace");
+  if (b.action !== "draft") {
+    // Problems the networks would reject later: say so now, before anything is used up.
+    const gone = disconnectedAccounts(accounts.map((a) => ({ status: a.status, handle: a.handle, platformName: a.platform.name })));
+    if (gone.length) throw new AppError(422, `Reconnect ${gone.join(", ")} under Accounts before posting there, or remove ${gone.length === 1 ? "it" : "them"} from this post.`);
+    const when = scheduleProblem(b.action, b.destinations.map((d) => d.scheduledAt));
+    if (when) throw new AppError(422, when);
+    const byId = new Map(accounts.map((a) => [a.id, a]));
+    const problems: string[] = [];
+    for (const d of b.destinations) {
+      const acct = byId.get(d.accountId)!;
+      const text = d.text?.trim() ? d.text : b.sharedText;
+      const r = validateForPlatform(acct.platform.key, { text, mediaCount: d.mediaKeys?.length ?? 0 });
+      for (const e of r.errors) problems.push(`${acct.handle}: ${e}`);
+    }
+    if (problems.length) throw new AppError(422, problems.slice(0, 5).join(" "));
+  }
   // Files must be this workspace's own uploads, or links to the public internet.
   for (const d of b.destinations) await checkMediaKeys(d.mediaKeys, req.workspaceId!);
 

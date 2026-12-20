@@ -218,7 +218,7 @@ let googleOn=false;
 // Google's own "G" mark, as Google's sign-in branding guidelines require for this button.
 const G_LOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 const GOOGLE_ERRORS={off:"Google sign-in isn't switched on yet. Use your email and password.",cancelled:'Google sign-in was cancelled.',expired:'That Google sign-in expired. Try again.',unverified:"Google hasn't confirmed that email address, so it can't be used to sign in.",other_google:'That email is already linked to a different Google account.',failed:"Google sign-in didn't work. Try again, or use your email and password."};
-function googleButton(reg){ return googleOn?`<a class="btn btn-google btn-full btn-lg" href="/api/auth/google/start">${G_LOGO}<span>${reg?'Sign up with Google':'Continue with Google'}</span></a><div class="auth-or">or with email</div>`:''; }
+function googleButton(reg){ return googleOn?`<a class="btn btn-google btn-full btn-lg" href="/api/auth/google/start" onclick="try{sessionStorage.setItem('sp_google_intent','${reg?'signup':'login'}')}catch(_){}">${G_LOGO}<span>${reg?'Sign up with Google':'Continue with Google'}</span></a><div class="auth-or">or with email</div>`:''; }
 function brandLogo(){ return `<span class="logo-mark">${ic('send')}</span><span class="logo-word">SocioPost</span>`; }
 
 // The screen shows in the address bar, so refresh and the back button keep it.
@@ -612,13 +612,13 @@ function Compose(){
           ${freeNoImages()?`<div class="txs muted3 mt2">AI images come with paid plans.</div>`:`<div class="flex gap2 ac mt2"><input id="cm_prompt" placeholder="…or describe an image to generate with AI" style="flex:1" onkeydown="if(event.key==='Enter')composeGenImage()"><button class="btn btn-secondary btn-sm" onclick="composeGenImage()">${ic('wand','ico-sm')} Generate</button></div>`}
         </div>
         <div class="card"><div class="section-row">${ic('clock','ico-sm')}<span class="card-title">When</span></div>
-          ${isFree()?`<div class="note mb2">${ic('info')}<span>Free posts go out right away. Scheduling comes with paid plans. <a onclick="showUpgrade('Upgrade to schedule posts')" style="color:var(--accent-ink);font-weight:600">See plans →</a></span></div>`:`<div class="fr"><div class="fg"><label class="fl">Date</label><input type="date" id="c_date"></div><div class="fg"><label class="fl">Time</label><input type="time" id="c_time" value="09:00"></div></div>`}
+          ${isFree()?`<div class="note mb2">${ic('info')}<span>Free posts go out right away. Scheduling comes with paid plans. <a onclick="showUpgrade('Upgrade to schedule posts')" style="color:var(--accent-ink);font-weight:600">See plans →</a></span></div>`:`<div class="fr"><div class="fg"><label class="fl" for="c_date">Date</label><input type="date" id="c_date" min="${todayISO()}" max="${todayISO(365)}"></div><div class="fg"><label class="fl" for="c_time">Time</label><input type="time" id="c_time" value="09:00"></div></div><div class="txs muted3" style="margin:-8px 0 10px">Your time zone: ${esc(localTZ())}</div>`}
           <div id="c_vres"></div>
           <div class="flex gap2 wrap-f mt2">
             <button class="btn btn-secondary" onclick="doValidate()">Preflight check</button>
-            <button class="btn btn-secondary" onclick="doPost('draft')">Save draft</button>
-            ${isFree()?'':`<button class="btn btn-secondary" onclick="doPost('schedule')">${ic('clock','ico-sm')} Schedule</button>`}
-            <button class="btn btn-primary" onclick="doPost('publish')">${ic('send','ico-sm')} Publish now</button>
+            <button class="btn btn-secondary" data-post-btn onclick="doPost('draft')">Save draft</button>
+            ${isFree()?'':`<button class="btn btn-secondary" data-post-btn onclick="doPost('schedule')">${ic('clock','ico-sm')} Schedule</button>`}
+            <button class="btn btn-primary" data-post-btn onclick="doPost('publish')">${ic('send','ico-sm')} Publish now</button>
           </div></div>
       </div>
       <div class="card"><div class="card-head"><span class="card-title">Preview</span><span class="txs muted3">${target==='all'?'Shared':platName(pvPlat)}</span></div>
@@ -655,7 +655,9 @@ function toggleComposeAccount(id){ id=idOf(id); const i=state.composeAccounts.fi
 function idOf(id){ const a=accById(id); return a?a.id:id; }
 function toggleAllAccounts(){ const all=connAccts().map(a=>a.id); const full=capSel(all); state.composeAccounts=state.composeAccounts.length===full.length?(all.length?[all[0]]:[]):full; if(all.length>full.length)toast('Plan limit',`Your plan posts to up to ${full.length} account${full.length===1?'':'s'} at a time, so I picked the first ${full.length}.`,''); render(); }
 function destList(){ const mk=state.composeMedia.map(m=>m.key).filter(Boolean); return state.composeAccounts.map(id=>{ const vt=state.variants[id]; const d={accountId:String(id)}; if(vt!=null&&vt!==state.composeText)d.text=vt; if(mk.length)d.mediaKeys=mk; return d; }); }
-async function doValidate(){ if(!state.composeAccounts.length)return toast('Pick an account','',''); await guard(async()=>{ const r=await API.validatePost({sharedText:state.composeText||'', destinations:state.composeAccounts.map(id=>({accountId:String(id),text:state.variants[id]!=null?state.variants[id]:undefined,mediaCount:state.composeMedia.length}))});
+function todayISO(addDays=0){ const d=new Date(Date.now()+addDays*864e5); const z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; }
+function localTZ(){ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||'your device time'; }catch(_){ return 'your device time'; } }
+async function doValidate(){ if(!state.composeAccounts.length)return toast('Pick an account','Choose at least one connected account to check.','warning'); await guard(async()=>{ const r=await API.validatePost({sharedText:state.composeText||'', destinations:state.composeAccounts.map(id=>({accountId:String(id),text:state.variants[id]!=null?state.variants[id]:undefined,mediaCount:state.composeMedia.length}))});
   const box=document.getElementById('c_vres'); box.innerHTML=`<div style="margin:10px 0">${r.results.map(x=>`<div class="flex ac gap2" style="padding:6px 0;border-top:1px solid var(--line)"><span class="badge ${x.ok?'b-pos':'b-neg'}"><span class="dot"></span>${x.ok?'OK':'Blocked'}</span><span class="tsm">${esc(x.platform||'')} ${esc(x.handle||'')}</span></div>${(x.errors||[]).map(e=>`<div class="txs" style="color:var(--neg);padding-left:2px">✕ ${esc(e)}</div>`).join('')}${(x.warnings||[]).map(w=>`<div class="txs" style="color:var(--warn);padding-left:2px">⚠ ${esc(w)}</div>`).join('')}`).join('')}</div>`; }); }
 function newPost(){ state.editingId=null; state.composeText=''; state.variants={}; state.composeMedia=[]; state.composeTarget='all'; navigate('compose'); }
 // Upload a File/Blob to object storage via a presigned URL, return the attachable media ref.
@@ -683,7 +685,9 @@ async function uploadBlob(blob, filename, kind, transient=true){
   return {key:sign.key, url:URL.createObjectURL(blob), kind, id:asset&&asset.id};
 }
 async function onUploadMedia(input){ const f=input.files&&input.files[0]; if(!f)return; if(!/^image\//.test(f.type)){input.value='';return toast('Images only','Pick an image file.','warning');}
-  await guard(async()=>{ const webp=await compressImage(f); const name=(f.name||'upload').replace(/\.[^.]+$/,'')+'.webp'; const m=await uploadBlob(webp, name, 'image'); state.composeMedia.push(m); toast('Added','Image attached (optimized).','success'); render(); }); input.value=''; }
+  if(f.size>25*1024*1024){ input.value=''; return toast('That image is too large','Pick an image under 25 MB.','warning'); }
+  if(state.uploading){ input.value=''; return toast('Still uploading','Wait for the current image to finish.','info'); } state.uploading=true; toast('Uploading','Optimising and uploading your image…','info');
+  await guard(async()=>{ const webp=await compressImage(f); const name=(f.name||'upload').replace(/\.[^.]+$/,'')+'.webp'; const m=await uploadBlob(webp, name, 'image'); state.composeMedia.push(m); toast('Added','Image attached (optimized).','success'); render(); }); state.uploading=false; input.value=''; }
 async function composeGenImage(){ const el=document.getElementById('cm_prompt'); const p=(el&&el.value||'').trim(); if(!p)return toast('Describe it','Type what the image should show.','warning');
   await guard(async()=>{ const tier=imgTier(); toast('Generating',tier==='advanced'?'Creating with Nano Banana 2…':'Creating your image…','info');
     const r=await API.aiImage({prompt:p, tier}); const webp=await compressImage(r.url,1600,0.85); const m=await uploadBlob(webp,'ai-image.webp','image'); state.composeMedia.push(m); state.credits=await API.aiCredits(); toast('Added','AI image attached (optimized).','success'); render(); }); }
@@ -698,16 +702,19 @@ function editDraft(id){ const p=(state.posts||[]).find(x=>String(x.id)===String(
   navigate('compose'); toast('Editing draft','Make your changes and save.','info'); }
 function cancelEdit(){ state.editingId=null; state.composeText=''; state.variants={}; state.composeMedia=[]; state.composeTarget='all'; navigate('scheduled'); state.scheduledTab='drafts'; render(); }
 async function deleteDraft(id){ if(!confirm('Delete this draft? This cannot be undone.'))return; await guard(async()=>{ await API.deletePost(id); state.posts=(await API.posts()).map(mapPost); toast('Deleted','Draft removed.','success'); render(); }); }
-async function doPost(action){ if(!state.composeAccounts.length)return toast('Pick an account','','');
+async function doPost(action){ if(state.posting)return; if(!state.composeAccounts.length)return toast('Pick an account','Choose at least one connected account to post to.','warning');
+  if(action!=='draft'){ const empty=!(state.composeText||'').trim()&&!state.composeAccounts.some(id=>(state.variants[id]||'').trim())&&!state.composeMedia.length; if(empty) return toast('Nothing to post yet','Write some text or add an image first.','warning'); }
   if(action!=='draft'){ const cap=planCap(); if(cap>0){ const outs=[state.composeText||'',...state.composeAccounts.map(id=>state.variants[id]!=null?state.variants[id]:(state.composeText||''))]; const longest=outs.reduce((m,x)=>Math.max(m,(x||'').length),0); if(longest>cap)return toast('Over plan limit',`This post is ${longest} characters — your plan allows ${cap} characters per post. Shorten it or upgrade.`,'warning'); } }
   let iso=null;
-  if(action==='schedule'){ const d=document.getElementById('c_date').value,ti=document.getElementById('c_time').value||'09:00'; if(!d)return toast('Pick a date','Choose a date to schedule.','warning'); iso=new Date(`${d}T${ti}`).toISOString(); }
+  if(action==='schedule'){ const d=document.getElementById('c_date').value,ti=document.getElementById('c_time').value||'09:00'; if(!d)return toast('Pick a date','Choose a date to schedule.','warning'); const at=new Date(`${d}T${ti}`); if(isNaN(at.getTime()))return toast('Pick a date','That date and time couldn\'t be read.','warning'); if(at.getTime()<Date.now()+60000)return toast('That time has passed','Pick a time at least a minute from now, or publish now.','warning'); iso=at.toISOString(); }
   if(action==='draft'){ return executePost('draft', null); }
   // Publish / schedule: show a final review the user confirms before anything goes out.
   state.reviewAction=action; state.reviewSched=iso; state.modal='review'; renderModal();
 }
 function confirmPost(){ const a=state.reviewAction, iso=state.reviewSched; closeModal(); executePost(a, iso); }
-async function executePost(action, iso){
+async function executePost(action, iso){ if(state.posting)return; state.posting=true; document.querySelectorAll('[data-post-btn]').forEach(b=>{ b.disabled=true; });
+  try{ await executePostInner(action, iso); } finally { state.posting=false; document.querySelectorAll('[data-post-btn]').forEach(b=>{ b.disabled=false; }); } }
+async function executePostInner(action, iso){
   const dests=destList();
   if(action==='schedule' && iso) dests.forEach(x=>x.scheduledAt=iso);
   const editId=state.editingId;
@@ -790,7 +797,7 @@ async function linkImageToCompose(){ const s=state.aiSource; if(!s||!s.image||st
 async function rewriteAI(action){ if(!state.aiText)return; await guard(async()=>{ const map={short:'Rewrite this social post shorter while keeping the key message. Return only the post:',long:'Expand this social post with a bit more detail and a stronger hook. Return only the post:',improve:'Improve the clarity and impact of this social post. Return only the post:',tags:'Add 4-6 relevant hashtags to the end of this social post, keeping the rest unchanged. Return only the post:'}; const r=await API.aiText({prompt:`${map[action]||map.improve}\n\n${state.aiText}`,tier:'economy'}); state.aiText=r.text||state.aiText; state.credits=await API.aiCredits(); render(); }); }
 // Keeps any image already attached (e.g. from the image page), so AI text and an AI image can go out in one post.
 function sendToCompose(){ state.composeText=state.aiText; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
-function copyText(){ try{navigator.clipboard&&navigator.clipboard.writeText(state.aiText);}catch(e){} toast('Copied',''); }
+async function copyText(){ try{ await navigator.clipboard.writeText(state.aiText||''); toast('Copied','The text is on your clipboard.','success'); }catch(e){ toast("Couldn't copy",'Select the text and copy it yourself.','warning'); } }
 // ---------- bring-your-own AI key ----------
 const BYOK_META = {
   anthropic: { label:'Anthropic (Claude)', short:'Claude', ph:'sk-ant-...', where:'console.anthropic.com', caps:['text'] },
@@ -994,7 +1001,9 @@ async function loadMedia(){ const box=document.getElementById('media_body'); if(
       <div class="chips mt3" style="gap:6px"><button class="btn btn-secondary btn-sm" onclick="useLibraryItem('${m.id}')">Use in post</button><button class="btn btn-secondary btn-sm" onclick="deleteLibraryItem('${m.id}')">Delete</button></div></div>`).join('')}</div>`
     :comingSoon('folder','No saved images yet','Upload an image here to keep it for your next posts.')}`; }
 async function onLibraryUpload(input){ const f=input.files&&input.files[0]; if(!f)return; if(!/^image\//.test(f.type)){input.value='';return toast('Images only','Pick an image file.','warning');}
-  await guard(async()=>{ const webp=await compressImage(f); const name=(f.name||'upload').replace(/\.[^.]+$/,'')+'.webp'; await uploadBlob(webp, name, 'image', false); toast('Saved','Image added to your library.','success'); await loadMedia(); }); input.value=''; }
+  if(f.size>25*1024*1024){ input.value=''; return toast('That image is too large','Pick an image under 25 MB.','warning'); }
+  if(state.uploading){ input.value=''; return toast('Still uploading','Wait for the current image to finish.','info'); } state.uploading=true; toast('Uploading','Optimising and uploading your image…','info');
+  await guard(async()=>{ const webp=await compressImage(f); const name=(f.name||'upload').replace(/\.[^.]+$/,'')+'.webp'; await uploadBlob(webp, name, 'image', false); toast('Saved','Image added to your library.','success'); await loadMedia(); }); state.uploading=false; input.value=''; }
 function useLibraryItem(id){ const m=(state.library||[]).find(x=>x.id===id); if(!m)return; if(!state.composeMedia.some(x=>x.key===m.storageKey))state.composeMedia.push({key:m.storageKey,url:m.url,kind:m.kind,id:m.id}); navigate('compose'); toast('Added','Image attached to your post.','success'); }
 async function deleteLibraryItem(id){ if(!confirm('Delete this image from your library?'))return; await guard(async()=>{ await API.mediaDelete(id); toast('Deleted','Image removed from your library.','success'); await loadMedia(); }); }
 function Automations(){ return Topbar('Automations')+`<div class="content"><div class="wrap">${PageHead('Automations','Set a rule once and let SocioPost post for you.')}${comingSoon('refresh','In active development','RSS-to-social, recurring posts, evergreen recycling and approval workflows are being built.')}</div></div>`; }
@@ -1122,7 +1131,7 @@ async function renderAdminTraffic(box){ if(!box)return; box.innerHTML=comingSoon
     </div>`;
 }
 async function doGenCodes(){ await guard(async()=>{ const r=await API.adminGenCodes({tierKey:document.getElementById('adm_tier').value,count:Number(document.getElementById('adm_count').value)||1}); const g=document.getElementById('adm_gen'); if(g)g.textContent=`Generated ${r.created}. Sample: ${(r.sample||[]).join(', ')}`; loadAdmin(); }); }
-async function doRevokeCode(id){ await guard(async()=>{ await API.adminRevokeCode(id); toast('Revoked',''); loadAdmin(); }); }
+async function doRevokeCode(id){ if(!confirm('Revoke this code? Anyone who redeemed it loses lifetime access.'))return; await guard(async()=>{ await API.adminRevokeCode(id); toast('Code revoked','It can no longer be used.','success'); loadAdmin(); }); }
 
 // ---------- modals ----------
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&state.modal) closeModal(); });
@@ -1349,7 +1358,12 @@ async function start(){
   const gCode=q.get('google_login'), gErr=q.get('google_error');
   if(gCode||gErr){ try{ history.replaceState(null,'',location.pathname+location.hash); }catch(_){} }
   if(gCode){
-    try{ const r=await API.googleExchange(gCode); API.setToken(r.token); API.setWs(r.workspaces&&r.workspaces[0]?r.workspaces[0].id:''); await boot(); return; }
+    let intent=''; try{ intent=sessionStorage.getItem('sp_google_intent')||''; sessionStorage.removeItem('sp_google_intent'); }catch(_){}
+    const existing=q.get('existing')==='1';
+    try{ const r=await API.googleExchange(gCode); API.setToken(r.token); API.setWs(r.workspaces&&r.workspaces[0]?r.workspaces[0].id:''); await boot();
+      if(intent==='signup'&&existing) toast('You already have an account','This Google email already had a SocioPost account, so we signed you in to it.','info');
+      else if(!existing) toast('Welcome to SocioPost','Your account is ready.','success');
+      return; }
     catch(e){ if(API.isAuthed()){ loadGoogleStatus(); boot(); return; } await loadGoogleStatus(); renderAuth('login', esc(e.message)||GOOGLE_ERRORS.failed); return; }
   }
   // A password-reset link: check it before showing the form. Works signed in or out;
