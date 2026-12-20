@@ -2,7 +2,8 @@ import { prisma } from "../../lib/prisma";
 import { logger } from "../../lib/logger";
 import { sendEmail } from "../../lib/email";
 import { AppError } from "../../middleware/error";
-import { getCapture, paypalConfigured, refundCapture, type RefundResult } from "../../lib/paypal";
+import { getCapture, paypalConfigured, refundCapture } from "../../lib/paypal";
+import * as rzp from "../../lib/razorpay";
 import { fmtMoney } from "./fulfil";
 
 // SocioPost's refund promise: any paid plan payment, and any lifetime deal bought
@@ -68,7 +69,7 @@ export function refundDecision(p: PurchaseLike, opts: { now: Date; existing?: Re
   // A retry of a refund that failed at PayPal counts from when it was first asked for.
   const askedAt = opts.existing?.status === "failed" ? opts.existing.createdAt : opts.now;
   if (askedAt.getTime() > deadline.getTime()) return no("too_late");
-  if (p.provider !== "paypal") return no("paid_another_way");
+  if (p.provider !== "paypal" && p.provider !== "razorpay") return no("paid_another_way");
   return { eligible: true, deadline };
 }
 
@@ -369,8 +370,10 @@ export async function requestRefund(user: RefundUser, ref: string, opts: { now?:
   const mine = accountRefund && (t.kind === "plan" ? accountRefund.purchaseId === t.id : accountRefund.codeId === t.id);
   const d = refundDecision(t.decisionInput, { now, existing: t.existing, accountUsed: !!accountRefund && !mine });
   if (!d.eligible) throw new AppError(409, REASON_TEXT[d.reason!]);
-  if (!paypalConfigured()) throw new AppError(503, "Refunds aren't available right now. Use \"Talk to a person\" and the team will help.");
-  const captureId = t.decisionInput.providerRef!;
+  const provider = t.decisionInput.provider === "razorpay" ? "razorpay" : "paypal";
+  if (provider === "paypal" ? !paypalConfigured() : !rzp.razorpayConfigured()) throw new AppError(503, "Refunds aren't available right now. Use \"Talk to a person\" and the team will help.");
+  const payRef = t.decisionInput.providerRef!;
+  const PROVIDER = provider === "razorpay" ? "Razorpay" : "PayPal";
   const recorded = t.decisionInput.amount;
 
   // Claim the refund first. The unique keys make a second click, a second tab or
@@ -386,7 +389,7 @@ export async function requestRefund(user: RefundUser, ref: string, opts: { now?:
         data: {
           ...(t.kind === "plan" ? { purchaseId: t.id } : { codeId: t.id }),
           kind: t.kind, workspaceId: t.workspaceId, userId: user.id, email: user.email, accountKey: user.id,
-          amount: 0, currency: t.currency, provider: "paypal", requestId: t.requestId, status: "pending", planKey: t.planKey,
+          amount: 0, currency: t.currency, provider, requestId: t.requestId, status: "pending", planKey: t.planKey,
         },
       });
       refundId = created.id;
@@ -402,33 +405,60 @@ export async function requestRefund(user: RefundUser, ref: string, opts: { now?:
     if (opts.onFail) await opts.onFail({ email: user.email, userId: user.id, item: t.item, amountLabel: fmtMoney(recorded, t.currency), problem }).catch(() => {});
     throw new AppError(502, buyerMsg);
   };
-  const TEAM = "PayPal didn't take the refund just now, so I've passed it to the SocioPost team. They'll finish it and reply to your account email.";
+  const TEAM = `${PROVIDER} didn't take the refund just now, so I've passed it to the SocioPost team. They'll finish it and reply to your account email.`;
 
-  // What PayPal really charged for this payment, and whether any of it went back already.
+  // What the provider really charged for this payment, and whether any of it went back already.
   let amount = 0;
   let currency = t.currency;
-  try {
-    const cap = await getCapture(captureId);
-    if (cap.ok && (cap.status === "REFUNDED" || cap.status === "PARTIALLY_REFUNDED")) {
-      await prisma.refund.update({ where: { id: refundId }, data: { status: "failed", error: `PayPal shows this capture as ${cap.status} already` } });
-      throw new AppError(409, REASON_TEXT.already_refunded);
+  let res: { ok: boolean; status: string; refundId?: string; issue?: string; error?: string };
+  if (provider === "paypal") {
+    const captureId = payRef;
+    try {
+      const cap = await getCapture(captureId);
+      if (cap.ok && (cap.status === "REFUNDED" || cap.status === "PARTIALLY_REFUNDED")) {
+        await prisma.refund.update({ where: { id: refundId }, data: { status: "failed", error: `PayPal shows this capture as ${cap.status} already` } });
+        throw new AppError(409, REASON_TEXT.already_refunded);
+      }
+      if (!cap.ok || cap.status !== "COMPLETED") return await fail(`capture lookup: ${cap.status}`, TEAM);
+      amount = refundAmount(recorded, cap.amountMinor);
+      currency = cap.currency || currency;
+    } catch (e: any) {
+      if (e instanceof AppError) throw e;
+      return await fail(`capture lookup error: ${e?.message || e}`, TEAM);
     }
-    if (!cap.ok || cap.status !== "COMPLETED") return await fail(`capture lookup: ${cap.status}`, TEAM);
-    amount = refundAmount(recorded, cap.amountMinor);
-    currency = cap.currency || currency;
-  } catch (e: any) {
-    if (e instanceof AppError) throw e;
-    return await fail(`capture lookup error: ${e?.message || e}`, TEAM);
+    if (!(amount > 0)) return await fail("nothing captured to refund", TEAM);
+    try {
+      res = await refundCapture(captureId, amount, currency, t.requestId, `SocioPost ${REFUND_DAYS}-day refund`);
+    } catch (e: any) {
+      return await fail(`refund call error: ${e?.message || e}`, TEAM);
+    }
+  } else {
+    let paymentId = payRef;
+    try {
+      // Older records kept the order id; find the order's captured payment.
+      const pay = payRef.startsWith("order_") ? await rzp.capturedPaymentOfOrder(payRef) : await rzp.getPayment(payRef);
+      if (pay && (pay.amount_refunded > 0 || pay.status === "refunded")) {
+        await prisma.refund.update({ where: { id: refundId }, data: { status: "failed", error: "Razorpay shows this payment as refunded already" } });
+        throw new AppError(409, REASON_TEXT.already_refunded);
+      }
+      if (!pay || pay.status !== "captured") return await fail(`payment lookup: ${pay?.status || "not found"}`, TEAM);
+      paymentId = pay.id;
+      amount = refundAmount(recorded, pay.amount);
+      currency = pay.currency || currency;
+    } catch (e: any) {
+      if (e instanceof AppError) throw e;
+      return await fail(`payment lookup error: ${e?.message || e}`, TEAM);
+    }
+    if (!(amount > 0)) return await fail("nothing captured to refund", TEAM);
+    try {
+      const r = await rzp.refundPayment(paymentId, amount, t.requestId, { reason: `SocioPost ${REFUND_DAYS}-day refund`, ref: t.ref });
+      // Razorpay: "processed" = done; "pending" = on its way.
+      res = { ok: r.ok, status: r.status === "processed" ? "COMPLETED" : r.status, refundId: r.refundId, error: r.error };
+    } catch (e: any) {
+      return await fail(`refund call error: ${e?.message || e}`, TEAM);
+    }
   }
-  if (!(amount > 0)) return await fail("nothing captured to refund", TEAM);
-
-  let res: RefundResult;
-  try {
-    res = await refundCapture(captureId, amount, currency, t.requestId, `SocioPost ${REFUND_DAYS}-day refund`);
-  } catch (e: any) {
-    return await fail(`refund call error: ${e?.message || e}`, TEAM);
-  }
-  if (!res.ok) return await fail(`PayPal refused: ${res.status}${res.issue ? ` (${res.issue})` : ""}`, TEAM);
+  if (!res.ok) return await fail(`${PROVIDER} refused: ${res.status}${res.issue ? ` (${res.issue})` : ""}${res.error ? ` (${res.error})` : ""}`, TEAM);
 
   const status: "completed" | "pending" = res.status === "COMPLETED" ? "completed" : "pending";
   let movedToFree = false;
@@ -468,14 +498,23 @@ export async function requestRefund(user: RefundUser, ref: string, opts: { now?:
   await sendEmail(
     user.email,
     `Your SocioPost refund of ${amountLabel}`,
-    `Hi,\n\nWe've refunded ${amountLabel} for your ${t.item} to the PayPal account or card it was paid with. PayPal usually shows it within a few days; a card can take up to 10 business days.\n\n${after ? after + "\n\n" : ""}Reference: ${res.refundId || t.requestId}\n\nThe SocioPost team`,
+    (provider === "razorpay"
+      ? `Hi,\n\nWe've refunded ${amountLabel} for your ${t.item} to the UPI account, card or bank account it was paid with, through Razorpay. It usually arrives within 5 to 7 business days.`
+      : `Hi,\n\nWe've refunded ${amountLabel} for your ${t.item} to the PayPal account or card it was paid with. PayPal usually shows it within a few days; a card can take up to 10 business days.`)
+      + `\n\n${after ? after + "\n\n" : ""}Reference: ${res.refundId || t.requestId}\n\nThe SocioPost team`,
   ).catch((e: any) => logger.warn({ err: e?.message }, "refund email failed (refund itself went through)"));
 
   return { ok: true, status, amount, currency, amountLabel, item: t.item, kind: t.kind, movedToFree };
 }
 
-/** Called from the PayPal webhook: a refund PayPal reported as PENDING has now completed. */
+/** Called from a provider webhook: a refund reported as pending has now completed. */
 export async function markRefundCompleted(providerRefundId: string): Promise<void> {
   if (!providerRefundId) return;
   await prisma.refund.updateMany({ where: { providerRefundId, status: "pending" }, data: { status: "completed" } });
+}
+
+/** Called from the Razorpay webhook: a refund Razorpay reported as pending has failed after all. */
+export async function markRefundFailed(providerRefundId: string, error: string): Promise<void> {
+  if (!providerRefundId) return;
+  await prisma.refund.updateMany({ where: { providerRefundId, status: "pending" }, data: { status: "failed", error } });
 }

@@ -93,7 +93,7 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
 }
 
 /** Apply an add-on bundle: top up credits and bump entitlement extras. */
-export async function applyAddon(workspaceId: string, bundleKey: string, providerRef: string, provider: string): Promise<boolean> {
+export async function applyAddon(workspaceId: string, bundleKey: string, providerRef: string, provider: string, paid?: { amount: number; currency: string }): Promise<boolean> {
   const bundle = await prisma.addOnBundle.findUnique({ where: { key: bundleKey } });
   if (!bundle) throw new AppError(404, "Unknown bundle");
   if (await alreadyApplied(providerRef)) return false;
@@ -115,7 +115,7 @@ export async function applyAddon(workspaceId: string, bundleKey: string, provide
     "grant",
     `addon:${bundleKey}`,
   );
-  await prisma.purchase.create({ data: { workspaceId, bundleId: bundle.id, kind: "addon_one_time", amount: bundle.price, provider, providerRef, status: "active" } });
+  await prisma.purchase.create({ data: { workspaceId, bundleId: bundle.id, kind: "addon_one_time", amount: paid && paid.amount > 0 ? paid.amount : bundle.price, currency: paid && paid.amount > 0 ? paid.currency : null, provider, providerRef, status: "active" } });
   return true;
 }
 

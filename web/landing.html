@@ -234,6 +234,7 @@
     <p id="pricingSub">Start free and upgrade when you outgrow it. Every plan includes every network that's live, and every paid plan and lifetime deal comes with a 7-day refund, no questions asked. Monthly and yearly plans are paid with PayPal and renew automatically, cancel anytime.</p>
   </div>
   <div style="display:flex;justify-content:center;margin-bottom:26px"><div class="seg" id="billSeg"></div></div>
+  <p id="regionNote" class="muted3" style="font-size:12.5px;text-align:center;margin:-12px 0 18px;display:none"></p>
   <div class="price-grid plans" id="tiers"><p class="muted3">Loading plans…</p></div>
 
   <div class="sec-head" style="margin:50px 0 20px"><h2 style="font-size:24px">Or pay once with a lifetime deal</h2><p>Pay once and keep your plan for good, with a set number of posts each month and a monthly allowance of our AI for writing them. Connect your own Claude, ChatGPT or Gemini key for unlimited writing once it runs out, and your own ChatGPT or Gemini key for unlimited images.</p></div>
@@ -486,6 +487,23 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   const LTD_CAPTIONS = ['Pay once for monthly posts and AI writing', 'More accounts and brands for a growing business', 'Room for clients and a small team'];
   const num = n => Number(n||0).toLocaleString();
   const money = cents => '$' + (cents/100).toLocaleString(undefined,{maximumFractionDigits:0});
+  const inr = paise => '₹' + Math.round((paise||0)/100).toLocaleString('en-IN');
+  // Buyers in India see rupee prices and pay with Razorpay (UPI, Indian cards,
+  // netbanking); everyone else pays with PayPal. India is guessed from the time
+  // zone, and the visitor can switch. Shown only once Razorpay is set up.
+  const rzpReady = () => !!(PAYMENTS_ON && CONFIG.razorpayEnabled && CONFIG.razorpayCurrency === 'INR');
+  function inINR(){ if(!rzpReady()) return false; let v=null; try{ v=localStorage.getItem('sp_pay_region'); }catch(_){}
+    if(v) return v==='in'; try{ const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''; return tz==='Asia/Kolkata'||tz==='Asia/Calcutta'; }catch(_){ return false; } }
+  function setRegion(r){ try{ localStorage.setItem('sp_pay_region', r); }catch(_){} renderRegion(); renderPlans(); renderLtds(); }
+  window.setRegion = setRegion;
+  function renderRegion(){
+    const el = document.getElementById('regionNote'); if(!el) return;
+    if(!rzpReady()){ el.style.display='none'; return; }
+    el.style.display='block';
+    el.innerHTML = inINR()
+      ? `Prices in rupees for India, paid with UPI, a card or netbanking. <a href="#pricing" onclick="setRegion('intl')" style="text-decoration:underline">See US dollar prices</a>`
+      : `Paying from India? <a href="#pricing" onclick="setRegion('in')" style="text-decoration:underline">See prices in rupees and pay with UPI</a>`;
+  }
   const UNLIMITED = 100000;
   // One AI post ~ 2,000 input tokens (economy + premium allowances combined).
   // One AI post ~ 2,000 input + 800 output tokens; whichever allowance runs out first sets the count.
@@ -506,8 +524,9 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     const free = p.key === 'free';
     const feat = p.key === POPULAR;
     const annual = BILLING === 'annual' && p.annualPrice > 0;
-    const amt = custom ? 'Custom' : free ? '$0' : annual ? money(Math.round(p.annualPrice/12)) : money(p.monthlyPrice);
-    const sub = custom ? '' : free ? 'forever' : annual ? '/mo billed yearly' : '/mo';
+    const india = inINR() && !custom && !free && p.monthlyPriceInr;
+    const amt = custom ? 'Custom' : free ? (inINR()?'₹0':'$0') : india ? (annual ? inr(p.annualPriceInr) : inr(p.monthlyPriceInr)) : annual ? money(Math.round(p.annualPrice/12)) : money(p.monthlyPrice);
+    const sub = custom ? '' : free ? 'forever' : india ? (annual ? '/year' : '/mo') : annual ? '/mo billed yearly' : '/mo';
     const cta = free
       ? `<a class="btn btn-secondary btn-full" href="/app?mode=signup">Start free</a>`
       : custom
@@ -530,14 +549,14 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <li>${ic('check')} ${p.maxUsers>=1000?'Unlimited seats':plural(p.maxUsers,'seat')} · ${gb(p.storageMb)} storage</li>`}
       </ul>
       ${cta}
-      ${!free&&!custom&&PAYMENTS_ON?`<div class="muted3" style="font-size:12px;text-align:center;margin-top:8px">Renews automatically, cancel anytime</div>`:''}
+      ${!free&&!custom&&PAYMENTS_ON?`<div class="muted3" style="font-size:12px;text-align:center;margin-top:8px">${india?`Pays for 1 ${annual?'year':'month'}, no automatic charges`:'Renews automatically, cancel anytime'}</div>`:''}
     </div>`;
   }
   function ltdCard(t,i){
     const feat = i === 1;
     return `<div class="price ${feat?'feat-plan':''}">
       <div class="price-name">${(t.name||'').replace(/^LTD /,'')} — Lifetime${feat?`<span class="badge b-accent"><span class="dot"></span>Popular</span>`:''}</div>
-      <div class="price-amt">${money(t.oneTimePrice)}<small> once</small></div>
+      <div class="price-amt">${inINR()&&t.oneTimePriceInr?inr(t.oneTimePriceInr):money(t.oneTimePrice)}<small> once</small></div>
       <div class="price-desc">${LTD_CAPTIONS[i]||''}</div>
       <ul>
         <li>${ic('check')} ${plural(t.maxAccounts,'account')}${t.maxAccountsPerPost&&t.maxAccountsPerPost<t.maxAccounts?', '+t.maxAccountsPerPost+' per post':''} · ${plural(t.maxWorkspaces,'brand')}</li>
@@ -561,7 +580,9 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     el.innerHTML = PRICING.ltds.length ? PRICING.ltds.map(ltdCard).join('') : '<p class="muted3">Lifetime deals open soon. Join the waitlist below.</p>';
     const note = document.getElementById('payNote');
     note.style.display = PAYMENTS_ON && PRICING.ltds.length ? 'block' : 'none';
-    if(CONFIG.razorpayEnabled) note.textContent = 'Pay once with PayPal, a card, or UPI in India. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code". Full refund within 7 days, no questions asked.';
+    if(rzpReady()) note.textContent = inINR()
+      ? 'Pay once in rupees with UPI, a card or netbanking through Razorpay. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code". Full refund within 7 days, no questions asked.'
+      : 'Pay once with PayPal or a card. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code". Full refund within 7 days, no questions asked.';
   }
   // Once SocioPost is open (payments switched on), the main buttons lead to sign-up
   // instead of the waitlist, and the "launching soon" wording goes.
@@ -581,7 +602,8 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       PRICING.plans = (data.plans||[]).filter(p=>p.active!==false);
       PRICING.ltds = data.ltds||[];
     }catch(e){ /* leave empty; the render shows a fallback */ }
-    renderSeg(); renderPlans(); renderLtds();
+    if(rzpReady()) document.getElementById('pricingSub').textContent = "Start free and upgrade when you outgrow it. Every plan includes every network that's live, and every paid plan and lifetime deal comes with a 7-day refund, no questions asked. In India, pay in rupees with UPI through Razorpay, one month or year at a time. Elsewhere, pay with PayPal and plans renew automatically, cancel anytime.";
+    renderSeg(); renderRegion(); renderPlans(); renderLtds();
   }
   loadPricing();
 
@@ -607,6 +629,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         <div id="pmPaypal" class="pm-wallets"></div>
         <div id="pmGpay" class="pm-wallets"></div>
         <div id="pmMsg" class="pm-msg"></div>
+        <div id="pmSwitch" style="font-size:12px;color:var(--ink-3);text-align:center;margin-top:6px"></div>
         <div class="pm-trust">🔒 Payments are processed securely. We never see your card details.</div>
       </div>`;
     document.body.appendChild(m);
@@ -617,25 +640,39 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
 
   async function preorder(tier, name, price){
     if(!PAYMENTS_ON){ location.hash = '#waitlist'; const m=document.getElementById('wlMsg'); if(m){ m.className='msg'; m.textContent="Lifetime deals aren't open yet. Join the waitlist and we'll email you."; } return; }
+    const tierRow = PRICING.ltds.find(t => t.key === tier) || {};
+    const keepEmail = PAY_CTX && PAY_CTX.tier === tier && document.getElementById('pmEmail') ? document.getElementById('pmEmail').value : '';
     PAY_CTX = { tier, name, price };
     const m = payModalEl();
+    const india = inINR() && !!tierRow.oneTimePriceInr;
     document.getElementById('pmTitle').textContent = `${name} — Lifetime`;
-    document.getElementById('pmAmt').textContent = '$' + (price/100).toLocaleString(undefined,{maximumFractionDigits:2}) + ' · one-time';
+    document.getElementById('pmAmt').textContent = (india ? inr(tierRow.oneTimePriceInr) : '$' + (price/100).toLocaleString(undefined,{maximumFractionDigits:2})) + ' · one-time';
     document.getElementById('pmMsg').textContent = '';
-    document.getElementById('pmEmail').value = '';
+    document.getElementById('pmEmail').value = keepEmail;
     m.classList.add('on');
     setTimeout(()=>document.getElementById('pmEmail').focus(), 50);
 
-    // Razorpay button (India / cards / UPI / Google Pay inside its modal)
+    // India: Razorpay only (UPI, Indian cards, netbanking), in rupees.
     const rzpBtn = document.getElementById('pmRzp');
-    rzpBtn.style.display = (CONFIG.razorpayEnabled && window.Razorpay) ? 'block' : 'none';
+    rzpBtn.style.display = india ? 'block' : 'none';
+    rzpBtn.disabled = false;
+    rzpBtn.textContent = india ? `Pay ${inr(tierRow.oneTimePriceInr)} with UPI, card or netbanking` : '';
     rzpBtn.onclick = payRazorpay;
-
-    // PayPal + Google Pay (global)
-    const avail = window.SocioPay ? await window.SocioPay.available() : {paypal:false};
-    document.getElementById('pmOr').style.display = (avail.paypal && rzpBtn.style.display!=='none') ? 'flex' : 'none';
+    const sw = document.getElementById('pmSwitch');
+    const again = (r) => `setRegion('${r}');preorder(PAY_CTX.tier,PAY_CTX.name,PAY_CTX.price)`;
+    sw.innerHTML = india
+      ? `Not paying from India? <a href="javascript:void 0" onclick="${again('intl')}" style="text-decoration:underline">Pay in US dollars with PayPal</a>`
+      : rzpReady() && tierRow.oneTimePriceInr ? `Paying from India? <a href="javascript:void 0" onclick="${again('in')}" style="text-decoration:underline">Pay ${inr(tierRow.oneTimePriceInr)} with UPI instead</a>` : '';
+    document.getElementById('pmOr').style.display = 'none';
     const ppWrap = document.getElementById('pmPaypal'), gpWrap = document.getElementById('pmGpay');
     ppWrap.innerHTML = ''; gpWrap.innerHTML = '';
+    if(india){
+      if(!window.Razorpay){ rzpBtn.style.display='none'; showPayMsg("Razorpay couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.", true); }
+      return;
+    }
+
+    // Everyone else: PayPal + Google Pay.
+    const avail = window.SocioPay ? await window.SocioPay.available() : {paypal:false};
     if(avail.paypal){
       const value = (price/100).toFixed(2), currency = CONFIG.paypalCurrency || 'USD';
       const common = {
@@ -666,8 +703,8 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       };
       const shown = await window.SocioPay.renderPayPal(ppWrap, common);
       window.SocioPay.renderGooglePay(gpWrap, common);
-      if(!shown && rzpBtn.style.display==='none') showPayMsg("PayPal couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.", true);
-    } else if(rzpBtn.style.display==='none'){
+      if(!shown) showPayMsg("PayPal couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.", true);
+    } else {
       showPayMsg("Checkout isn't available right now. Please contact us and we'll sort it out.", true);
     }
   }
@@ -676,21 +713,35 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     const email = document.getElementById('pmEmail').value.trim();
     if(!emailOk(email)){ showPayMsg('Please enter a valid email first.', true); return; }
     PAY_CTX.email = email;
+    const btn = document.getElementById('pmRzp'); btn.disabled = true;
     showPayMsg('Starting checkout…');
     try{
       const res = await fetch('/api/public/preorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email, tier:PAY_CTX.tier, company_site:hp()})});
       const r = await res.json();
-      if(r.disabled){ showPayMsg(r.message || "Pre-orders aren't open yet.", true); return; }
-      if(r.simulated){ showPayMsg('Checkout is in test mode (no live Razorpay keys yet).', true); return; }
-      if(r.provider==='razorpay' && r.orderId && window.Razorpay){
-        showPayMsg('');
-        new window.Razorpay({
-          key:r.keyId, order_id:r.orderId, amount:r.amount, currency:r.currency,
-          name:'SocioPost', description:r.name, prefill:{email},
-          handler:()=>paySuccess()
-        }).open();
-      } else showPayMsg("Couldn't start checkout. Please try PayPal instead.", true);
-    }catch(e){ showPayMsg('Something went wrong. Please try another method.', true); }
+      if(r.disabled){ btn.disabled=false; showPayMsg(r.message || "Pre-orders aren't open yet.", true); return; }
+      if(!(r.provider==='razorpay' && r.orderId && window.Razorpay)){ btn.disabled=false; showPayMsg(r.error || "Couldn't start checkout. Please try again.", true); return; }
+      showPayMsg('');
+      new window.Razorpay({
+        key:r.keyId, order_id:r.orderId, amount:r.amount, currency:r.currency,
+        name:'SocioPost', description:r.name, prefill:{email}, theme:{color:'#1f45ff'},
+        handler:(resp)=>confirmRazorpay(resp),
+        modal:{ ondismiss:()=>{ btn.disabled=false; showPayMsg("Payment cancelled. You haven't been charged."); } },
+      }).open();
+    }catch(e){ btn.disabled=false; showPayMsg('Something went wrong. Please try again.', true); }
+  }
+  // The server checks the payment with Razorpay, then mints and emails the code.
+  async function confirmRazorpay(resp){
+    showPayMsg('Confirming payment…');
+    const body = JSON.stringify({ orderId:resp.razorpay_order_id, paymentId:resp.razorpay_payment_id, signature:resp.razorpay_signature });
+    for(let i=0;i<5;i++){
+      let r = {};
+      try{ const res = await fetch('/api/public/razorpay/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body}); r = await res.json().catch(()=>({})); }
+      catch(_){ return showPayMsg('We could not reach the server to confirm your payment. If Razorpay shows it as paid, your code will be emailed to you.', true); }
+      if(r.ok) return paySuccess(r);
+      if(!r.pending) return showPayMsg(r.error || 'Payment could not be confirmed. If you were charged, your code will be emailed to you.', true);
+      await new Promise(res=>setTimeout(res,3000));
+    }
+    showPayMsg('Razorpay is still confirming your payment. Your lifetime code is emailed as soon as it does.');
   }
 
   function showPayMsg(t, err){ const el=document.getElementById('pmMsg'); if(!el) return; el.textContent=t||''; el.style.color = err ? 'var(--neg)' : 'var(--ink-3)'; }

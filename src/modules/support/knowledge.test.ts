@@ -77,7 +77,7 @@ describe("formatNetworks", () => {
 describe("staticFacts", () => {
   it("says payments aren't open when they aren't", () => {
     expect(staticFacts(site)).toContain("Payments are not open yet");
-    expect(staticFacts({ ...site, paymentsEnabled: true, upiEnabled: true })).toContain("PayPal or a card, or UPI in India");
+    expect(staticFacts({ ...site, paymentsEnabled: true, upiEnabled: true })).toContain("Buyers in India can instead pay in rupees with Razorpay");
   });
   it("is honest about features still being built and about X", () => {
     const t = staticFacts(site);
@@ -131,7 +131,7 @@ describe("common questions", () => {
     ["How much is the Growth plan?", ["Growth: $39/month", "2 months free"]],
     ["Is there a free plan?", ["Free: $0 forever", "no scheduling"]],
     ["Do you have a lifetime deal?", ["Starter lifetime: $139 once", "Redeem a code"]],
-    ["Can I pay with UPI?", ["UPI in India"]],
+    ["Can I pay with UPI?", ["pay in rupees with Razorpay (UPI", "does not renew by itself"]],
     ["Can I post to Instagram?", ["Instagram", "Coming soon", "Meta approves SocioPost"]],
     ["How do I connect Bluesky?", ["App Passwords"]],
     ["Do you provide X/Twitter access?", ["SocioPost does not provide X access", "developer.x.com"]],

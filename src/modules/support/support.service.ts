@@ -1,5 +1,6 @@
 import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
+import { razorpayLive } from "../../lib/razorpay";
 import { logger } from "../../lib/logger";
 import { sendEmail } from "../../lib/email";
 import { legalDetails } from "../../lib/legal";
@@ -64,7 +65,7 @@ export async function getKnowledge(): Promise<string> {
       legalName: legal.operator,
       country: legal.country,
       paymentsEnabled: process.env.PAYMENTS_ENABLED === "true",
-      upiEnabled: !!process.env.RAZORPAY_KEY_ID,
+      upiEnabled: razorpayLive(),
     },
     plans: plans as any,
     ltds: ltds as any,

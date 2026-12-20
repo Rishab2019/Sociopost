@@ -53,11 +53,49 @@ adminRouter.get("/refunds", async (_req, res) => {
     status: r.status,
     error: r.error,
     movedToFree: r.movedToFree,
+    provider: r.provider,
     paypalCapture: r.purchase?.providerRef || r.code?.providerRef || null,
     lifetimeCode: r.code?.code || null,
     paypalRefund: r.providerRefundId,
     createdAt: r.createdAt,
   })));
+});
+
+// ---- Payments: plan and add-on payments plus lifetime deals sold on the site ----
+// Shows which provider took each one (PayPal worldwide, Razorpay in India) and
+// the currency it was charged in.
+adminRouter.get("/payments", async (_req, res) => {
+  const [purchases, codes, plans] = await Promise.all([
+    prisma.purchase.findMany({ where: { provider: { in: ["paypal", "razorpay"] } }, orderBy: { createdAt: "desc" }, take: 300, include: { workspace: { select: { name: true } }, bundle: { select: { name: true } }, refund: { select: { status: true } } } }),
+    prisma.appSumoCode.findMany({ where: { providerRef: { not: null } }, orderBy: { paidAt: "desc" }, take: 200, include: { ltdTier: { select: { name: true } }, refund: { select: { status: true } } } }),
+    prisma.plan.findMany({ select: { key: true, name: true } }),
+  ]);
+  const planName = new Map<string, string>(plans.map((p: { key: string; name: string }) => [p.key, p.name]));
+  const rows = [
+    ...purchases.map((p: any) => ({
+      id: p.id,
+      when: p.createdAt,
+      who: p.workspace?.name || "",
+      item: p.kind === "subscription" ? `${planName.get(p.planKey || "") || p.planKey || "Plan"} (${p.interval === "annual" ? "yearly" : "monthly"})` : `${p.bundle?.name || "Add-on"} (add-on)`,
+      provider: p.provider,
+      amount: p.amount,
+      currency: p.currency || "USD",
+      reference: p.providerRef,
+      status: p.refund && p.refund.status !== "failed" ? "refunded" : p.status,
+    })),
+    ...codes.map((c: any) => ({
+      id: c.id,
+      when: c.paidAt || c.createdAt,
+      who: c.buyerEmail || "",
+      item: `${c.ltdTier?.name || "Lifetime"} (lifetime)`,
+      provider: c.provider || "",
+      amount: c.amount || 0,
+      currency: c.currency || "USD",
+      reference: c.providerRef,
+      status: c.refund && c.refund.status !== "failed" ? "refunded" : c.status,
+    })),
+  ].sort((a, b) => new Date(b.when).getTime() - new Date(a.when).getTime());
+  res.json(rows.slice(0, 300));
 });
 
 adminRouter.get("/waitlist", async (_req, res) => {

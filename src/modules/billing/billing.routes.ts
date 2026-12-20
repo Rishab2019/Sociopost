@@ -1,6 +1,5 @@
 import express, { Router, type Request, type Response } from "express";
 const raw = express.raw;
-import crypto from "node:crypto";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
@@ -8,7 +7,9 @@ import { validate } from "../../middleware/validate";
 import { strictLimiter } from "../../middleware/rateLimit";
 import { logger } from "../../lib/logger";
 import { captureFailure, fulfilOnce, fulfilPayPalCapture, grantFromNotes } from "./fulfil";
-import { markRefundCompleted } from "./refund";
+import { markRefundCompleted, markRefundFailed } from "./refund";
+import * as rzp from "../../lib/razorpay";
+import { assertCanBuyPlan, confirmedFromWebhook, fulfilRazorpay } from "./razorpayFlow";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture, verifyWebhook as ppVerify } from "../../lib/paypal";
 import { AppError } from "../../middleware/error";
 import { billingStatus, cancelAutoRenew, confirmSubscription, handleSubscriptionEvent, paymentHistory, startSubscription } from "./subscriptions";
@@ -28,8 +29,6 @@ const checkoutSchema = z.object({
   interval: z.enum(["monthly", "annual"]).default("monthly"),
 });
 
-const RZP_CURRENCY = process.env.RAZORPAY_CURRENCY || "USD";
-
 // Resolve the price (in minor units, e.g. cents/paise) for the requested item.
 async function resolveAmount(kind: string, key: string, interval: string): Promise<{ amount: number; name: string }> {
   if (kind === "subscription") {
@@ -42,77 +41,97 @@ async function resolveAmount(kind: string, key: string, interval: string): Promi
   return { amount: bundle.price, name: bundle.name };
 }
 
-// Create a Razorpay Order. Without keys, returns a simulated URL so the flow is
-// demonstrable; with keys, returns the order so the client can open Checkout.
 // Master kill-switch: payments are OFF unless PAYMENTS_ENABLED="true".
 // Blocks real AND test/UAT checkout at the server, so nothing can be charged
 // while the product is still being built.
 const paymentsEnabled = () => process.env.PAYMENTS_ENABLED === "true";
 
+// ================= Razorpay (India: UPI, Indian cards, netbanking) =================
+// One payment pays for one month or year of a plan (or one add-on pack). The
+// price is the plan's USD price converted to rupees (see lib/razorpay.ts), worked
+// out here on the server; the browser never sends an amount.
 billingRouter.post("/checkout", strictLimiter, validate(checkoutSchema), async (req, res) => {
   if (!paymentsEnabled()) return res.status(503).json({ disabled: true, error: "Payments are temporarily disabled while we finish building SocioPost." });
+  if (!rzp.razorpayConfigured()) return res.status(503).json({ error: "Paying in rupees isn't available right now. Please pay with PayPal." });
   const b = req.body as z.infer<typeof checkoutSchema>;
   const key = b.kind === "subscription" ? b.planKey : b.bundleKey;
   if (!key) return res.status(422).json({ error: "planKey or bundleKey required" });
-
-  const { amount, name } = await resolveAmount(b.kind, key, b.interval);
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-
-  // Notes ride with the order and come back on the webhook — that's how the
-  // webhook knows which workspace/item to grant. (No entitlement is granted here.)
+  let usd: number;
+  let name: string;
+  try {
+    if (b.kind === "subscription") {
+      if (!ownerOnly(req, res)) return;
+      ({ amountUsd: usd, name } = await assertCanBuyPlan(req.workspaceId!, key, b.interval));
+    } else {
+      ({ amount: usd, name } = await resolveAmount(b.kind, key, b.interval));
+    }
+  } catch (e: any) {
+    if (e instanceof AppError) return res.status(e.status).json({ error: e.message });
+    return res.status(404).json({ error: e?.message || "Unknown item" });
+  }
+  const { amount, currency } = rzp.chargeAmount(usd);
+  // Notes ride with the order and come back on the webhook: that's how SocioPost
+  // knows which workspace and item to grant. (Nothing is granted here.)
   const notes = { workspaceId: req.workspaceId!, kind: b.kind, key, interval: b.interval };
-
-  if (!keyId || !keySecret) {
-    return res.json({ simulated: true, provider: "razorpay", amount, currency: RZP_CURRENCY, name, checkoutUrl: `${process.env.APP_URL || "http://localhost:4000"}/?checkout=simulated&kind=${b.kind}&key=${key}`, note: "RAZORPAY_KEY_ID/SECRET not set — entitlement is granted only by the webhook in production." });
+  try {
+    const order = await rzp.createOrder({ amount, currency, receipt: `w_${Date.now()}`, notes });
+    // keyId is publishable (goes to the browser); the secret never leaves the server.
+    res.json({ provider: "razorpay", orderId: order.id, keyId: process.env.RAZORPAY_KEY_ID, amount: order.amount, currency: order.currency, name: `SocioPost ${name}` });
+  } catch {
+    res.status(502).json({ error: "Couldn't start the Razorpay checkout. Please try again." });
   }
+});
 
-  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-  const resp = await fetch("https://api.razorpay.com/v1/orders", {
-    method: "POST",
-    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ amount, currency: RZP_CURRENCY, receipt: `w_${req.workspaceId}_${Date.now()}`, notes }),
-  });
-  if (!resp.ok) {
-    const text = await resp.text();
-    logger.warn({ status: resp.status, text }, "razorpay order create failed");
-    return res.status(502).json({ error: "Could not create payment order" });
-  }
-  const order = (await resp.json()) as { id: string; amount: number; currency: string };
-  // keyId is publishable (goes to the browser); the secret never leaves the server.
-  res.json({ provider: "razorpay", orderId: order.id, keyId, amount: order.amount, currency: order.currency, name });
+// After the buyer pays in the Razorpay window. The signature proves the ids came
+// from Razorpay; the server then reads the payment from Razorpay itself.
+const rzpConfirmSchema = z.object({
+  orderId: z.string().min(6).max(40),
+  paymentId: z.string().min(6).max(40),
+  signature: z.string().min(16).max(128),
+});
+billingRouter.post("/razorpay/confirm", strictLimiter, validate(rzpConfirmSchema), async (req, res) => {
+  if (!rzp.razorpayConfigured()) return res.status(503).json({ error: "Razorpay is not configured" });
+  const b = req.body as z.infer<typeof rzpConfirmSchema>;
+  if (!rzp.verifyPaymentSignature(b.orderId, b.paymentId, b.signature, process.env.RAZORPAY_KEY_SECRET!)) return res.status(400).json({ error: "We couldn't check that payment." });
+  const c = await rzp.confirmOrderPayment(b.orderId, b.paymentId).catch(() => null);
+  if (!c) return res.status(202).json({ ok: false, pending: true, error: "Razorpay is still confirming this payment. Your plan turns on as soon as it does, and your receipt is emailed then." });
+  // The plan goes to the workspace that created the order, never to whoever sends the ids.
+  if (c.notes.workspaceId !== req.workspaceId) return res.status(404).json({ error: "We couldn't find that payment." });
+  const out = await fulfilRazorpay(c);
+  res.json({ ok: true, reference: c.payment.id, delayed: out.state === "failed" });
 });
 
 // ---- Razorpay webhook (HMAC-SHA256 over the raw body) ----
-// Handles order.paid / payment.captured. Idempotent via markWebhook.
+// order.paid / payment.captured grant the payment (once, keyed on the order id);
+// refund.processed / refund.failed update a 7-day refund.
 export const razorpayWebhook = [
   raw({ type: "application/json" }),
   async (req: Request, res: Response) => {
     const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
     if (!secret) return res.status(503).send("Razorpay webhook not configured");
-
-    const sig = req.headers["x-razorpay-signature"] as string;
-    const expected = crypto.createHmac("sha256", secret).update(req.body).digest("hex");
-    // Constant-time compare to avoid signature-timing leaks.
-    const ok = sig && expected.length === sig.length && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig));
-    if (!ok) return res.status(400).send("Bad signature");
+    if (!rzp.verifyWebhookSignature(req.body, req.headers["x-razorpay-signature"] as string | undefined, secret)) return res.status(400).send("Bad signature");
 
     const event = JSON.parse(req.body.toString());
-    const order = event.payload?.order?.entity;
-    const payment = event.payload?.payment?.entity;
-    // Prefer the order id for idempotency/notes; fall back to the payment id.
-    // order.paid and payment.captured both arrive for one payment, so key on the
-    // order id (payment.order_id on the payment event) to fulfil only once.
-    const dedupeId = order?.id || payment?.order_id || payment?.id || crypto.randomUUID();
-    // Only act on a confirmed payment. Notes are set on the order at creation.
     if (event.event === "order.paid" || event.event === "payment.captured") {
-      const notes = order?.notes || payment?.notes || {};
-      const amount = order?.amount ?? payment?.amount ?? 0;
-      const ref = order?.id || payment?.id;
-      const out = await fulfilOnce("razorpay", `paid:${dedupeId}`, () => grantFromNotes(notes, amount, ref, "razorpay", RZP_CURRENCY));
-      if (out.state === "duplicate") return res.json({ received: true, duplicate: true });
-      // Non-2xx makes Razorpay retry, so a failed grant gets another go.
-      if (out.state === "failed") return res.status(500).json({ received: true, retry: true });
+      let c: rzp.ConfirmedPayment | null;
+      try {
+        c = await confirmedFromWebhook(event);
+      } catch (e: any) {
+        logger.warn({ err: e?.message }, "razorpay webhook: couldn't read the order; Razorpay will resend");
+        return res.status(500).json({ received: true, retry: true });
+      }
+      if (c) {
+        const out = await fulfilRazorpay(c);
+        if (out.state === "duplicate") return res.json({ received: true, duplicate: true });
+        // Non-2xx makes Razorpay retry, so a failed grant gets another go.
+        if (out.state === "failed") return res.status(500).json({ received: true, retry: true });
+      }
+    }
+    if (event.event === "refund.processed") {
+      await markRefundCompleted(String(event.payload?.refund?.entity?.id || "")).catch((e: any) => logger.warn({ err: e?.message }, "refund webhook update failed"));
+    }
+    if (event.event === "refund.failed") {
+      await markRefundFailed(String(event.payload?.refund?.entity?.id || ""), "Razorpay reported the refund as failed").catch((e: any) => logger.warn({ err: e?.message }, "refund webhook update failed"));
     }
     res.json({ received: true });
   },

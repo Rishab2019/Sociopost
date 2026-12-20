@@ -75,7 +75,7 @@ supportRouter.post("/refund", strictLimiter, refundPerDay, validate(refundSchema
       await createTicket({
         email: f.email,
         userId: f.userId,
-        question: `7-day refund for ${f.item} (${f.amountLabel}) didn't go through at PayPal: ${f.problem}. Please refund it by hand in PayPal and reply to the customer. It's listed in Admin > Refunds as failed.`,
+        question: `7-day refund for ${f.item} (${f.amountLabel}) didn't go through: ${f.problem}. Please refund it by hand in PayPal or the Razorpay dashboard (whichever it was paid with) and reply to the customer. It's listed in Admin > Refunds as failed.`,
         reason: "asked",
         page: "refund",
         transcript: [],

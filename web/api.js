@@ -97,6 +97,7 @@ const API = (() => {
     automationUpdate: (id, b) => req("PATCH", `/automations/${encodeURIComponent(id)}`, b),
     automationDelete: (id) => req("DELETE", `/automations/${encodeURIComponent(id)}`),
     checkout: (b) => req("POST", "/billing/checkout", b),
+    razorpayConfirm: (b) => req("POST", "/billing/razorpay/confirm", b),
     paypalCreateOrder: (b) => req("POST", "/billing/paypal/create-order", b),
     paypalCapture: (orderId) => req("POST", "/billing/paypal/capture", { orderId }),
     // auto-renewing plans (PayPal subscriptions)
@@ -108,6 +109,7 @@ const API = (() => {
     // admin (role=admin only; backend enforces)
     adminUsage: () => req("GET", "/admin/usage", null, false),
     adminUsers: () => req("GET", "/admin/users", null, false),
+    adminPayments: () => req("GET", "/admin/payments", null, false),
     adminDuplicates: () => req("GET", "/admin/duplicate-emails", null, false),
     adminCodes: () => req("GET", "/admin/codes", null, false),
     adminGenCodes: (b) => req("POST", "/admin/codes/generate", b, false),
