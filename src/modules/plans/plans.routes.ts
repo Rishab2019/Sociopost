@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../../lib/prisma";
+import { inrPrice } from "../../lib/razorpay";
 
 export const plansRouter = Router();
 
@@ -10,5 +11,10 @@ plansRouter.get("/", async (_req, res) => {
     prisma.ltdTier.findMany({ where: { active: true }, orderBy: { displayOrder: "asc" } }),
     prisma.addOnBundle.findMany({ where: { active: true }, orderBy: { displayOrder: "asc" } }),
   ]);
-  res.json({ plans, ltds, addons });
+  // Rupee prices for buyers in India (Razorpay), worked out from the USD prices.
+  res.json({
+    plans: plans.map((p: any) => ({ ...p, monthlyPriceInr: inrPrice(p.monthlyPrice), annualPriceInr: inrPrice(p.annualPrice) })),
+    ltds: ltds.map((l: any) => ({ ...l, oneTimePriceInr: inrPrice(l.oneTimePrice) })),
+    addons: addons.map((a: any) => ({ ...a, priceInr: inrPrice(a.price) })),
+  });
 });

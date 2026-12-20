@@ -7,9 +7,11 @@ import { logger } from "../../lib/logger";
 import { sendEmail } from "../../lib/email";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture } from "../../lib/paypal";
 import { captureFailure, fulfilPayPalCapture } from "../billing/fulfil";
+import * as rzp from "../../lib/razorpay";
+import { fulfilRazorpay } from "../billing/razorpayFlow";
 
 // Public, unauthenticated endpoints for the pre-launch landing page:
-// waitlist capture and an early-bird LTD pre-order via Razorpay. No login
+// waitlist capture and lifetime-deal checkout (Razorpay in India, PayPal elsewhere). No login
 // required, so these are deliberately narrow and rate-limited upstream.
 export const publicRouter = Router();
 
@@ -32,16 +34,14 @@ publicRouter.post("/waitlist", strictLimiter, honeypot(), validate(waitlistSchem
   res.status(201).json({ ok: true });
 });
 
-const RZP_CURRENCY = process.env.RAZORPAY_CURRENCY || "USD";
-
 const preorderSchema = z.object({
   email: z.string().email(),
   tier: z.string(), // LtdTier.key
 });
 
-// Early-bird LTD pre-order. Creates a Razorpay Order; the webhook fulfils it by
-// minting a redeem code and emailing it (see billing.routes preorder branch).
-// No entitlement/code is created here — payment must be confirmed first.
+// Lifetime deal through Razorpay (buyers in India, priced in rupees). Creates a
+// Razorpay order; the code is minted only once the payment is confirmed (the
+// checkout callback below or the webhook). Nothing is created here.
 publicRouter.post("/preorder", strictLimiter, honeypot(), validate(preorderSchema), async (req, res) => {
   // Payments kill-switch (same as billing). Off unless PAYMENTS_ENABLED="true".
   if (process.env.PAYMENTS_ENABLED !== "true") {
@@ -56,6 +56,7 @@ publicRouter.post("/preorder", strictLimiter, honeypot(), validate(preorderSchem
     }
     return res.status(503).json({ disabled: true, message: "Pre-orders aren't open yet — we're still building. You're on the list and we'll email you when they open." });
   }
+  if (!rzp.razorpayConfigured()) return res.status(503).json({ error: "Paying in rupees isn't available right now. Please pay with PayPal." });
   const b = req.body as z.infer<typeof preorderSchema>;
   const tier = await prisma.ltdTier.findUnique({ where: { key: b.tier } });
   if (!tier || !tier.active) return res.status(404).json({ error: "Unknown tier" });
@@ -67,26 +68,41 @@ publicRouter.post("/preorder", strictLimiter, honeypot(), validate(preorderSchem
     create: { email: b.email.toLowerCase(), interest: tier.key, source: "preorder" },
   });
 
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
   const notes = { kind: "preorder", tier: tier.key, email: b.email.toLowerCase() };
-
-  if (!keyId || !keySecret) {
-    return res.json({ simulated: true, amount: tier.oneTimePrice, currency: RZP_CURRENCY, name: `${tier.name} (Lifetime)`, note: "Razorpay keys not set — fulfilment happens via webhook in production." });
+  const { amount, currency } = rzp.chargeAmount(tier.oneTimePrice);
+  try {
+    const order = await rzp.createOrder({ amount, currency, receipt: `pre_${tier.key}_${Date.now()}`, notes });
+    res.json({ provider: "razorpay", orderId: order.id, keyId: process.env.RAZORPAY_KEY_ID, amount: order.amount, currency: order.currency, name: `${tier.name} (Lifetime)` });
+  } catch {
+    res.status(502).json({ error: "Could not start checkout" });
   }
+});
 
-  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-  const resp = await fetch("https://api.razorpay.com/v1/orders", {
-    method: "POST",
-    headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ amount: tier.oneTimePrice, currency: RZP_CURRENCY, receipt: `pre_${tier.key}_${Date.now()}`, notes }),
-  });
-  if (!resp.ok) {
-    logger.warn({ status: resp.status, text: await resp.text() }, "preorder order create failed");
-    return res.status(502).json({ error: "Could not start checkout" });
+// After a lifetime buyer pays in the Razorpay window: check the signature, read
+// the payment from Razorpay, then mint + email the code (the webhook does the
+// same as a backup; both are keyed on the order id). The code is returned so the
+// buyer sees it on screen.
+const rzpConfirmSchema = z.object({
+  orderId: z.string().min(6).max(40),
+  paymentId: z.string().min(6).max(40),
+  signature: z.string().min(16).max(128),
+});
+publicRouter.post("/razorpay/confirm", strictLimiter, validate(rzpConfirmSchema), async (req, res) => {
+  if (!rzp.razorpayConfigured()) return res.status(503).json({ error: "Razorpay is not configured" });
+  const b = req.body as z.infer<typeof rzpConfirmSchema>;
+  if (!rzp.verifyPaymentSignature(b.orderId, b.paymentId, b.signature, process.env.RAZORPAY_KEY_SECRET!)) return res.status(400).json({ error: "We couldn't check that payment." });
+  const c = await rzp.confirmOrderPayment(b.orderId, b.paymentId).catch(() => null);
+  if (!c) return res.status(202).json({ ok: false, pending: true, error: "Razorpay is still confirming this payment. Your lifetime code is emailed as soon as it does." });
+  // Only lifetime deals are fulfilled from this unauthenticated route.
+  if (c.notes.kind !== "preorder") return res.json({ ok: true, reference: c.payment.id });
+  const out = await fulfilRazorpay(c);
+  let redeemCode = out.result?.redeemCode;
+  if (out.state === "duplicate") {
+    // The webhook got there first: show the code it minted.
+    const row = await prisma.appSumoCode.findFirst({ where: { provider: "razorpay", providerRef: c.payment.id }, select: { code: true } });
+    redeemCode = row?.code;
   }
-  const order = (await resp.json()) as { id: string; amount: number; currency: string };
-  res.json({ provider: "razorpay", orderId: order.id, keyId, amount: order.amount, currency: order.currency, name: `${tier.name} (Lifetime)` });
+  res.json({ ok: true, reference: c.payment.id, redeemCode, delayed: out.state === "failed" });
 });
 
 const PP_CURRENCY = process.env.PAYPAL_CURRENCY || "USD";
@@ -186,7 +202,9 @@ publicRouter.post("/enquiry", strictLimiter, honeypot(), validate(enquirySchema)
 publicRouter.get("/config", (_req, res) => {
   res.json({
     paymentsEnabled: process.env.PAYMENTS_ENABLED === "true",
-    razorpayEnabled: !!process.env.RAZORPAY_KEY_ID,
+    // Shown only once every Razorpay key is set, so nobody meets a broken button.
+    razorpayEnabled: rzp.razorpayLive(),
+    razorpayCurrency: rzp.razorpayCurrency(),
     // PAYPAL_CLIENT_ID is the publishable client id — safe to send to the browser.
     paypalClientId: process.env.PAYPAL_CLIENT_ID || null,
     paypalCurrency: PP_CURRENCY,
@@ -202,6 +220,7 @@ publicRouter.get("/ltds", async (_req, res) => {
       key: t.key,
       name: t.name,
       price: t.oneTimePrice,
+      priceInr: rzp.inrPrice(t.oneTimePrice),
       maxAccounts: t.maxAccounts,
       maxUsers: t.maxUsers,
       adaptivePosts: t.adaptivePosts,

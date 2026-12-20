@@ -68,7 +68,9 @@ describe("refundDecision", () => {
     expect(refundDecision(purchase({ kind: "addon_one_time" }), { now: NOW, accountUsed: false }).reason).toBe("not_a_plan");
     expect(refundDecision(purchase({ amount: 0 }), { now: NOW, accountUsed: false }).reason).toBe("nothing_charged");
     expect(refundDecision(purchase({ providerRef: null }), { now: NOW, accountUsed: false }).reason).toBe("nothing_charged");
-    expect(refundDecision(purchase({ provider: "razorpay" }), { now: NOW, accountUsed: false }).reason).toBe("paid_another_way");
+    expect(refundDecision(purchase({ provider: "appsumo" }), { now: NOW, accountUsed: false }).reason).toBe("paid_another_way");
+    // Razorpay (India) payments are refunded from the chat like PayPal ones.
+    expect(refundDecision(purchase({ provider: "razorpay" }), { now: NOW, accountUsed: false }).eligible).toBe(true);
   });
 });
 

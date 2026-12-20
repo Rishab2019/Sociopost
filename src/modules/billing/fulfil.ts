@@ -72,7 +72,7 @@ export async function grantFromNotes(notes: any, amount: number, ref: string, pr
     return {};
   }
   if (notes?.kind === "addon") {
-    if (!(await applyAddon(notes.workspaceId, notes.key, ref, provider))) return {};
+    if (!(await applyAddon(notes.workspaceId, notes.key, ref, provider, { amount, currency }))) return {};
     const buyer = await workspaceBuyer(notes.workspaceId);
     const bundle = await prisma.addOnBundle.findUnique({ where: { key: notes.key } });
     if (buyer && bundle) {

@@ -31,11 +31,12 @@ REDIS_URL=redis://...                    # from the host's Redis add-on
 JWT_SECRET=<64+ random chars>            # openssl rand -hex 32
 TOKEN_ENC_KEY=<64 hex chars = 32 bytes> # openssl rand -hex 32  (encrypts OAuth tokens)
 
-# Payments (Razorpay only)
-RAZORPAY_KEY_ID=rzp_test_xxx
+# Payments in India (Razorpay); PayPal covers everyone else
+RAZORPAY_KEY_ID=rzp_live_xxx
 RAZORPAY_KEY_SECRET=xxx
 RAZORPAY_WEBHOOK_SECRET=xxx              # set after creating the webhook (step 5)
-RAZORPAY_CURRENCY=INR                    # or USD (USD needs international payments enabled)
+RAZORPAY_CURRENCY=INR                    # default
+RAZORPAY_INR_PER_USD=92                  # rupee prices = USD price x this, rounded to end in 9
 
 # Email (for verification + LTD codes) — any SMTP works
 MAIL_FROM=SocioPost <no-reply@yourdomain.com>
@@ -74,12 +75,15 @@ openssl rand -hex 32   # TOKEN_ENC_KEY
 - Add **Render Postgres** and **Render Key Value (Redis)**; copy their URLs into env.
 - Add a one-off **Job** or use the shell for `npx prisma db push` then `npm run seed`.
 
-## 5. Razorpay webhook (critical — this is what grants paid access)
-1. Razorpay Dashboard → **Settings → Webhooks → Add**.
-2. URL: `https://yourdomain.com/api/billing/webhook/razorpay`
-3. Secret: generate one, put the same value in `RAZORPAY_WEBHOOK_SECRET`.
-4. Events: **order.paid** and **payment.captured**.
-5. Test a payment in test mode; confirm the webhook returns 200 and the plan/LTD unlocks. **Entitlements are only granted by this webhook — never by the browser.**
+## 5. Razorpay (buyers in India)
+Razorpay shows on the site only once `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` are all set (and `PAYMENTS_ENABLED=true`). Visitors whose browser is set to India's time zone see rupee prices and pay with Razorpay; anyone can switch between rupees and US dollars. A Razorpay payment pays for one month or one year (or one lifetime deal); it never charges again by itself. SocioPost emails a reminder 3 days before the paid time ends, and the buyer pays for the next period in Settings → Plan & billing.
+1. Razorpay Dashboard → **Account & Settings → API Keys** (live mode) → generate keys → `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+2. Razorpay Dashboard → **Account & Settings → Webhooks → Add new webhook** (live mode).
+3. URL: `https://sociopostai.com/api/billing/webhook/razorpay`
+4. Secret: make one up (a long random string) and put the same value in `RAZORPAY_WEBHOOK_SECRET`.
+5. Events: **order.paid**, **refund.processed** and **refund.failed**.
+6. Payments must be captured automatically (Account & Settings → Payment capture → Automatic, the default). SocioPost also captures an authorized payment itself when it confirms it.
+Entitlements are granted only after the server reads the payment from Razorpay (checkout callback with a verified signature, or the signed webhook), never from the browser. 7-day refunds of Razorpay payments go back through Razorpay from the Help chat.
 
 
 ## 5a. Auto-renewing plans (PayPal Subscriptions)
@@ -130,7 +134,7 @@ Email and password sign-in keeps working.
 - `GET /api/health` → `{ ok: true }`.
 - Visit `/` (landing), submit the waitlist form → a row appears in the `Waitlist` table.
 - Log into `/app` as the seeded admin (`admin@sociopostai.com` / `admin1234`) → **change this password immediately**.
-- Do a test Razorpay pre-order from the landing pricing section → confirm the webhook mints a code and the email arrives.
+- Razorpay: with live keys, the hidden ₹99 test plan (`/app?buy=test_dollar`, shown when paying from India) checks a real payment end to end; refund it from the Help chat afterwards.
 
 ## 8. Costs (rough, monthly)
 - Railway/Render starter: ~$5–10 (web) + ~$5 (worker) + DB/Redis add-ons (~$5–10 total on starter tiers).

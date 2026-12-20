@@ -82,6 +82,8 @@ export interface BillingView {
   endsOn?: string; // ISO: when the workspace moves to Free if nothing renews
   paidThrough?: string; // ISO: end of the paid time (endsOn without the grace days)
   canCancel: boolean;
+  // How the current plan was last paid: "paypal" or "razorpay" (set by billingStatus).
+  paidWith?: string;
   // Set when the renewal date is near (or passed) and no payment for the next
   // period is saved yet: the app shows a banner above every page.
   // charge_failed: the renewal date has passed and PayPal couldn't charge the

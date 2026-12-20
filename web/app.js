@@ -998,7 +998,17 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
 // server checks every rule; this only tells people where to go.
 // ---------- Plan & billing: when the plan renews or ends ----------
 function fmtDay(iso){ try{ return new Date(iso).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}); }catch(_){ return ''; } }
-function money(cents){ return '$'+((cents||0)/100).toFixed((cents||0)%100?2:0); }
+function money(cents,cur){ if(cur==='INR') return inr(cents); return '$'+((cents||0)/100).toFixed((cents||0)%100?2:0); }
+// ---- Paying from India: rupee prices and Razorpay (UPI, Indian cards, netbanking) ----
+// Shown only once Razorpay is fully set up on the server. India is guessed from
+// the browser's time zone; buyers can switch between rupees and US dollars.
+function rzpReady(){ const c=state.payCfg||{}; return !!(c.paymentsEnabled&&c.razorpayEnabled&&c.razorpayCurrency==='INR'); }
+function inINR(){ if(!rzpReady()) return false; let v=null; try{ v=localStorage.getItem('sp_pay_region'); }catch(_){}
+  if(v) return v==='in'; try{ const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''; return tz==='Asia/Kolkata'||tz==='Asia/Calcutta'; }catch(_){ return false; } }
+function setPayRegion(r){ try{ localStorage.setItem('sp_pay_region',r); }catch(_){} }
+function inr(paise){ return '₹'+Math.round((paise||0)/100).toLocaleString('en-IN'); }
+function planPriceInr(p,interval){ return interval==='annual'&&p.annualPrice>0?p.annualPriceInr:p.monthlyPriceInr; }
+function switchUpgradeRegion(r){ setPayRegion(r); renderModal(); }
 function perLabel(b){ return b.interval==='annual'?'a year':'a month'; }
 async function loadBilling(){ const box=document.getElementById('billing_plan_body'); if(!box)return;
   let b; try{ b=await API.billingStatus(); state.billing=b; }catch(e){ box.innerHTML=`<div class="tsm muted">Couldn't load your plan just now.</div>`; return; }
@@ -1010,12 +1020,14 @@ async function loadBilling(){ const box=document.getElementById('billing_plan_bo
   if(b.state==='lifetime') html=row(`<b>${name}</b> lifetime deal. It never expires and never renews.`);
   else if(b.state==='free') html=row(`You're on the <b>Free</b> plan.`)+(live?`<button class="btn btn-primary btn-sm" onclick="showUpgrade('Choose a plan')">${ic('bolt','ico-sm')} Choose a plan</button>`:'');
   else if(b.state==='managed') html=row(`<b>${name}</b>. This plan is set up by the SocioPost team, so it doesn't renew through PayPal. <a class="link" onclick="contactUs()" style="cursor:pointer;text-decoration:underline">Contact us</a> to change it.`);
-  else if(b.state==='renews') html=row(`<b>${name}</b> · ${money(b.amount)} ${perLabel(b)}, paid with PayPal.<br>Renews automatically on <b>${fmtDay(b.renewsOn)}</b>.`)
+  else if(b.state==='renews') html=row(`<b>${name}</b> · ${money(b.amount,b.currency)} ${perLabel(b)}, paid with PayPal.<br>Renews automatically on <b>${fmtDay(b.renewsOn)}</b>.`)
     +`<div class="flex ac gap2 wrap-f">${live?`<button class="btn btn-secondary btn-sm" onclick="showUpgrade('Change your plan')">Change plan</button>`:''}<button class="btn btn-ghost btn-sm" onclick="cancelAutoRenew()">Cancel auto-renew</button></div>`;
   else if(b.state==='payment_failed') html=`<div class="note mb2" style="border-color:var(--neg,#bd352a)">${ic('info')}<span>We couldn't charge your PayPal payment method for your <b>${name}</b> plan. PayPal tries again over the next few days. To keep your plan, update the card in your PayPal account, or pay with another card or PayPal account here. If nothing is paid by <b>${fmtDay(b.endsOn)}</b>, this workspace moves to the Free plan; your posts and accounts are kept.</span></div>`
     +`<div class="flex ac gap2 wrap-f"><a class="btn btn-primary btn-sm" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener">Update card in PayPal</a>${live?`<button class="btn btn-secondary btn-sm" onclick="resumePlan()">Pay with another method</button><button class="btn btn-secondary btn-sm" onclick="showUpgrade('Change your plan')">Change plan</button>`:''}<button class="btn btn-ghost btn-sm" onclick="cancelAutoRenew()">Cancel auto-renew</button></div>`;
   else if(b.state==='ends') html=row(`<b>${name}</b>. Auto-renew is off.<br>Your plan works until <b>${fmtDay(b.paidThrough)}</b>, then this workspace moves to the Free plan. Your posts and accounts are kept.`)
     +(live?`<button class="btn btn-primary btn-sm" onclick="resumePlan()">${ic('bolt','ico-sm')} Turn auto-renew back on</button>`:'');
+  else if(b.state==='prepaid'&&b.paidWith==='razorpay') html=row(`<b>${name}</b>${b.amount?` · ${money(b.amount,b.currency)} ${perLabel(b)}`:''}, paid with Razorpay until <b>${fmtDay(b.paidThrough)}</b>.<br>It doesn't renew by itself, so nothing is charged. Pay for the next ${b.interval==='annual'?'year':'month'} to keep it; paying early adds the time on. Otherwise this workspace moves to the Free plan after that date, and your posts and accounts are kept.`)
+    +(live?`<div class="flex ac gap2 wrap-f"><button class="btn btn-primary btn-sm" onclick="resumePlan()">${ic('bolt','ico-sm')} Pay for the next ${b.interval==='annual'?'year':'month'}</button><button class="btn btn-secondary btn-sm" onclick="showUpgrade('Change your plan')">Change plan</button></div>`:'');
   else if(b.state==='prepaid') html=row(`<b>${name}</b>, paid until <b>${fmtDay(b.paidThrough)}</b>. After that this workspace moves to the Free plan unless you renew.`)
     +(live?`<button class="btn btn-primary btn-sm" onclick="resumePlan()">${ic('bolt','ico-sm')} Turn on auto-renew</button>`:'');
   box.innerHTML=html;
@@ -1029,9 +1041,10 @@ function RenewalBanner(){ const b=state.billing; const n=b&&b.notice; if(!n||isU
   if(n.kind==='charge_failed') return `<div role="alert" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--neg,#bd352a);color:#fff;font-size:13px;font-weight:600">${ic('info','ico-sm')}<span style="flex:1;min-width:200px">We couldn't charge you this time. <a onclick="goBilling()" style="color:#fff;text-decoration:underline;cursor:pointer">Update your payment method</a> to continue.</span></div>`;
   try{ if(sessionStorage.getItem(renewBannerKey(n)))return ''; }catch(_){}
   const name=esc(b.planName||'Your');
-  const text=n.kind==='renews'?`Your ${name} plan renews on <b>${fmtDay(n.on)}</b>. PayPal takes ${money(b.amount)} then; nothing to do if your PayPal card is up to date.`
+  const text=n.kind==='renews'?`Your ${name} plan renews on <b>${fmtDay(n.on)}</b>. PayPal takes ${money(b.amount,b.currency)} then; nothing to do if your PayPal card is up to date.`
     :n.kind==='payment_failed'?`PayPal couldn't take the payment to renew your ${name} plan. Check your PayPal card or balance before <b>${fmtDay(n.on)}</b> to keep it.`
     :n.kind==='ends'?`Your ${name} plan ends on <b>${fmtDay(n.on)}</b> because auto-renew is off.`
+    :b.paidWith==='razorpay'?`Your ${name} plan is paid until <b>${fmtDay(n.on)}</b> and doesn't renew by itself. <a class="link" onclick="resumePlan()" style="cursor:pointer;text-decoration:underline;font-weight:600">Pay for the next ${b.interval==='annual'?'year':'month'}</a> to keep it.`
     :`Your ${name} plan is paid until <b>${fmtDay(n.on)}</b>.`;
   const warn=n.kind==='payment_failed';
   return `<div class="note" style="margin:10px 16px 0;align-items:center;${warn?'border-color:var(--neg,#bd352a)':''}">${ic('info')}<span style="flex:1">${text} <a class="link" onclick="goBilling()" style="cursor:pointer;text-decoration:underline;font-weight:600">Plan &amp; billing</a></span><button class="iconbtn" title="Dismiss" onclick="dismissRenewBanner()">${ic('x')}</button></div>`; }
@@ -1041,13 +1054,15 @@ async function loadPayments(){ const box=document.getElementById('billing_paymen
   let r; try{ r=await API.billingPayments(); }catch(_){ box.innerHTML=`<div class="tsm muted">Couldn't load your payments just now.</div>`; return; }
   const list=(r&&r.payments)||[];
   if(!list.length){ box.innerHTML=`<div class="tsm muted">No plan payments yet.</div>`; return; }
-  box.innerHTML=list.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.item)}${p.renewal?' · renewal':''}${p.refunded?' · refunded':''}</div><div class="txs muted3">Paid ${fmtDay(p.paidAt)}${p.coversUntil?` · covers until ${fmtDay(p.coversUntil)}`:''}</div></div><span class="mono fb">${money(p.amount)}</span></div>`).join(''); }
+  box.innerHTML=list.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.item)}${p.renewal?' · renewal':''}${p.refunded?' · refunded':''}</div><div class="txs muted3">Paid ${fmtDay(p.paidAt)}${p.coversUntil?` · covers until ${fmtDay(p.coversUntil)}`:''}</div></div><span class="mono fb">${money(p.amount,p.currency)}</span></div>`).join(''); }
 async function cancelAutoRenew(){ const b=state.billing||{};
   if(!confirm(`Cancel auto-renew?\n\nPayPal won't charge you again. Your ${b.planName||''} plan keeps working until ${fmtDay(b.paidThrough||b.renewsOn)}, then this workspace moves to the Free plan. Your posts and accounts are kept.`))return;
   await guard(async()=>{ const r=await API.cancelAutoRenew(); toast('Auto-renew is off', r.endsOn?`Your plan works until ${fmtDay(state.billing&&state.billing.paidThrough||r.endsOn)}.`:'','success'); await loadBilling(); });
 }
 // Auto-renew for the plan this workspace already has paid time on: first charge when that time runs out.
 function resumePlan(){ const b=state.billing||{}; const p=(state.plans||[]).find(x=>x.key===b.planKey); if(!p){ showUpgrade('Choose a plan'); return; }
+  // Paid with Razorpay last time: pay the next period the same way.
+  if(b.paidWith==='razorpay'&&b.state==='prepaid'&&rzpReady()) setPayRegion('in');
   const iv=b.interval==='annual'?'annual':'monthly'; payPlan(p.key,String(p.name||''),planPrice(p,iv),iv); }
 function refundNote(){ return `<div class="note mt3">${ic('info')}<span>Every paid plan and lifetime deal comes with a 7-day refund, no questions asked. Within 7 days of paying, <a class="link" onclick="openRefundChat()" style="cursor:pointer;text-decoration:underline">ask for a refund in Help</a>. Each account can get one refund, of exactly what was paid.</span></div>`; }
 function openRefundChat(){ if(window.SocioPostSupport&&window.SocioPostSupport.openRefund) window.SocioPostSupport.openRefund(); else toast('Help is still loading','Please try again in a moment.','warning'); }
@@ -1170,7 +1185,7 @@ function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.co
 
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
-  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries'],['support','info','Support'],['refunds','card','Refunds']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
+  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries'],['support','info','Support'],['payments','card','Payments'],['refunds','card','Refunds']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
   <div id="adm_body">${comingSoon('shield','Loading admin…','')}</div></div></div>`; }
 async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!box)return;
   if(state.adminTab==='traffic'){ return renderAdminTraffic(box); }
@@ -1179,6 +1194,7 @@ async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!b
   const tab=state.adminTab;
   if(tab==='support'){ return renderAdminSupport(box); }
   if(tab==='refunds'){ return renderAdminRefunds(box); }
+  if(tab==='payments'){ return renderAdminPayments(box); }
   if(tab==='overview'){ const aiCost=usage.reduce((s,u)=>s+Number(u._sum&&u._sum.providerCostUsd||0),0),redeemed=codes.filter(c=>c.status==='redeemed').length,avail=codes.filter(c=>c.status==='available').length;
     box.innerHTML=`<div class="stat-row">${[['users','Users',users.length],['key','Codes',codes.length],['checkCircle','Redeemed',redeemed],['layers','Available',avail],['bolt','AI cost','$'+aiCost.toFixed(2)]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>`;
   } else if(tab==='users'){ box.innerHTML=`<div id="adm_dupes"></div><div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead><tbody>${users.length?users.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div></div></div></td><td>${String(u.role||'').toLowerCase()==='admin'?`<span class="badge b-accent"><span class="dot"></span>admin</span>`:'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No users.</td></tr>`}</tbody></table></div>`; renderAdminDupes();
@@ -1191,16 +1207,34 @@ async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!b
 async function renderAdminRefunds(box){ if(!box)return;
   let rows; try{ rows=await API.adminRefunds(); }catch(e){ box.innerHTML=comingSoon('card','Couldn\'t load refunds',e.message||''); return; }
   const money=(m,c)=>((m||0)/100).toLocaleString('en-US',{style:'currency',currency:c||'USD'});
-  const st=(r)=>r.status==='completed'?'<span class="badge b-pos"><span class="dot"></span>refunded</span>':r.status==='pending'?'<span class="badge b-warn"><span class="dot"></span>PayPal processing</span>':'<span class="badge b-neg"><span class="dot"></span>failed</span>';
+  const st=(r)=>r.status==='completed'?'<span class="badge b-pos"><span class="dot"></span>refunded</span>':r.status==='pending'?`<span class="badge b-warn"><span class="dot"></span>${r.provider==='razorpay'?'Razorpay':'PayPal'} processing</span>`:'<span class="badge b-neg"><span class="dot"></span>failed</span>';
   const done=rows.filter(r=>r.status==='completed').reduce((s,r)=>s+(r.amount||0),0);
   box.innerHTML=`<div class="txs muted3 mb2">${rows.length?`${rows.length} refund${rows.length===1?'':'s'} · ${money(done,(rows[0]&&rows[0].currency)||'USD')} refunded.`:''} Customers refund a plan payment or a lifetime deal bought here themselves in the Help chat within 7 days: once per payment, once per account, never more than they paid.</div>
   <div class="tw"><table><thead><tr><th>Customer</th><th>Plan or deal</th><th>Paid</th><th>Refunded</th><th>Status</th><th>When</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr>
     <td><div class="tsm fsb">${esc(r.email)}</div><div class="txs muted3">${esc(r.workspace||'')}</div></td>
     <td class="tsm">${esc(r.planKey||'—')}${r.kind==='lifetime'?' · lifetime':r.interval?` · ${esc(r.interval)}`:''}${r.lifetimeCode?`<div class="txs muted3 mono">${esc(r.lifetimeCode)} revoked</div>`:''}${r.movedToFree?'<div class="txs muted3">moved to Free</div>':''}</td>
-    <td class="tsm mono">${r.paid!=null?money(r.paid,r.currency):'—'}<div class="txs muted3">${r.paidAt?new Date(r.paidAt).toLocaleDateString():''}</div></td>
+    <td class="tsm mono">${r.paid!=null?money(r.paid,r.currency):'—'}<div class="txs muted3">${r.paidAt?new Date(r.paidAt).toLocaleDateString():''}${r.provider?' · '+(r.provider==='razorpay'?'Razorpay':'PayPal'):''}</div></td>
     <td class="tsm mono">${r.status==='failed'?'—':money(r.amount,r.currency)}</td>
     <td>${st(r)}${r.error?`<div class="txs muted3" style="max-width:220px;white-space:normal">${esc(r.error)}</div>`:''}${r.paypalRefund?`<div class="txs muted3 mono">${esc(r.paypalRefund)}</div>`:''}</td>
     <td class="txs muted mono">${new Date(r.createdAt).toLocaleString()}</td></tr>`).join(''):`<tr><td colspan="6" class="muted">No refunds yet.</td></tr>`}</tbody></table></div>`; }
+
+// Every plan, add-on and lifetime payment taken on the site, with who took it
+// (PayPal worldwide, Razorpay in India) and the currency it was charged in.
+async function renderAdminPayments(box){ if(!box)return;
+  let rows; try{ rows=await API.adminPayments(); }catch(e){ box.innerHTML=comingSoon('card','Couldn\'t load payments',e.message||''); return; }
+  const fmt=(m,c)=>c==='INR'?inr(m):((m||0)/100).toLocaleString('en-US',{style:'currency',currency:c||'USD'});
+  const sum=(prov,cur)=>rows.filter(r=>r.provider===prov&&r.currency===cur&&r.status!=='refunded').reduce((s,r)=>s+(r.amount||0),0);
+  const inrTotal=sum('razorpay','INR'), usdTotal=rows.filter(r=>r.currency!=='INR'&&r.status!=='refunded').reduce((s,r)=>s+(r.amount||0),0);
+  const pv=(p)=>p==='razorpay'?'<span class="badge b-accent"><span class="dot"></span>Razorpay</span>':p==='paypal'?'<span class="badge b-gray"><span class="dot"></span>PayPal</span>':esc(p||'—');
+  box.innerHTML=`<div class="stat-row">${[['card','Payments',rows.length],['bolt','Razorpay (India)',inr(inrTotal)],['bolt','PayPal and other',fmt(usdTotal,'USD')]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>
+  <div class="txs muted3 mb2">Totals leave out refunded payments. Razorpay payments are in rupees and cover one month or year at a time; PayPal plans renew automatically.</div>
+  <div class="tw"><table><thead><tr><th>When</th><th>Customer</th><th>What</th><th>Paid with</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr>
+    <td class="txs muted mono">${new Date(r.when).toLocaleString()}</td>
+    <td class="tsm">${esc(r.who||'')}</td>
+    <td class="tsm">${esc(r.item)}<div class="txs muted3 mono">${esc(r.reference||'')}</div></td>
+    <td>${pv(r.provider)}</td>
+    <td class="tsm mono">${fmt(r.amount,r.currency)}</td>
+    <td>${r.status==='refunded'?'<span class="badge b-warn"><span class="dot"></span>refunded</span>':badge(r.status)}</td></tr>`).join(''):`<tr><td colspan="6" class="muted">No payments yet.</td></tr>`}</tbody></table></div>`; }
 
 // Questions the support assistant handed to a person. Reply by email; mark handled here.
 async function renderAdminSupport(box){ if(!box)return;
@@ -1293,11 +1327,12 @@ let upgradeInterval='monthly';
 function showUpgrade(msg){ if(isUnlimited()){ toast('Not available right now', msg||'Please try again.','warning'); return; } upgradeMsg=msg||'Upgrade to continue'; state.modal='upgrade'; renderModal(); }
 function setUpgradeInterval(i){ upgradeInterval=i; renderModal(); }
 function planPrice(p,interval){ return interval==='annual'&&p.annualPrice>0?p.annualPrice:p.monthlyPrice; }
-function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); const live=!!state.payCfg.paymentsEnabled; const hasAnnual=paid.some(p=>p.annualPrice>0); const iv=hasAnnual?upgradeInterval:'monthly'; return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
+function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); const live=!!state.payCfg.paymentsEnabled; const hasAnnual=paid.some(p=>p.annualPrice>0); const iv=hasAnnual?upgradeInterval:'monthly'; const india=live&&inINR(); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" aria-label="Close" onclick="closeModal()">${ic('x')}</button></div>
-  <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan. It turns on as soon as your PayPal payment goes through, then renews automatically every month or year until you cancel in Settings → Plan & billing. Changed your mind? You get a full refund within 7 days, no questions asked.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
+  <div class="mb"><div class="note mb3">${ic('bolt')}<span>${!live?"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access.":india?'Pick a plan and pay in rupees with UPI, a card or netbanking through Razorpay. Each payment covers one month or one year and never charges you again by itself; we remind you before it ends. Changed your mind? You get a full refund within 7 days, no questions asked.':'Pick a plan. It turns on as soon as your PayPal payment goes through, then renews automatically every month or year until you cancel in Settings → Plan & billing. Changed your mind? You get a full refund within 7 days, no questions asked.'}</span></div>
     ${live&&hasAnnual?`<div class="flex ac gap2 mb3"><button class="btn btn-sm ${iv==='monthly'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('monthly')">Monthly</button><button class="btn btn-sm ${iv==='annual'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('annual')">Yearly · 2 months free</button></div>`:''}
-    ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span style="text-align:right"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?'<span class="txs muted3" style="display:block">renews automatically, cancel anytime</span>':''}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(String(p.name||'').replace(/['\\]/g,''))}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
+    ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); const rp=india?planPriceInr(p,iv):null; const label=rp?inr(rp):'$'+(price/100).toFixed(0); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span style="text-align:right"><span class="mono fb">${label}${annual?'/yr':'/mo'}</span>${live?`<span class="txs muted3" style="display:block">${rp?(annual?'pays for 1 year, no auto-charge':'pays for 1 month, no auto-charge'):'renews automatically, cancel anytime'}</span>`:''}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(String(p.name||'').replace(/['\\]/g,''))}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
+    ${live&&rzpReady()?`<div class="txs muted3" style="padding:10px 0 0;border-top:1px solid var(--line);margin-top:4px">${india?`Prices in rupees for India. <a class="link" onclick="switchUpgradeRegion('intl')" style="cursor:pointer;text-decoration:underline">Not in India? See US dollar prices</a>`:`Paying from India? <a class="link" onclick="switchUpgradeRegion('in')" style="cursor:pointer;text-decoration:underline">See prices in rupees and pay with UPI</a>`}</div>`:''}
     <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
   </div></div></div>`; }
 
@@ -1315,6 +1350,7 @@ function inAppPayModal(){
       <div id="apPaypal"></div><div id="apGpay" style="margin-top:8px"></div>
       <div id="apRenew" style="font-size:12px;color:var(--muted3,#8a8d96);text-align:center;margin-top:8px"></div>
       <div id="apMsg" style="min-height:18px;font-size:13px;text-align:center;margin-top:10px"></div>
+      <div id="apSwitch" style="font-size:12px;color:var(--muted3,#8a8d96);text-align:center;margin-top:6px"></div>
       <div style="font-size:11.5px;color:var(--muted3,#8a8d96);text-align:center;margin-top:12px">🔒 Processed securely. We never see your card details.</div>
       <div id="apRefund" style="font-size:11.5px;color:var(--muted3,#8a8d96);text-align:center;margin-top:6px">7-day refund, no questions asked: ask in Help within 7 days of paying.</div>
     </div></div></div>`;
@@ -1330,6 +1366,27 @@ async function payPlan(planKey,name,priceCents,interval){
   inAppPayModal();
   document.getElementById('apTitle').textContent=`${name} plan`;
   const b=state.billing||{};
+  const p=(state.plans||[]).find(x=>x.key===planKey);
+  const rupees=p?planPriceInr(p,interval):(planKey==='test_dollar'?9900:null);
+  // Buyers in India pay in rupees with Razorpay, unless this plan already renews through PayPal.
+  const india=inINR()&&!!rupees&&!(b.state==='renews'&&b.planKey===planKey);
+  const rzp=document.getElementById('apRzp'), pp=document.getElementById('apPaypal'), gp=document.getElementById('apGpay');
+  pp.innerHTML=''; gp.innerHTML=''; apMsg('');
+  document.getElementById('apOr').style.display='none';
+  const sw=document.getElementById('apSwitch');
+  if(india){
+    PAY_PLAN.rupees=rupees;
+    document.getElementById('apAmt').textContent=inr(rupees)+(interval==='annual'?' for 1 year':' for 1 month');
+    rzp.textContent=`Pay ${inr(rupees)} with UPI, card or netbanking`;
+    rzp.style.display='block'; rzp.disabled=false; rzp.onclick=payPlanRazorpay;
+    const ext=b.planKey===planKey&&b.paidThrough&&new Date(b.paidThrough).getTime()>Date.now();
+    document.getElementById('apRenew').textContent=(ext?`This adds ${interval==='annual'?'a year':'a month'} after your current end date, ${fmtDay(b.paidThrough)}. `:'')+`Paid once through Razorpay. Nothing is charged again by itself; we remind you before it ends so you can pay for the next ${interval==='annual'?'year':'month'}.`+((b.state==='renews'||b.state==='payment_failed')&&b.planKey&&b.planKey!==planKey?` Your ${b.planName||'current'} plan stops renewing through PayPal.`:'');
+    sw.innerHTML=`Not paying from India? <a class="link" onclick="setPayRegion('intl');payPlan(PAY_PLAN.planKey,PAY_PLAN.name,PAY_PLAN.priceCents,PAY_PLAN.interval)" style="cursor:pointer;text-decoration:underline">Pay in US dollars with PayPal</a>`;
+    if(!window.Razorpay){ rzp.style.display='none'; apMsg("Razorpay couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.",true); }
+    return;
+  }
+  rzp.style.display='none';
+  sw.innerHTML=rzpReady()&&p&&planPriceInr(p,interval)&&!(b.state==='renews'&&b.planKey===planKey)?`Paying from India? <a class="link" onclick="setPayRegion('in');payPlan(PAY_PLAN.planKey,PAY_PLAN.name,PAY_PLAN.priceCents,PAY_PLAN.interval)" style="cursor:pointer;text-decoration:underline">Pay ${inr(planPriceInr(p,interval))} with UPI instead</a>`:'';
   // Turning auto-renew on for the plan already paid for: first charge when that time runs out.
   const later=b.planKey===planKey&&b.state!=='renews'&&b.paidThrough&&new Date(b.paidThrough).getTime()>Date.now()+864e5;
   const switching=(b.state==='renews'||b.state==='payment_failed')&&b.planKey&&b.planKey!==planKey;
@@ -1338,17 +1395,10 @@ async function payPlan(planKey,name,priceCents,interval){
     :switching?(b.state==='payment_failed'?`Your new plan starts today. Your ${b.planName||'current'} plan's failed payment won't be tried again, so you're only charged for the new plan.`:`Your new plan starts today and your ${b.planName||'current'} plan stops renewing. Cancel any time in Settings → Plan & billing.`)
     :(b.state==='payment_failed'&&b.planKey===planKey)?`This pays for your plan now with the method you choose, and renews with it from then on. The payment that failed won't be tried again.`
     :`PayPal charges you every ${interval==='annual'?'year':'month'} until you cancel in Settings → Plan & billing.`;
-  apMsg('');
-  const rzp=document.getElementById('apRzp');
-  const rzpOn=!!(state.payCfg.razorpayEnabled && window.Razorpay);
-  rzp.style.display=rzpOn?'block':'none';
-  rzp.onclick=payPlanRazorpay;
   apMsg('Loading payment options…');
   const avail = window.SocioPay ? await window.SocioPay.available() : {paypal:false};
   apMsg('');
-  document.getElementById('apOr').style.display=(avail.paypal && rzpOn)?'flex':'none';
-  const pp=document.getElementById('apPaypal'), gp=document.getElementById('apGpay'); pp.innerHTML=''; gp.innerHTML='';
-  if(!avail.paypal){ if(!rzpOn) apMsg("Checkout isn't available right now. Please contact us and we'll sort it out.",true); return; }
+  if(!avail.paypal){ apMsg("Checkout isn't available right now. Please contact us and we'll sort it out.",true); return; }
   // Monthly and yearly plans renew through PayPal Subscriptions. (Google Pay
   // can't set up a renewing payment, so only the PayPal button shows here.)
   const subOpts={
@@ -1358,7 +1408,7 @@ async function payPlan(planKey,name,priceCents,interval){
     onError: (e)=>{ if(e&&e.message!=='no order') apMsg("PayPal didn't go through. Please try again.",true); },
   };
   const subShown=await window.SocioPay.renderPayPalSubscription(pp,subOpts);
-  if(!subShown && !rzpOn) apMsg("PayPal couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.",true);
+  if(!subShown) apMsg("PayPal couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.",true);
 }
 // After the buyer approves the subscription in PayPal: the server checks it with
 // PayPal and turns the plan on once the first payment has gone through.
@@ -1373,22 +1423,37 @@ async function confirmPlanSub(subId){
   apMsg("PayPal is still clearing your first payment. Your plan turns on as soon as it clears, and your receipt is emailed then. You can close this window.",false);
 }
 async function payPlanRazorpay(){
+  const btn=document.getElementById('apRzp'); if(btn) btn.disabled=true;
   apMsg('Starting checkout…');
   try{
     const r=await API.checkout({kind:'subscription',planKey:PAY_PLAN.planKey,interval:PAY_PLAN.interval||'monthly'});
-    if(r.disabled){ apMsg(r.error||'Payments are disabled.',true); return; }
-    if(r.simulated){ apMsg('Test mode — no live Razorpay keys yet.',true); return; }
-    if(r.provider==='razorpay' && r.orderId && window.Razorpay){
-      apMsg('');
-      new window.Razorpay({ key:r.keyId, order_id:r.orderId, amount:r.amount, currency:r.currency, name:'SocioPost', description:r.name, prefill:{email:state.user&&state.user.email||''}, handler:()=>payPlanDone() }).open();
-    } else apMsg("Couldn't start checkout. Try PayPal instead.",true);
-  }catch(e){ apMsg(e.message||'Something went wrong.',true); }
+    if(!(r&&r.provider==='razorpay'&&r.orderId&&window.Razorpay)) throw new Error((r&&r.error)||"Couldn't start the Razorpay checkout. Please try again.");
+    apMsg('');
+    new window.Razorpay({ key:r.keyId, order_id:r.orderId, amount:r.amount, currency:r.currency, name:'SocioPost', description:r.name,
+      prefill:{email:state.user&&state.user.email||''}, theme:{color:'#1f45ff'},
+      handler:(resp)=>confirmRazorpay(resp),
+      modal:{ ondismiss:()=>{ if(btn) btn.disabled=false; apMsg("Cancelled. You haven't been charged."); } },
+    }).open();
+  }catch(e){ if(btn) btn.disabled=false; apMsg((e.data&&e.data.error)||e.message||'Something went wrong.',true); }
+}
+// After paying in the Razorpay window: the server checks the payment with Razorpay
+// and turns the plan on. The browser's word is never taken for it.
+async function confirmRazorpay(resp){
+  apMsg('Confirming your payment with Razorpay…');
+  const body={orderId:resp.razorpay_order_id,paymentId:resp.razorpay_payment_id,signature:resp.razorpay_signature};
+  for(let i=0;i<5;i++){
+    let r; try{ r=await API.razorpayConfirm(body); }catch(e){ apMsg((e.data&&e.data.error)||"We couldn't confirm the payment yet. If Razorpay charged you, your plan turns on within a few minutes and your receipt is emailed.",true); return; }
+    if(r&&r.ok){ await payPlanDone(); return; }
+    await new Promise(res=>setTimeout(res,3000));
+  }
+  apMsg("Razorpay is still confirming your payment. Your plan turns on as soon as it does, and your receipt is emailed then. You can close this window.",false);
 }
 async function payPlanDone(renewsOn){
   // Entitlement is granted server-side; refresh credits/plan and confirm.
   try{ state.credits=await API.aiCredits(); const me=await API.me(); state.user=me.user; state.billing=await API.billingStatus(); }catch(_){}
   closeAppPay(); closeModal();
-  toast('You’re upgraded!',`Your ${PAY_PLAN?PAY_PLAN.name:''} plan is now active.${renewsOn?` It renews automatically on ${fmtDay(renewsOn)}.`:''}`,'success');
+  const until=state.billing&&state.billing.paidWith==='razorpay'&&state.billing.paidThrough;
+  toast('You’re upgraded!',`Your ${PAY_PLAN?PAY_PLAN.name:''} plan is now active.${renewsOn?` It renews automatically on ${fmtDay(renewsOn)}.`:until?` It's paid until ${fmtDay(until)}.`:''}`,'success');
   render();
 }
 

@@ -7,7 +7,8 @@ import { AppError } from "../../middleware/error";
 import * as pp from "../../lib/paypal";
 import { fulfilOnce, grantFromNotes } from "./fulfil";
 import { moveToFree } from "./refund";
-import { DAY_MS, GRACE_DAYS, billingView, labelPayments, type PaymentRow, mapSubStatus, renewalDate, shouldExpire, subscriptionPaidUntil, type BillingView } from "./period";
+import { markWebhook } from "./billing.service";
+import { DAY_MS, GRACE_DAYS, RENEWAL_NOTICE_DAYS, billingView, labelPayments, type PaymentRow, mapSubStatus, renewalDate, shouldExpire, subscriptionPaidUntil, type BillingView } from "./period";
 
 // Auto-renewing plans through PayPal Subscriptions.
 //
@@ -295,7 +296,11 @@ export async function billingStatus(workspaceId: string): Promise<BillingView> {
   ]);
   // Only the subscription behind the current plan counts.
   const current = sub && ws?.plan?.key === sub.planKey ? sub : null;
-  return billingView({
+  // How the current plan was last paid for (Razorpay plans are paid again each period).
+  const last = ws?.plan?.key && ws.plan.key !== "free"
+    ? await prisma.purchase.findFirst({ where: { workspaceId, kind: "subscription", planKey: ws.plan.key, status: "active" }, orderBy: { createdAt: "desc" }, select: { provider: true, interval: true, amount: true, currency: true } })
+    : null;
+  const view = billingView({
     isAdmin,
     ltdTierName: ws?.ltdTier?.name ?? null,
     planKey: ws?.plan?.key ?? null,
@@ -303,6 +308,8 @@ export async function billingStatus(workspaceId: string): Promise<BillingView> {
     paidUntil: ws?.paidUntil ?? null,
     sub: current ? { status: current.status, interval: current.interval, amount: current.amount, currency: current.currency } : null,
   });
+  if (!last) return view;
+  return { ...view, paidWith: last.provider, ...(view.state === "prepaid" ? { interval: last.interval || undefined, amount: last.amount, currency: last.currency || undefined } : {}) };
 }
 
 /**
@@ -382,3 +389,31 @@ export async function expirePaidPlans(now = new Date()): Promise<void> {
   }
 }
 
+
+/**
+ * Worker: a plan paid one period at a time (Razorpay in India) never charges by
+ * itself, so its owner gets one email a few days before the paid time runs out,
+ * with how to pay for the next period. Sent once per end date.
+ */
+export async function remindPrepaidRenewals(now = new Date()): Promise<void> {
+  const until = new Date(now.getTime() + (RENEWAL_NOTICE_DAYS + GRACE_DAYS) * DAY_MS);
+  const due = await prisma.workspace.findMany({
+    where: { paidUntil: { gt: now, lte: until }, ltdTierId: null, planId: { not: null } },
+    select: { id: true, paidUntil: true, plan: { select: { key: true, name: true } } },
+    take: 200,
+  });
+  for (const w of due) {
+    try {
+      if (!w.paidUntil || !w.plan || w.plan.key === "free" || (await isAdminWorkspace(w.id))) continue;
+      const renewing = await prisma.subscription.findFirst({ where: { workspaceId: w.id, status: { in: RENEWING } }, select: { id: true } });
+      if (renewing) continue; // PayPal renews it, and the app says so.
+      if (!(await markWebhook("reminder", `prepaid:${w.id}:${w.paidUntil.toISOString().slice(0, 10)}`))) continue;
+      const last = await prisma.purchase.findFirst({ where: { workspaceId: w.id, kind: "subscription", planKey: w.plan.key, status: "active" }, orderBy: { createdAt: "desc" }, select: { interval: true } });
+      const period = last?.interval === "annual" ? "year" : "month";
+      await tell(w.id, `Your SocioPost ${w.plan.name} plan is paid until ${fmtDate(renewalDate(w.paidUntil))}`,
+        `Your ${w.plan.name} plan is paid until ${fmtDate(renewalDate(w.paidUntil))}. It doesn't renew by itself, so nothing will be charged.\n\nTo keep it, pay for the next ${period} in SocioPost under Settings → Plan & billing → "Pay for the next ${period}": ${APP_URL()}/app\nPaying early is fine; the new ${period} starts when the current one ends.\n\nIf you don't, your workspace moves to the Free plan on ${fmtDate(w.paidUntil)}. Your posts and connected accounts are kept.`);
+    } catch (e: any) {
+      logger.warn({ err: e?.message, workspaceId: w.id }, "renewal reminder failed; will retry");
+    }
+  }
+}
