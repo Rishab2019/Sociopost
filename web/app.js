@@ -1138,7 +1138,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&state.modal) close
 function closeModal(){ state.modal=null; const m=document.getElementById('modal-root'); if(m)m.remove(); }
 function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='pick'?PickModal():state.modal==='upgrade'?UpgradeModal():state.modal==='review'?ReviewModal():state.modal==='redeem'?RedeemModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
 function ConnectModal(){ const ready=state.platforms.filter(p=>connectKind(p.key)==='manual'&&CONNECT_SPECS[p.key]); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
-  <div class="mh"><span class="mt">Connect a network</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
+  <div class="mh"><span class="mt">Connect a network</span><button class="iconbtn" aria-label="Close" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb">
     <div class="chips mb3">${ready.map(p=>`<button class="ptoggle ${state.connectPlat===p.key?'on':''}" onclick="setConnectPlat('${p.key}')">${plat(p.key,'pl-xs')} ${platName(p.key)}</button>`).join('')}</div>
     <div id="c_fields"></div>
@@ -1161,7 +1161,7 @@ let pickData=null;
 async function openPick(id){ try{ const r=await API.oauthPending(id); pickData={id, ...r, sel:new Set()}; state.modal='pick'; renderModal(); }catch(e){ toast('Choice expired', e.message||'Connect again.','warning'); } }
 function togglePick(i){ if(!pickData)return; const o=pickData.options[i]; if(!o)return; pickData.sel.has(o.id)?pickData.sel.delete(o.id):pickData.sel.add(o.id); renderModal(); }
 function PickModal(){ const d=pickData||{options:[]}; const left=d.remaining; return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
-  <div class="mh"><span class="mt">Choose where to post on ${esc(platName(d.platformKey))}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
+  <div class="mh"><span class="mt">Choose where to post on ${esc(platName(d.platformKey))}</span><button class="iconbtn" aria-label="Close" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb">
     <p class="muted tsm mb2">Your sign-in can post to these. Each one you pick uses one account slot${left!=null?` (${left} left on your plan)`:''}.</p>
     ${d.options.map((o,i)=>`<label class="flex ac gap2" style="padding:8px 0;border-top:1px solid var(--line);cursor:pointer"><input type="checkbox" ${d.sel.has(o.id)?'checked':''} onchange="togglePick(${i})"><span style="flex:1;min-width:0"><span class="tsm fsb trunc">${esc(o.name||o.handle)}</span>${o.handle&&o.handle!==o.name?`<span class="txs muted3"> ${esc(o.handle)}</span>`:''}</span>${o.connected?'<span class="badge b-pos">connected</span>':''}</label>`).join('')}
@@ -1176,7 +1176,7 @@ function showUpgrade(msg){ if(isUnlimited()){ toast('Not available right now', m
 function setUpgradeInterval(i){ upgradeInterval=i; renderModal(); }
 function planPrice(p,interval){ return interval==='annual'&&p.annualPrice>0?p.annualPrice:p.monthlyPrice; }
 function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); const live=!!state.payCfg.paymentsEnabled; const hasAnnual=paid.some(p=>p.annualPrice>0); const iv=hasAnnual?upgradeInterval:'monthly'; return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
-  <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
+  <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" aria-label="Close" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan. It turns on as soon as your PayPal payment goes through, then renews automatically every month or year until you cancel in Settings → Plan & billing. Changed your mind? You get a full refund within 7 days, no questions asked.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
     ${live&&hasAnnual?`<div class="flex ac gap2 mb3"><button class="btn btn-sm ${iv==='monthly'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('monthly')">Monthly</button><button class="btn btn-sm ${iv==='annual'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('annual')">Yearly · 2 months free</button></div>`:''}
     ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span style="text-align:right"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?'<span class="txs muted3" style="display:block">renews automatically, cancel anytime</span>':''}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(String(p.name||'').replace(/['\\]/g,''))}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
@@ -1189,7 +1189,7 @@ function inAppPayModal(){
   let m=document.getElementById('appPay'); if(m) return m;
   m=document.createElement('div'); m.id='appPay';
   m.innerHTML=`<div class="overlay" onclick="if(event.target===this)closeAppPay()"><div class="modal" style="max-width:380px">
-    <div class="mh"><span class="mt" id="apTitle">Checkout</span><button class="iconbtn" onclick="closeAppPay()">${ic('x')}</button></div>
+    <div class="mh"><span class="mt" id="apTitle">Checkout</span><button class="iconbtn" aria-label="Close" onclick="closeAppPay()">${ic('x')}</button></div>
     <div class="mb">
       <div class="fb" id="apAmt" style="color:var(--accent,#1f45ff);margin-bottom:12px"></div>
       <button id="apRzp" class="btn btn-primary btn-full">Pay with card / UPI / Google Pay</button>

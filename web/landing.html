@@ -194,7 +194,7 @@
     <a href="#platforms">Platforms</a>
     <a href="#pricing">Pricing</a>
     <a href="/app">Sign in</a>
-    <a class="btn btn-primary btn-sm" href="#waitlist">Join waitlist</a>
+    <a class="btn btn-primary btn-sm" href="#waitlist" id="navCta">Join waitlist</a>
   </div>
 </nav>
 
@@ -258,8 +258,8 @@
         <div class="fg"><label class="fl" for="bizSeats">Team size</label><input id="bizSeats" placeholder="Seats needed" /></div>
       </div>
       <div class="fg"><label class="fl" for="bizMsg">What are you looking for?</label><textarea id="bizMsg" rows="4" placeholder="Networks, number of brands, anything else"></textarea></div>
-      <button class="btn btn-primary btn-lg" type="submit">Send enquiry</button>
-      <div id="bizMsgOut" style="min-height:18px;margin-top:10px;font-size:13px"></div>
+      <button class="btn btn-primary btn-lg" type="submit" id="bizBtn">Send enquiry</button>
+      <div id="bizMsgOut" role="status" aria-live="polite" style="min-height:18px;margin-top:10px;font-size:13px"></div>
     </form>
   </div>
 </div>
@@ -272,10 +272,10 @@
     </div>
     <div>
       <form class="wl-form" id="wlForm">
-        <input type="email" id="wlEmail" placeholder="you@email.com" required />
-        <button class="btn btn-primary btn-lg" type="submit">Join waitlist</button>
+        <input type="email" id="wlEmail" placeholder="you@email.com" autocomplete="email" aria-label="Your email" required />
+        <button class="btn btn-primary btn-lg" type="submit" id="wlBtn">Join waitlist</button>
       </form>
-      <div class="msg" id="wlMsg"></div>
+      <div class="msg" id="wlMsg" role="status" aria-live="polite"></div>
     </div>
   </div>
 </div>
@@ -539,8 +539,18 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     note.style.display = PAYMENTS_ON && PRICING.ltds.length ? 'block' : 'none';
     if(CONFIG.razorpayEnabled) note.textContent = 'Pay once with PayPal, a card, or UPI in India. Your lifetime code shows on screen and is emailed after payment. Redeem it in the app with "Redeem a code". Full refund within 7 days, no questions asked.';
   }
+  // Once SocioPost is open (payments switched on), the main buttons lead to sign-up
+  // instead of the waitlist, and the "launching soon" wording goes.
+  function applyLaunchState(){
+    if(!PAYMENTS_ON) return;
+    const nav=document.getElementById('navCta'); if(nav){ nav.href='/app?mode=signup'; nav.textContent='Start free'; }
+    const hero=document.getElementById('heroCta'); if(hero){ hero.href='/app?mode=signup'; hero.innerHTML='Start free '+ic('arrowR','ico-sm'); }
+    const kick=document.querySelector('#heroKick span'); if(kick) kick.textContent='Built for 22 networks';
+    const note=document.getElementById('heroNote'); if(note) note.innerHTML=`${ic('check','ico-sm')} Free plan, no card needed · Lifetime deals available`;
+    const wl=document.getElementById('waitlist'); if(wl) wl.style.display='none';
+  }
   async function loadPricing(){
-    await loadConfig();
+    await loadConfig(); applyLaunchState();
     if(!PAYMENTS_ON) document.getElementById('pricingSub').textContent = "Plans open at launch. Join the waitlist and we'll email you the moment they do. Every plan includes all 22 networks.";
     try{
       const data = await (await fetch('/api/plans')).json();
@@ -582,7 +592,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   let PAY_CTX = null; // { tier, name, price, email }
 
   async function preorder(tier, name, price){
-    if(!PAYMENTS_ON){ alert("Pre-orders aren't open yet. Join the waitlist and we'll email you."); location.hash = '#waitlist'; return; }
+    if(!PAYMENTS_ON){ location.hash = '#waitlist'; const m=document.getElementById('wlMsg'); if(m){ m.className='msg'; m.textContent="Lifetime deals aren't open yet. Join the waitlist and we'll email you."; } return; }
     PAY_CTX = { tier, name, price };
     const m = payModalEl();
     document.getElementById('pmTitle').textContent = `${name} — Lifetime`;
@@ -678,7 +688,10 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   // Business enquiry -> /api/public/enquiry (stored + emailed to admin).
   document.getElementById('bizForm').addEventListener('submit', async (e)=>{
     e.preventDefault();
-    const out = document.getElementById('bizMsgOut');
+    const out = document.getElementById('bizMsgOut'), btn = document.getElementById('bizBtn');
+    if(!document.getElementById('bizName').value.trim()){ out.style.color='var(--neg)'; out.textContent='Please add your name.'; return; }
+    if(!emailOk(document.getElementById('bizEmail').value.trim())){ out.style.color='var(--neg)'; out.textContent='Please enter a valid work email.'; return; }
+    if(btn.disabled) return; btn.disabled = true;
     out.style.color = 'var(--ink-3)'; out.textContent = 'Sending…';
     try{
       const res = await fetch('/api/public/enquiry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
@@ -686,24 +699,28 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
         company:document.getElementById('bizCompany').value, seats:document.getElementById('bizSeats').value,
         message:document.getElementById('bizMsg').value, source:'app-landing', company_site:hp()
       })});
-      if(!res.ok) throw new Error();
-      out.style.color = 'var(--pos)'; out.textContent = "Thanks, we'll be in touch soon.";
+      if(!res.ok){ const d=await res.json().catch(()=>({})); throw new Error(res.status===429?(d.error||'Too many tries. Wait a minute and try again.'):res.status<500?'Please check the form and try again.':''); }
+      out.style.color = 'var(--pos)'; out.textContent = "Thanks, we'll be in touch by email soon.";
       document.getElementById('bizForm').reset();
-    }catch(_){ out.style.color = 'var(--neg)'; out.textContent = "Couldn't send. Please email us directly."; }
+    }catch(err){ out.style.color = 'var(--neg)'; out.textContent = (err&&err.message) || "Couldn't send right now. Please try again in a moment."; }
+    finally{ btn.disabled = false; }
   });
 
   // Waitlist submit.
   document.getElementById('wlForm').addEventListener('submit', async (e)=>{
     e.preventDefault();
     const email = document.getElementById('wlEmail').value.trim();
-    const msg = document.getElementById('wlMsg');
+    const msg = document.getElementById('wlMsg'), btn = document.getElementById('wlBtn');
+    if(!emailOk(email)){ msg.className='msg err'; msg.textContent='Please enter a valid email address.'; return; }
+    if(btn.disabled) return; btn.disabled = true;
     msg.className = 'msg'; msg.textContent = 'Joining…';
     try{
       const res = await fetch('/api/public/waitlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,source:'landing',company_site:hp()})});
-      if(!res.ok) throw new Error();
+      if(!res.ok){ const d=await res.json().catch(()=>({})); throw new Error(res.status===429?(d.error||'Too many tries. Wait a minute and try again.'):''); }
       msg.className = 'msg ok'; msg.textContent = "You're on the list! We'll email you when early access opens.";
       document.getElementById('wlEmail').value = '';
-    }catch(_){ msg.className = 'msg err'; msg.textContent = "Couldn't join right now. Please try again."; }
+    }catch(err){ msg.className = 'msg err'; msg.textContent = (err&&err.message) || "Couldn't join right now. Please try again."; }
+    finally{ btn.disabled = false; }
   });
 </script>
 <script src="/track.js" defer></script>
