@@ -70,6 +70,9 @@ const fetchers: Record<string, MetricsFetcher> = {
   // li, tk, etc. register their insights fetchers here as apps are approved.
 };
 
+/** Networks whose follower counts SocioPost reads today. */
+export const ANALYTICS_NETWORKS: readonly string[] = Object.keys(fetchers);
+
 export async function syncAnalytics() {
   const accounts = await prisma.socialAccount.findMany({
     where: { status: "connected" },

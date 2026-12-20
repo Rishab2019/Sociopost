@@ -442,7 +442,6 @@ const NAV=[
   {ic:'image',label:'AI Images',page:'ai-image'},
   {ic:'folder',label:'Media',page:'media'},
   {ic:'refresh',label:'Automations',page:'automations'},
-  {ic:'link',label:'Link in bio',page:'linkbio'},
   {s:'Measure'},
   {ic:'chart',label:'Analytics',page:'analytics'},
   {s:'Manage'},
@@ -546,7 +545,7 @@ function Accounts(){
     ${PageHead('Accounts','Connect the networks you publish to. Tokens are encrypted — we never store passwords.')}
     <div class="tabs">${[['connected','Connected'],['add','Add a network'],['matrix','Capabilities']].map(([t,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.socialTab='${t}';render()">${l}</div>`).join('')}</div>
     ${tab==='connected'?`<div class="g-auto">
-        ${state.accounts.map(a=>`<div class="conn on">${plat(a.p,'pl-lg')}<div class="conn-main"><div class="conn-name">${esc(a.name)}</div><div class="conn-sub">${platName(a.p)}</div><div class="mt1">${badge(a.status)}</div></div>${a.status==='expired'&&connectKind(a.p)==='oauth'?`<button class="btn btn-primary btn-sm" onclick="oauthConnect('${a.p}')">Reconnect</button>`:''}<button class="btn btn-secondary btn-sm acct-disc" onclick="removeAccount('${a.id}')">${ic('trash','ico-sm')} Disconnect</button></div>`).join('')}
+        ${state.accounts.map(a=>`<div class="conn on">${plat(a.p,'pl-lg')}<div class="conn-main"><div class="conn-name">${esc(a.name)}</div><div class="conn-sub">${platName(a.p)}</div><div class="mt1">${badge(a.status)}</div></div>${a.status!=='connected'&&connectKind(a.p)==='oauth'?`<button class="btn btn-primary btn-sm" onclick="oauthConnect('${a.p}')">Reconnect</button>`:a.status!=='connected'&&connectKind(a.p)==='manual'?`<button class="btn btn-primary btn-sm" onclick="showConnect('${a.p}')">Reconnect</button>`:''}<button class="btn btn-secondary btn-sm acct-disc" onclick="removeAccount('${a.id}')">${ic('trash','ico-sm')} Disconnect</button></div>`).join('')}
         <div class="conn" style="border-style:dashed;cursor:pointer;justify-content:center;color:var(--ink-3)" onclick="showConnect()">${ic('plus','ico-sm')} Connect a network</div>
       </div>${!state.accounts.length?comingSoon('at','No accounts yet','Connect a network to publish for real.'):''}`
     :tab==='add'?`
@@ -889,10 +888,19 @@ function Scheduled(){
 
 // ---------- analytics ----------
 async function Analytics(){ return Topbar('Analytics')+`<div class="content"><div class="wrap">${PageHead('Analytics','Audience metrics from your connected networks.')}<div id="an_body">${comingSoon('chart','Loading…','')}</div></div></div>`; }
-async function loadAnalytics(){ const box=document.getElementById('an_body'); if(!box)return; try{ const a=await API.analytics(); const r=(a&&a.rollup)||{}; const has=state.accounts.length>0;
-  box.innerHTML=`<div class="stat-row">${[['eye','Followers',r.followers],['layers','Reach',r.reach],['message','Engagements',r.engagements],['target','Clicks',r.clicks]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${fmt(n||0)}</div></div>`).join('')}</div>
-    <div class="note">${ic('info')}<span>${has?'Figures roll up across your connected accounts. Per-post and per-network breakdowns arrive as each network\'s insights API syncs.':'Connect an account to start collecting analytics.'}</span></div>`;
-  }catch(e){ box.innerHTML=comingSoon('chart','No analytics yet','Connect an account and publish to start collecting metrics.'); } }
+// Only real numbers: SocioPost reads follower counts from the networks that share
+// them, every few hours. Other networks say so instead of showing a zero.
+async function loadAnalytics(){ const box=document.getElementById('an_body'); if(!box)return;
+  if(!state.accounts.length){ box.innerHTML=comingSoon('chart','No accounts connected','Connect an account and its follower count shows here after the next update.')+`<div style="text-align:center;margin-top:-10px"><button class="btn btn-primary" onclick="navigate('accounts')">${ic('plus','ico-sm')} Connect an account</button></div>`; return; }
+  let a; try{ a=await API.analytics(); }catch(e){ if(e.status===401) return guard(()=>{throw e;}); box.innerHTML=comingSoon('chart',"Couldn't load analytics",e.message||'Try again in a moment.')+`<div style="text-align:center;margin-top:-10px"><button class="btn btn-secondary" onclick="loadAnalytics()">${ic('refresh','ico-sm')} Try again</button></div>`; return; }
+  const rows=(a&&a.perAccount)||[], rep=rows.filter(r=>r.reports), got=rep.filter(r=>r.latest);
+  const followers=got.reduce((n,r)=>n+(Number(r.latest.followers)||0),0);
+  const last=got.map(r=>new Date(r.latest.capturedAt)).sort((x,y)=>y-x)[0];
+  box.innerHTML=`<div class="stat-row">${[['users','Followers',got.length?fmt(followers):'—'],['at','Accounts reporting',`${got.length} of ${rows.length}`]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>
+    <div class="tw mb3"><table><thead><tr><th>Account</th><th style="text-align:right">Followers</th><th>Updated</th></tr></thead><tbody>${rows.map(r=>`<tr><td><div class="flex ac gap2">${plat(r.platform,'pl-sm')}<div style="min-width:0"><div class="tsm fsb trunc">${esc(r.name||r.handle||'')}</div><div class="txs muted3">${esc(platName(r.platform))}</div></div></div></td>
+      <td style="text-align:right" class="tsm fsb">${r.latest&&r.reports?fmt(Number(r.latest.followers)||0):'—'}</td>
+      <td class="txs muted">${!r.reports?`${esc(platName(r.platform))} doesn't share this with SocioPost yet`:r.status!=='connected'?'Reconnect to update':r.latest?new Date(r.latest.capturedAt).toLocaleString():'Waiting for the first update'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="note">${ic('info')}<span>Follower counts come straight from Facebook, Instagram, X, YouTube and Pinterest, and update every few hours${last?`. Last update ${last.toLocaleString()}`:''}. SocioPost never estimates numbers.</span></div>`; }
 
 // ---------- settings ----------
 // Settings → Profile: name, email, password, sessions. Each form saves on its own,
@@ -1006,15 +1014,65 @@ async function onLibraryUpload(input){ const f=input.files&&input.files[0]; if(!
   await guard(async()=>{ const webp=await compressImage(f); const name=(f.name||'upload').replace(/\.[^.]+$/,'')+'.webp'; await uploadBlob(webp, name, 'image', false); toast('Saved','Image added to your library.','success'); await loadMedia(); }); state.uploading=false; input.value=''; }
 function useLibraryItem(id){ const m=(state.library||[]).find(x=>x.id===id); if(!m)return; if(!state.composeMedia.some(x=>x.key===m.storageKey))state.composeMedia.push({key:m.storageKey,url:m.url,kind:m.kind,id:m.id}); navigate('compose'); toast('Added','Image attached to your post.','success'); }
 async function deleteLibraryItem(id){ if(!confirm('Delete this image from your library?'))return; await guard(async()=>{ await API.mediaDelete(id); toast('Deleted','Image removed from your library.','success'); await loadMedia(); }); }
-function Automations(){ return Topbar('Automations')+`<div class="content"><div class="wrap">${PageHead('Automations','Set a rule once and let SocioPost post for you.')}${comingSoon('refresh','In active development','RSS-to-social, recurring posts, evergreen recycling and approval workflows are being built.')}</div></div>`; }
-function LinkBio(){ return Topbar('Link in bio')+`<div class="content"><div class="wrap">${PageHead('Link in bio','One page for every link.')}${comingSoon('link','In active development','A hosted bio page with click tracking and themes is being built.')}</div></div>`; }
+// ---------- automations ----------
+// Blog feed to posts, and evergreen re-sharing. Both post on a schedule, so they
+// come with paid plans; the server enforces that and every other rule.
+function Automations(){ return Topbar('Automations',isFree()?'':`<button class="btn btn-primary btn-sm" onclick="openAutoForm()">${ic('plus','ico-sm')} New automation</button>`)+`<div class="content"><div class="wrap">${PageHead('Automations','Set a rule once and let SocioPost post for you.')}
+  ${isFree()?`<div class="note mb3">${ic('info')}<span>Automations post on a schedule, which comes with paid plans. <a onclick="showUpgrade('Upgrade to use automations')" style="color:var(--accent-ink);font-weight:600;cursor:pointer">See plans →</a></span></div>`:''}
+  <div id="auto_body">${comingSoon('refresh','Loading automations…','')}</div></div></div>`; }
+const AUTO_KINDS={rss:['Blog to posts','Posts each new article from your blog\'s RSS or Atom feed, with its title and link. Articles already on your blog when you start are not posted.'],blog:['Blog to posts',''],evergreen:['Re-share evergreen posts','Every few days, re-shares the text of one of your published posts, going through them all before repeating.']};
+function autoAccountNames(ids){ return (ids||[]).map(id=>{ const a=accById(id); return a?`${esc(a.name)} (${platName(a.p)})`:null; }).filter(Boolean).join(', ')||'no accounts'; }
+async function loadAutomations(){ const box=document.getElementById('auto_body'); if(!box)return;
+  let list; try{ list=await API.automations(); state.automations=list; }catch(e){ box.innerHTML=comingSoon('refresh',"Couldn't load automations",esc(e.message||'Try again in a moment.')); return; }
+  if(!list.length){ box.innerHTML=comingSoon('refresh','No automations yet',isFree()?'Automations come with paid plans.':'Turn new blog articles into posts, or keep your best posts going out on a rotation.')+(isFree()?'':`<div style="text-align:center;margin-top:-10px"><button class="btn btn-primary" onclick="openAutoForm()">${ic('plus','ico-sm')} New automation</button></div>`); return; }
+  box.innerHTML=`<div class="g-auto">${list.map(a=>{ const c=a.config||{}; const k=AUTO_KINDS[a.kind]||['Older automation type',''], ok=!!AUTO_KINDS[a.kind];
+    return `<div class="card"><div class="flex ac gap2 mb2"><span class="tsm fsb trunc" style="flex:1">${esc(a.name)}</span>${a.enabled?'<span class="badge b-pos"><span class="dot"></span>On</span>':'<span class="badge b-gray"><span class="dot"></span>Paused</span>'}</div>
+      <div class="txs muted3 mb2">${esc(k[0])}${a.kind==='evergreen'?` · every ${Number(c.intervalDays)||7} day${(Number(c.intervalDays)||7)===1?'':'s'}`:''}</div>
+      ${c.feedUrl?`<div class="txs mono trunc mb1" title="${esc(c.feedUrl)}">${esc(c.feedUrl)}</div>`:''}
+      <div class="txs muted mb1">Posts to ${autoAccountNames(c.accountIds)}</div>
+      <div class="txs muted3">${c.lastPostAt?`Last posted ${new Date(c.lastPostAt).toLocaleString()}`:a.lastRunAt?`Last checked ${new Date(a.lastRunAt).toLocaleString()}`:'Not run yet'}</div>
+      ${c.lastError?`<div class="txs mt1" style="color:var(--neg)">${esc(c.lastError)}</div>`:''}
+      <div class="flex gap2 mt2 wrap-f"><button class="btn btn-secondary btn-sm" onclick="toggleAuto('${a.id}',${!a.enabled})">${a.enabled?'Pause':'Turn on'}</button>${ok?`<button class="btn btn-ghost btn-sm" onclick="openAutoForm('${a.id}')">Edit</button>`:''}<button class="btn btn-ghost btn-sm" onclick="deleteAuto('${a.id}')">${ic('trash','ico-sm')} Delete</button></div></div>`; }).join('')}</div>`; }
+let autoEdit=null;
+function openAutoForm(id){ autoEdit=id?(state.automations||[]).find(a=>a.id===id)||null:null; if(!connAccts().length&&!autoEdit){ toast('Connect an account first','Automations post to your connected accounts.','warning'); return navigate('accounts'); } state.modal='auto'; renderModal(); }
+function AutoModal(){ const a=autoEdit, c=(a&&a.config)||{}; const kind=a?(a.kind==='blog'?'rss':a.kind):(state.autoKind||'rss'); const sel=new Set(c.accountIds||[]);
+  return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="au_title" style="max-width:520px">
+  <div class="mh"><span class="mt" id="au_title">${a?'Edit automation':'New automation'}</span><button class="iconbtn" aria-label="Close" onclick="closeModal()">${ic('x')}</button></div>
+  <div class="mb"><form onsubmit="event.preventDefault();saveAuto()" novalidate>
+    ${a?'':`<div class="chips mb3">${['rss','evergreen'].map(k=>`<button type="button" class="ptoggle ${kind===k?'on':''}" onclick="state.autoKind='${k}';renderModal()">${esc(AUTO_KINDS[k][0])}</button>`).join('')}</div>`}
+    <div class="txs muted3 mb3">${esc(AUTO_KINDS[kind][1])}</div>
+    <div class="fg"><label class="fl" for="au_name">Name</label><input id="au_name" maxlength="120" value="${esc(a?a.name:(kind==='rss'?'My blog':'Evergreen posts'))}"><div class="ferr" id="e_au_name" role="alert"></div></div>
+    ${kind==='rss'?`<div class="fg"><label class="fl" for="au_feed">Feed address</label><input id="au_feed" type="url" inputmode="url" placeholder="https://yourblog.com/feed" value="${esc(c.feedUrl||'')}"><div class="txs muted3 mt1">Most blogs have one at /feed or /rss.xml.</div><div class="ferr" id="e_au_feed" role="alert"></div></div>`
+      :`<div class="fg"><label class="fl" for="au_days">Re-share every</label><select id="au_days">${[1,2,3,5,7,14,30].map(d=>`<option value="${d}" ${(Number(c.intervalDays)||7)===d?'selected':''}>${d} day${d===1?'':'s'}</option>`).join('')}</select></div>`}
+    <div class="fg"><label class="fl">Post to</label><div style="max-height:180px;overflow:auto">${connAccts().map(x=>`<label class="flex ac gap2" style="padding:5px 0;cursor:pointer"><input type="checkbox" name="au_acc" value="${esc(x.id)}" ${sel.has(x.id)?'checked':''} style="width:auto">${plat(x.p,'pl-sm')}<span class="tsm">${esc(x.name)}</span></label>`).join('')}</div><div class="ferr" id="e_au_acc" role="alert"></div></div>
+    <div class="txs muted3 mb3">Each post uses one AI post from your plan, like a post you make yourself.</div>
+    <button id="au_btn" type="submit" class="btn btn-primary btn-full">${a?'Save changes':'Create and turn on'}</button>
+  </form></div></div></div>`; }
+async function saveAuto(){ const a=autoEdit; const kind=a?(a.kind==='blog'?'rss':a.kind):(state.autoKind||'rss');
+  ['au_name','au_feed','au_acc'].forEach(id=>pErr(id,''));
+  const name=(document.getElementById('au_name').value||'').trim(); if(!name) return pErr('au_name','Give it a name.');
+  const accountIds=[...document.querySelectorAll('input[name=au_acc]:checked')].map(i=>i.value); if(!accountIds.length) return pErr('au_acc','Pick at least one account.');
+  const config={accountIds};
+  if(kind==='rss'){ const f=(document.getElementById('au_feed').value||'').trim(); if(!/^https?:\/\/\S+\.\S+/.test(f)) return pErr('au_feed','Enter the full feed address, starting with https://'); config.feedUrl=f; }
+  else config.intervalDays=Number(document.getElementById('au_days').value)||7;
+  btnBusy('au_btn',true);
+  try{ if(a) await API.automationUpdate(a.id,{name,config}); else await API.automationCreate({kind,name,config,enabled:true});
+    closeModal(); toast(a?'Saved':'Automation on',a?'Your changes are saved.':kind==='rss'?'New articles will be posted as they appear.':'The first re-share goes out within a few minutes.','success'); loadAutomations(); }
+  catch(e){ btnBusy('au_btn',false); if(e.status===402) return showUpgrade(e.message); if(e.status===401) return guard(()=>{throw e;});
+    const msg=(e.data&&e.data.details&&Object.values(e.data.details.fieldErrors||{})[0]||[])[0]||e.message||"Couldn't save.";
+    if(/account/i.test(msg)) return pErr('au_acc',msg); if(document.getElementById('au_feed')&&!/name/i.test(msg)) return pErr('au_feed',msg); pErr('au_name',msg); } }
+async function toggleAuto(id,on){ await guard(async()=>{ await API.automationUpdate(id,{enabled:on}); toast(on?'Turned on':'Paused',on?'It will run within a few minutes.':'Nothing more will be posted until you turn it on.','success'); }); loadAutomations(); }
+async function deleteAuto(id){ const a=(state.automations||[]).find(x=>x.id===id); if(!confirm(`Delete "${a?a.name:'this automation'}"? Posts it already made stay.`))return; await guard(async()=>{ await API.automationDelete(id); toast('Deleted','The automation is gone.','success'); }); loadAutomations(); }
+window.openAutoForm=openAutoForm; window.saveAuto=saveAuto; window.toggleAuto=toggleAuto; window.deleteAuto=deleteAuto;
 
 // ---------- brand & autonomous drafts ----------
 async function Brand(){ return Topbar('Brand & Drafts')+`<div class="content"><div class="wrap">
   ${PageHead('Brand & Drafts','Set your brand voice once, then generate a week of on-brand drafts you can edit and schedule.')}
   <div id="brand_body">${comingSoon('target','Loading…','')}</div></div></div>`; }
 async function loadBrand(){ const box=document.getElementById('brand_body'); if(!box)return;
-  const b=await API.brandGet().catch(()=>null); state.brand=b||{};
+  // A failed load must not show an empty form: saving it would wipe the profile.
+  let b; try{ b=await API.brandGet(); }catch(e){ if(e.status===401) return guard(()=>{throw e;}); box.innerHTML=comingSoon('target',"Couldn't load your brand profile",e.message||'Try again in a moment.')+`<div style="text-align:center;margin-top:-10px"><button class="btn btn-secondary" onclick="loadBrand()">${ic('refresh','ico-sm')} Try again</button></div>`; return; }
+  state.brand=b||{};
   const p=state.brand; const topics=(p.topics||[]).join(', '); const networks=(p.networks||[]).join(', ');
   box.innerHTML=`
     <div class="card mb3"><div class="section-row">${ic('target','ico-sm')}<span class="card-title">Brand profile</span></div>
@@ -1033,21 +1091,21 @@ async function loadBrand(){ const box=document.getElementById('brand_body'); if(
         <div><label class="fl">Drafts per week</label><input id="br_cadence" type="number" min="1" max="14" value="${p.cadencePerWeek||5}"></div>
         <div style="display:flex;align-items:flex-end"><label class="flex ac gap2" style="cursor:pointer"><input id="br_auto" type="checkbox" ${p.autoWeekly?'checked':''} style="width:auto;margin:0"> Generate a fresh week automatically</label></div>
       </div>
-      <div class="flex gap2 mt3"><button class="btn btn-primary" onclick="brandSave()">${ic('checkCircle','ico-sm')} Save profile</button><button class="btn btn-secondary" onclick="brandAnalyze()" ${state.brandBusy?'disabled':''}>${ic('spark','ico-sm')} Analyze voice</button></div>
+      <div class="flex gap2 mt3"><button id="br_save" class="btn btn-primary" onclick="brandSave()" ${state.brandBusy?'disabled':''}>${ic('checkCircle','ico-sm')} Save profile</button><button class="btn btn-secondary" onclick="brandAnalyze()" ${state.brandBusy?'disabled':''}>${state.brandBusy==='voice'?'<span class="spin"></span>Analyzing…':`${ic('spark','ico-sm')} Analyze voice`}</button></div>
     </div>
     ${p.voiceSummary?`<div class="card mb3"><div class="section-row">${ic('spark','ico-sm')}<span class="card-title">Your brand voice</span><span class="badge b-pos" style="margin-left:auto"><span class="dot"></span>AI summary</span></div><p class="tsm" style="line-height:1.6">${esc(p.voiceSummary)}</p></div>`:''}
     <div class="card mb3"><div class="section-row">${ic('layers','ico-sm')}<span class="card-title">This week's drafts</span></div>
       <p class="txs muted mb2">Generate ${p.cadencePerWeek||5} on-brand drafts from your profile. They're saved as drafts — review, edit and schedule any of them from Queue → Drafts.</p>
-      <button class="btn btn-primary" onclick="brandGenerate()" ${state.brandBusy?'disabled':''}>${state.brandBusy?'Generating…':`${ic('spark','ico-sm')} Generate this week's drafts`}</button>
+      <button class="btn btn-primary" onclick="brandGenerate()" ${state.brandBusy?'disabled':''}>${state.brandBusy==='drafts'?'<span class="spin"></span>Generating…':`${ic('spark','ico-sm')} Generate this week's drafts`}</button>
       ${state.brandDrafts.length?`<div class="mt3">${state.brandDrafts.map(d=>`<div style="padding:11px 0;border-top:1px solid var(--line)"><div class="txs muted3 mb1">${esc(d.angle||'')}</div><div class="tsm" style="line-height:1.55;white-space:pre-wrap">${esc(d.text)}</div><div class="mt1"><button class="btn btn-ghost btn-sm" onclick="brandToCompose(${brandDraftIdx(d)})">${ic('edit','ico-sm')} Edit in composer</button></div></div>`).join('')}<div class="mt2"><button class="btn btn-secondary btn-sm" onclick="navigate('scheduled');state.scheduledTab='drafts';render()">View all drafts in Queue</button></div></div>`:''}
     </div>`;
 }
 function brandDraftIdx(d){ return state.brandDrafts.indexOf(d); }
 function brandForm(){ const g=id=>{const el=document.getElementById(id);return el?el.value:'';}; const list=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
   return { brandName:g('br_name'), audience:g('br_aud'), description:g('br_desc'), tone:g('br_tone'), topics:list(g('br_topics')), networks:list(g('br_nets')), samples:g('br_samples'), cadencePerWeek:Number(g('br_cadence'))||5, autoWeekly:!!(document.getElementById('br_auto')&&document.getElementById('br_auto').checked) }; }
-async function brandSave(){ await guard(async()=>{ state.brand=await API.brandSave(brandForm()); toast('Saved','Brand profile updated.','success'); render(); }); }
-async function brandAnalyze(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy=true; render(); const r=await API.brandAnalyze(); state.brand=await API.brandGet(); toast('Voice ready','Your brand voice summary is updated.','success'); }); state.brandBusy=false; render(); }
-async function brandGenerate(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy=true; render(); const r=await API.brandGenerate({}); state.brandDrafts=r.drafts||[]; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); toast('Drafts ready',`Generated ${r.count} draft${r.count===1?'':'s'}.`,'success'); }); state.brandBusy=false; render(); }
+async function brandSave(){ if(state.brandBusy)return; btnBusy('br_save',true); let ok=false; await guard(async()=>{ state.brand=await API.brandSave(brandForm()); ok=true; toast('Saved','Brand profile updated.','success'); }); if(ok) render(); else btnBusy('br_save',false); }
+async function brandAnalyze(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy='voice'; render(); const r=await API.brandAnalyze(); state.brand=await API.brandGet(); toast('Voice ready','Your brand voice summary is updated.','success'); }); state.brandBusy=false; render(); }
+async function brandGenerate(){ if(state.brandBusy)return; await guard(async()=>{ await API.brandSave(brandForm()); state.brandBusy='drafts'; render(); const r=await API.brandGenerate({}); state.brandDrafts=r.drafts||[]; state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits(); toast('Drafts ready',`Generated ${r.count} draft${r.count===1?'':'s'}.`,'success'); }); state.brandBusy=false; render(); }
 function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.composeText=d.text; state.composeTarget='all'; navigate('compose'); toast('Added','Dropped into the composer.','success'); }
 
 // ---------- admin ----------
@@ -1136,7 +1194,7 @@ async function doRevokeCode(id){ if(!confirm('Revoke this code? Anyone who redee
 // ---------- modals ----------
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&state.modal) closeModal(); });
 function closeModal(){ state.modal=null; const m=document.getElementById('modal-root'); if(m)m.remove(); }
-function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='pick'?PickModal():state.modal==='upgrade'?UpgradeModal():state.modal==='review'?ReviewModal():state.modal==='redeem'?RedeemModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
+function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='pick'?PickModal():state.modal==='upgrade'?UpgradeModal():state.modal==='review'?ReviewModal():state.modal==='redeem'?RedeemModal():state.modal==='auto'?AutoModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
 function ConnectModal(){ const ready=state.platforms.filter(p=>connectKind(p.key)==='manual'&&CONNECT_SPECS[p.key]); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">Connect a network</span><button class="iconbtn" aria-label="Close" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb">
@@ -1274,12 +1332,12 @@ async function payPlanDone(renewsOn){
 }
 
 // ---------- render ----------
-const PAGES={dashboard:Dashboard,accounts:Accounts,compose:Compose,calendar:Calendar,scheduled:Scheduled,'ai-text':AIText,'ai-image':AIImage,media:Media,automations:Automations,linkbio:LinkBio,profile:Profile};
+const PAGES={dashboard:Dashboard,accounts:Accounts,compose:Compose,calendar:Calendar,scheduled:Scheduled,'ai-text':AIText,'ai-image':AIImage,media:Media,automations:Automations,profile:Profile};
 const ASYNC_PAGES={analytics:Analytics,admin:Admin,brand:Brand};
 function render(){ const root=document.getElementById('root'); if(!root||!state.user)return;
   let fn=PAGES[state.page]||ASYNC_PAGES[state.page]||Dashboard;
   const result=fn();
-  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); if(state.page==='media')loadMedia(); if(state.page==='profile'&&state.profileTab==='billing'&&!isUnlimited())loadBilling(); };
+  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); if(state.page==='media')loadMedia(); if(state.page==='automations')loadAutomations(); if(state.page==='profile'&&state.profileTab==='billing'&&!isUnlimited())loadBilling(); };
   if(result&&typeof result.then==='function') result.then(draw); else draw(result);
 }
 
