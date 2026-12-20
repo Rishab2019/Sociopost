@@ -82,6 +82,14 @@ openssl rand -hex 32   # TOKEN_ENC_KEY
 5. Test a payment in test mode; confirm the webhook returns 200 and the plan/LTD unlocks. **Entitlements are only granted by this webhook — never by the browser.**
 
 
+## 5a. Auto-renewing plans (PayPal Subscriptions)
+- Monthly and yearly plans are PayPal subscriptions: PayPal charges the buyer every month or year until they cancel. Lifetime deals and add-on packs stay one-time payments.
+- The first checkout for each plan and price makes a PayPal product ("SocioPost") and a billing plan in your PayPal account by itself (5 plans x monthly/yearly = 10 at most). A new price makes a new billing plan; people already subscribed keep their price.
+- **Required:** on the PayPal webhook for `https://yourdomain.com/api/billing/webhook/paypal`, tick these events as well as PAYMENT.CAPTURE.COMPLETED: **PAYMENT.SALE.COMPLETED** (each renewal), **BILLING.SUBSCRIPTION.ACTIVATED**, **BILLING.SUBSCRIPTION.PAYMENT.FAILED**, **BILLING.SUBSCRIPTION.SUSPENDED**, **BILLING.SUBSCRIPTION.CANCELLED**, **BILLING.SUBSCRIPTION.EXPIRED**. Without PAYMENT.SALE.COMPLETED, renewals are only picked up when a plan is about to end (the hourly expiry job asks PayPal first).
+- Every paid plan now has an end date (`Workspace.paidUntil`, the renewal date plus 3 days' grace). An hourly job moves a workspace whose paid time ran out to Free (posts and accounts kept) and emails the owner. Admins, lifetime deals and plans set by hand (no end date, e.g. Business) never end.
+- Buyers cancel in **Settings > Plan & billing > Cancel auto-renew** (or in PayPal); the plan works until the end of what was paid. A refund or a lifetime code redeemed on the workspace also cancels its subscription.
+- Test in PayPal sandbox (`PAYPAL_ENV=sandbox`) before live: subscribe, check the plan turns on, then in the sandbox check a refund of a subscription payment goes through from the Help chat.
+
 ## 5b. 7-day refunds (PayPal)
 - Customers refund a plan payment, or a lifetime deal bought on the site, themselves in the Help chat within 7 days of paying: once per payment, once per account, never more than PayPal captured for that payment. The workspace then moves to Free; a refunded lifetime code is revoked. Lifetime codes sold before this change carry no payment record, so the chat can't refund those; refund them by hand in PayPal. Every refund shows in **Admin > Refunds**.
 - Nothing to set up: refunds use the same `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET`. The PayPal app needs the standard refund permission (on by default for REST apps).

@@ -7,6 +7,7 @@
   const S = {
     config: null,
     _sdkPromise: null,
+    _subPromise: null,
   };
 
   function loadScript(src, attrs) {
@@ -53,6 +54,52 @@
       return !!window.paypal;
     })();
     return S._sdkPromise;
+  };
+
+  // A second copy of the PayPal SDK for auto-renewing plans. Subscriptions need
+  // vault=true&intent=subscription, which can't share a script with one-time
+  // orders, so it loads under its own name (window.paypalSubscriptions).
+  S.loadSubSdk = async function () {
+    if (S._subPromise) return S._subPromise;
+    S._subPromise = (async () => {
+      const c = await S.loadConfig();
+      if (!c || !c.paypalClientId) return false;
+      const sdkUrl =
+        "https://www.paypal.com/sdk/js?client-id=" +
+        encodeURIComponent(c.paypalClientId) +
+        "&vault=true&intent=subscription&components=buttons";
+      try { await loadScript(sdkUrl, { "data-namespace": "paypalSubscriptions" }); } catch (_) { S._subPromise = null; return false; }
+      return !!window.paypalSubscriptions;
+    })();
+    return S._subPromise;
+  };
+
+  /* Render PayPal subscribe buttons into `container`. Resolves true when shown.
+   * opts = { createSubscription: async ()=>subscriptionId, onApprove: async (subscriptionId)=>{},
+   *          onError: (e)=>{}, onCancel: ()=>{} } */
+  S.renderPayPalSubscription = async function (container, opts) {
+    const ok = await S.loadSubSdk().catch(() => false);
+    const ns = window.paypalSubscriptions;
+    if (!ok || !ns || !ns.Buttons) return false;
+    container.innerHTML = "";
+    try {
+      await ns
+        .Buttons({
+          style: { layout: "vertical", shape: "rect", label: "subscribe", height: 44 },
+          createSubscription: () => opts.createSubscription(),
+          onApprove: async (data) => {
+            try { await opts.onApprove(data.subscriptionID); }
+            catch (e) { opts.onError && opts.onError(e); }
+          },
+          onCancel: () => { opts.onCancel && opts.onCancel(); },
+          onError: (e) => { opts.onError && opts.onError(e); },
+        })
+        .render(container);
+      return true;
+    } catch (e) {
+      opts.onError && opts.onError(e);
+      return false;
+    }
   };
 
   S.available = async function () {

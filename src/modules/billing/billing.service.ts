@@ -1,6 +1,7 @@
 import { prisma } from "../../lib/prisma";
 import * as credits from "../credits/credits.service";
 import { AppError } from "../../middleware/error";
+import { prepaidUntil } from "./period";
 
 const bmax = (a: bigint, b: bigint) => (a > b ? a : b);
 const bmin = (a: bigint, b: bigint) => (a < b ? a : b);
@@ -19,7 +20,7 @@ const nmin = (a: number, b: number) => Math.min(a, b);
  *  - DOWNGRADE (to a lower plan, mid-cycle)   -> clamp each balance down to the new allowance,
  *    period kept. (Usually you'd schedule this for period end; clamping is the safe interim.)
  */
-export async function applySubscription(workspaceId: string, planKey: string, providerRef: string, amount: number, provider: string, interval: string = "monthly", currency?: string): Promise<boolean> {
+export async function applySubscription(workspaceId: string, planKey: string, providerRef: string, amount: number, provider: string, interval: string = "monthly", currency?: string, opts: { paidUntil?: Date } = {}): Promise<boolean> {
   const plan = await prisma.plan.findUnique({ where: { key: planKey } });
   if (!plan) throw new AppError(404, "Unknown plan");
   // Already applied for this payment (a second webhook event, or a retry after a
@@ -38,7 +39,11 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
       : plan.displayOrder < cur.displayOrder ? "downgrade"
       : "fresh"; // same tier -> treat as renewal (fresh allocation)
 
-    await tx.workspace.update({ where: { id: workspaceId }, data: { planId: plan.id, ltdTierId: null } });
+    // Every paid period ends. An auto-renewing plan passes PayPal's next billing
+    // date; a one-time payment runs one period from now (or from the current end,
+    // when the same plan is paid again early).
+    const paidUntil = opts.paidUntil ?? prepaidUntil(new Date(), ws?.paidUntil, cur?.id === plan.id, interval);
+    await tx.workspace.update({ where: { id: workspaceId }, data: { planId: plan.id, ltdTierId: null, paidUntil } });
 
     const ent = { maxAccounts: plan.maxAccounts, maxWorkspaces: plan.maxWorkspaces, maxUsers: plan.maxUsers, monthlyUnits: plan.monthlyUnits, textInTokens: plan.textInTokens, textOutTokens: plan.textOutTokens, premiumTextInTokens: plan.premiumTextInTokens, premiumTextOutTokens: plan.premiumTextOutTokens, economyImages: plan.economyImages, advancedImages: plan.advancedImages, adaptivePosts: plan.adaptivePosts, maxPostChars: plan.maxPostChars, maxAccountsPerPost: plan.maxAccountsPerPost, storedMedia: plan.storedMedia, premiumModels: plan.premiumModels, storageMb: plan.storageMb };
     await tx.entitlement.upsert({ where: { workspaceId }, update: ent, create: { workspaceId, ...ent } });

@@ -712,7 +712,8 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
       </div>
       <div class="txs muted3 mt2">Signed in somewhere you don't recognise? Sign out everywhere else, then change your password with "Forgot password".</div>
     </div>`
-    :`<div class="card mb3" style="max-width:560px"><div class="section-row">${ic('card','ico-sm')}<span class="card-title">Your allowances</span>${isUnlimited()?`<span class="badge b-pos" style="margin-left:auto"><span class="dot"></span>Admin · unlimited</span>`:''}</div>
+    :`${isUnlimited()?'':`<div class="card mb3" style="max-width:560px"><div class="section-row">${ic('bolt','ico-sm')}<span class="card-title">Your plan</span></div><div id="billing_plan_body"><div class="tsm muted">Loading…</div></div></div>`}
+    <div class="card mb3" style="max-width:560px"><div class="section-row">${ic('card','ico-sm')}<span class="card-title">Your allowances</span>${isUnlimited()?`<span class="badge b-pos" style="margin-left:auto"><span class="dot"></span>Admin · unlimited</span>`:''}</div>
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI posts left</span><span class="tsm mono fb">${cv.adaptive}</span></div>
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI text tokens</span><span class="tsm mono fb">${cv.unl?'Unlimited':cv.textK+'k'}</span></div>
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">Image credits</span><span class="tsm mono fb">${cv.unl?'Unlimited':`${cv.eco} eco · ${cv.adv} adv`}</span></div>
@@ -727,6 +728,35 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
 
 // 7-day refund on every paid plan, done in the Help chat (web/support.js). The
 // server checks every rule; this only tells people where to go.
+// ---------- Plan & billing: when the plan renews or ends ----------
+function fmtDay(iso){ try{ return new Date(iso).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}); }catch(_){ return ''; } }
+function money(cents){ return '$'+((cents||0)/100).toFixed((cents||0)%100?2:0); }
+function perLabel(b){ return b.interval==='annual'?'a year':'a month'; }
+async function loadBilling(){ const box=document.getElementById('billing_plan_body'); if(!box)return;
+  let b; try{ b=await API.billingStatus(); state.billing=b; }catch(e){ box.innerHTML=`<div class="tsm muted">Couldn't load your plan just now.</div>`; return; }
+  const live=!!(state.payCfg&&state.payCfg.paymentsEnabled);
+  const name=esc(b.planName||'');
+  const row=(t)=>`<div class="tsm" style="padding:2px 0 10px">${t}</div>`;
+  let html='';
+  if(b.state==='lifetime') html=row(`<b>${name}</b> lifetime deal. It never expires and never renews.`);
+  else if(b.state==='free') html=row(`You're on the <b>Free</b> plan.`)+(live?`<button class="btn btn-primary btn-sm" onclick="showUpgrade('Choose a plan')">${ic('bolt','ico-sm')} Choose a plan</button>`:'');
+  else if(b.state==='managed') html=row(`<b>${name}</b>. This plan is set up by the SocioPost team, so it doesn't renew through PayPal. <a class="link" onclick="contactUs()" style="cursor:pointer;text-decoration:underline">Contact us</a> to change it.`);
+  else if(b.state==='renews') html=row(`<b>${name}</b> · ${money(b.amount)} ${perLabel(b)}, paid with PayPal.<br>Renews automatically on <b>${fmtDay(b.renewsOn)}</b>.`)
+    +`<div class="flex ac gap2 wrap-f">${live?`<button class="btn btn-secondary btn-sm" onclick="showUpgrade('Change your plan')">Change plan</button>`:''}<button class="btn btn-ghost btn-sm" onclick="cancelAutoRenew()">Cancel auto-renew</button></div>`;
+  else if(b.state==='payment_failed') html=`<div class="note mb2" style="border-color:var(--neg,#bd352a)">${ic('info')}<span>PayPal couldn't take the payment to renew your <b>${name}</b> plan and will try again over the next few days. Check the card or balance on your PayPal account. If it isn't paid by <b>${fmtDay(b.endsOn)}</b>, this workspace moves to the Free plan; your posts and accounts are kept.</span></div><button class="btn btn-ghost btn-sm" onclick="cancelAutoRenew()">Cancel auto-renew</button>`;
+  else if(b.state==='ends') html=row(`<b>${name}</b>. Auto-renew is off.<br>Your plan works until <b>${fmtDay(b.paidThrough)}</b>, then this workspace moves to the Free plan. Your posts and accounts are kept.`)
+    +(live?`<button class="btn btn-primary btn-sm" onclick="resumePlan()">${ic('bolt','ico-sm')} Turn auto-renew back on</button>`:'');
+  else if(b.state==='prepaid') html=row(`<b>${name}</b>, paid until <b>${fmtDay(b.paidThrough)}</b>. After that this workspace moves to the Free plan unless you renew.`)
+    +(live?`<button class="btn btn-primary btn-sm" onclick="resumePlan()">${ic('bolt','ico-sm')} Turn on auto-renew</button>`:'');
+  box.innerHTML=html;
+}
+async function cancelAutoRenew(){ const b=state.billing||{};
+  if(!confirm(`Cancel auto-renew?\n\nPayPal won't charge you again. Your ${b.planName||''} plan keeps working until ${fmtDay(b.paidThrough||b.renewsOn)}, then this workspace moves to the Free plan. Your posts and accounts are kept.`))return;
+  await guard(async()=>{ const r=await API.cancelAutoRenew(); toast('Auto-renew is off', r.endsOn?`Your plan works until ${fmtDay(state.billing&&state.billing.paidThrough||r.endsOn)}.`:'','success'); await loadBilling(); });
+}
+// Auto-renew for the plan this workspace already has paid time on: first charge when that time runs out.
+function resumePlan(){ const b=state.billing||{}; const p=(state.plans||[]).find(x=>x.key===b.planKey); if(!p){ showUpgrade('Choose a plan'); return; }
+  const iv=b.interval==='annual'?'annual':'monthly'; payPlan(p.key,String(p.name||''),planPrice(p,iv),iv); }
 function refundNote(){ return `<div class="note mt3">${ic('info')}<span>Every paid plan and lifetime deal comes with a 7-day refund, no questions asked. Within 7 days of paying, <a class="link" onclick="openRefundChat()" style="cursor:pointer;text-decoration:underline">ask for a refund in Help</a>. Each account can get one refund, of exactly what was paid.</span></div>`; }
 function openRefundChat(){ if(window.SocioPostSupport&&window.SocioPostSupport.openRefund) window.SocioPostSupport.openRefund(); else toast('Help is still loading','Please try again in a moment.','warning'); }
 window.openRefundChat=openRefundChat;
@@ -910,9 +940,9 @@ function setUpgradeInterval(i){ upgradeInterval=i; renderModal(); }
 function planPrice(p,interval){ return interval==='annual'&&p.annualPrice>0?p.annualPrice:p.monthlyPrice; }
 function UpgradeModal(){ const paid=state.plans.filter(p=>p.monthlyPrice>0); const live=!!state.payCfg.paymentsEnabled; const hasAnnual=paid.some(p=>p.annualPrice>0); const iv=hasAnnual?upgradeInterval:'monthly'; return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">${esc(upgradeMsg)}</span><button class="iconbtn" onclick="closeModal()">${ic('x')}</button></div>
-  <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan. It turns on as soon as your payment goes through. Changed your mind? You get a full refund within 7 days, no questions asked.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
+  <div class="mb"><div class="note mb3">${ic('bolt')}<span>${live?'Pick a plan. It turns on as soon as your PayPal payment goes through, then renews automatically every month or year until you cancel in Settings → Plan & billing. Changed your mind? You get a full refund within 7 days, no questions asked.':"You've used this allowance. Billing opens at launch — for now, redeem an AppSumo code or contact us for early access."}</span></div>
     ${live&&hasAnnual?`<div class="flex ac gap2 mb3"><button class="btn btn-sm ${iv==='monthly'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('monthly')">Monthly</button><button class="btn btn-sm ${iv==='annual'?'btn-primary':'btn-secondary'}" onclick="setUpgradeInterval('annual')">Yearly · 2 months free</button></div>`:''}
-    ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(String(p.name||'').replace(/['\\]/g,''))}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
+    ${paid.map(p=>{ const annual=iv==='annual'&&p.annualPrice>0; const price=planPrice(p,iv); return `<div class="flex ac" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.name)}</div><div class="txs muted3">${p.adaptivePosts>=100000?'unlimited posting':p.adaptivePosts+' posts'} · ${p.maxAccounts} account${p.maxAccounts===1?'':'s'}${p.maxAccountsPerPost&&p.maxAccountsPerPost<p.maxAccounts?', '+p.maxAccountsPerPost+' per post':''}${p.maxPostChars?' · '+p.maxPostChars+' characters per post':''}</div></div><div class="flex ac gap2"><span style="text-align:right"><span class="mono fb">${annual?'$'+(price/100).toFixed(0)+'/yr':'$'+(price/100).toFixed(0)+'/mo'}</span>${live?'<span class="txs muted3" style="display:block">renews automatically, cancel anytime</span>':''}</span>${live?`<button class="btn btn-primary btn-sm" onclick="payPlan('${p.key}','${esc(String(p.name||'').replace(/['\\]/g,''))}',${price},'${annual?'annual':'monthly'}')">Choose</button>`:''}</div></div>`; }).join('')}
     <div class="flex ac" style="justify-content:space-between;padding:11px 0 0;border-top:1px solid var(--line);margin-top:4px"><span class="tsm muted">Not sure which plan?</span><button class="btn btn-secondary btn-sm" onclick="contactUs()">${ic('message','ico-sm')} Contact us</button></div>
   </div></div></div>`; }
 
@@ -928,6 +958,7 @@ function inAppPayModal(){
       <button id="apRzp" class="btn btn-primary btn-full">Pay with card / UPI / Google Pay</button>
       <div id="apOr" class="flex ac" style="gap:10px;margin:14px 0 10px;color:var(--muted3,#8a8d96);font-size:12px"><span style="flex:1;height:1px;background:var(--line)"></span>or pay internationally<span style="flex:1;height:1px;background:var(--line)"></span></div>
       <div id="apPaypal"></div><div id="apGpay" style="margin-top:8px"></div>
+      <div id="apRenew" style="font-size:12px;color:var(--muted3,#8a8d96);text-align:center;margin-top:8px"></div>
       <div id="apMsg" style="min-height:18px;font-size:13px;text-align:center;margin-top:10px"></div>
       <div style="font-size:11.5px;color:var(--muted3,#8a8d96);text-align:center;margin-top:12px">🔒 Processed securely. We never see your card details.</div>
       <div id="apRefund" style="font-size:11.5px;color:var(--muted3,#8a8d96);text-align:center;margin-top:6px">7-day refund, no questions asked: ask in Help within 7 days of paying.</div>
@@ -940,9 +971,17 @@ function apMsg(t,err){ const el=document.getElementById('apMsg'); if(el){ el.tex
 async function payPlan(planKey,name,priceCents,interval){
   interval=interval==='annual'?'annual':'monthly';
   PAY_PLAN={planKey,name,priceCents,interval};
+  try{ state.billing=await API.billingStatus(); }catch(_){}
   inAppPayModal();
   document.getElementById('apTitle').textContent=`${name} plan`;
-  document.getElementById('apAmt').textContent='$'+(priceCents/100).toFixed(0)+(interval==='annual'?' for 1 year':' for 1 month');
+  const b=state.billing||{};
+  // Turning auto-renew on for the plan already paid for: first charge when that time runs out.
+  const later=b.planKey===planKey&&b.state!=='renews'&&b.paidThrough&&new Date(b.paidThrough).getTime()>Date.now()+864e5;
+  const switching=(b.state==='renews'||b.state==='payment_failed')&&b.planKey&&b.planKey!==planKey;
+  document.getElementById('apAmt').textContent='$'+(priceCents/100).toFixed(0)+(interval==='annual'?' a year':' a month')+' · renews automatically, cancel anytime';
+  document.getElementById('apRenew').textContent=later?`Your first payment is on ${fmtDay(b.paidThrough)}, when your paid time runs out. Cancel any time in Settings → Plan & billing.`
+    :switching?`Your new plan starts today and your ${b.planName||'current'} plan stops renewing. Cancel any time in Settings → Plan & billing.`
+    :`PayPal charges you every ${interval==='annual'?'year':'month'} until you cancel in Settings → Plan & billing.`;
   apMsg('');
   const rzp=document.getElementById('apRzp');
   const rzpOn=!!(state.payCfg.razorpayEnabled && window.Razorpay);
@@ -952,23 +991,28 @@ async function payPlan(planKey,name,priceCents,interval){
   document.getElementById('apOr').style.display=(avail.paypal && rzpOn)?'flex':'none';
   const pp=document.getElementById('apPaypal'), gp=document.getElementById('apGpay'); pp.innerHTML=''; gp.innerHTML='';
   if(!avail.paypal){ if(!rzpOn) apMsg("Checkout isn't available right now. Please contact us and we'll sort it out.",true); return; }
-  const value=(priceCents/100).toFixed(2), currency=state.payCfg.paypalCurrency||'USD';
-  const common={
-    createOrder: async()=>{ apMsg(''); try{ const r=await API.paypalCreateOrder({kind:'subscription',planKey,interval}); if(!r.orderId) throw new Error(r.error||"Couldn't start PayPal."); return r.orderId; }catch(e){ apMsg(e.message||"Couldn't start PayPal.",true); throw new Error('no order'); } },
-    onApprove: async(orderId)=>{ apMsg('Confirming payment…'); try{ const r=await API.paypalCapture(orderId); return await afterPlanCapture(r); }catch(e){ const d=e.data||{}; apMsg(d.error||e.message||'Could not confirm payment.',true); if(d.restart) return {restart:true}; } },
-    onCancel: ()=>apMsg("Payment cancelled. You haven't been charged."),
-    onError: (e)=>{ if(e&&e.message!=='no order') apMsg("Payment didn't go through. Try another method.",true); },
-    amount:{value,currency},
+  // Monthly and yearly plans renew through PayPal Subscriptions. (Google Pay
+  // can't set up a renewing payment, so only the PayPal button shows here.)
+  const subOpts={
+    createSubscription: async()=>{ apMsg(''); try{ const r=await API.paypalSubscribe({planKey,interval}); if(!r.subscriptionId) throw new Error(r.error||"Couldn't start PayPal."); return r.subscriptionId; }catch(e){ apMsg(e.message||"Couldn't start PayPal.",true); throw new Error('no order'); } },
+    onApprove: async(subId)=>{ await confirmPlanSub(subId); },
+    onCancel: ()=>apMsg("Cancelled. You haven't been charged."),
+    onError: (e)=>{ if(e&&e.message!=='no order') apMsg("PayPal didn't go through. Please try again.",true); },
   };
-  const shown=await window.SocioPay.renderPayPal(pp,common);
-  window.SocioPay.renderGooglePay(gp,common);
-  if(!shown && !rzpOn) apMsg("PayPal couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.",true);
+  const subShown=await window.SocioPay.renderPayPalSubscription(pp,subOpts);
+  if(!subShown && !rzpOn) apMsg("PayPal couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.",true);
 }
-async function afterPlanCapture(r){
-  if(r&&r.pending){ apMsg(r.error||'PayPal is still clearing this payment.',false); return; }
-  if(r&&r.ok&&r.delayed){ apMsg(`Payment received (reference ${r.reference}). Your plan is still being switched on. If it isn't active soon, contact us with this reference.`,false); return; }
-  if(r&&r.ok){ await payPlanDone(); return; }
-  apMsg((r&&r.error)||'Could not confirm payment.',true);
+// After the buyer approves the subscription in PayPal: the server checks it with
+// PayPal and turns the plan on once the first payment has gone through.
+async function confirmPlanSub(subId){
+  apMsg('Confirming your subscription with PayPal…');
+  for(let i=0;i<6;i++){
+    let r; try{ r=await API.paypalConfirmSubscription(subId); }catch(e){ apMsg((e.data&&e.data.error)||e.message||"We couldn't confirm the subscription. If PayPal charged you, contact us.",true); return; }
+    if(r&&r.active){ await payPlanDone(r.renewsOn); return; }
+    if(!r||!r.ok){ apMsg("PayPal didn't finish setting up the subscription, so you haven't been charged. Please try again.",true); return; }
+    await new Promise(res=>setTimeout(res,4000));
+  }
+  apMsg("PayPal is still clearing your first payment. Your plan turns on as soon as it clears, and your receipt is emailed then. You can close this window.",false);
 }
 async function payPlanRazorpay(){
   apMsg('Starting checkout…');
@@ -982,11 +1026,11 @@ async function payPlanRazorpay(){
     } else apMsg("Couldn't start checkout. Try PayPal instead.",true);
   }catch(e){ apMsg(e.message||'Something went wrong.',true); }
 }
-async function payPlanDone(){
+async function payPlanDone(renewsOn){
   // Entitlement is granted server-side; refresh credits/plan and confirm.
   try{ state.credits=await API.aiCredits(); const me=await API.me(); state.user=me.user; }catch(_){}
   closeAppPay(); closeModal();
-  toast('You’re upgraded!',`Your ${PAY_PLAN?PAY_PLAN.name:''} plan is now active.`,'success');
+  toast('You’re upgraded!',`Your ${PAY_PLAN?PAY_PLAN.name:''} plan is now active.${renewsOn?` It renews automatically on ${fmtDay(renewsOn)}.`:''}`,'success');
   render();
 }
 
@@ -996,7 +1040,7 @@ const ASYNC_PAGES={analytics:Analytics,admin:Admin,brand:Brand};
 function render(){ const root=document.getElementById('root'); if(!root||!state.user)return;
   let fn=PAGES[state.page]||ASYNC_PAGES[state.page]||Dashboard;
   const result=fn();
-  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); if(state.page==='media')loadMedia(); };
+  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); if(state.page==='media')loadMedia(); if(state.page==='profile'&&state.profileTab==='billing'&&!isUnlimited())loadBilling(); };
   if(result&&typeof result.then==='function') result.then(draw); else draw(result);
 }
 
@@ -1038,6 +1082,8 @@ function openBuyFromLink(){
   if(code){ try{ history.replaceState(null,'',location.pathname+location.hash); }catch(_){} redeemInApp(code); return; }
   const key=q.get('buy'); if(!key) return;
   try{ history.replaceState(null,'',location.pathname+location.hash); }catch(_){}
+  // Hidden $1-a-month plan for testing auto-renew; not in the plan list, only this link.
+  if(key==='test_dollar'&&state.payCfg&&state.payCfg.paymentsEnabled){ payPlan('test_dollar','Test ($1)',100,'monthly'); return; }
   const p=(state.plans||[]).find(x=>x.key===key&&x.monthlyPrice>0);
   if(!p||!(state.payCfg&&state.payCfg.paymentsEnabled)){ showUpgrade('Choose a plan'); return; }
   const interval=q.get('interval')==='annual'&&p.annualPrice>0?'annual':'monthly';
@@ -1052,7 +1098,7 @@ window.setComposeTarget=setComposeTarget; window.editContent=editContent; window
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
 window.onUploadMedia=onUploadMedia; window.onLibraryUpload=onLibraryUpload; window.useLibraryItem=useLibraryItem; window.deleteLibraryItem=deleteLibraryItem; window.composeGenImage=composeGenImage; window.removeMedia=removeMedia;
 window.genAI=genAI; window.setAiMode=setAiMode; window.linkImageToCompose=linkImageToCompose; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage; window.imageToCompose=imageToCompose;
-window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.setUpgradeInterval=setUpgradeInterval; window.redeemInApp=redeemInApp; window.contactUs=contactUs; window.admSetDays=admSetDays;
+window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.cancelAutoRenew=cancelAutoRenew; window.resumePlan=resumePlan; window.setUpgradeInterval=setUpgradeInterval; window.redeemInApp=redeemInApp; window.contactUs=contactUs; window.admSetDays=admSetDays;
 window.payPlan=payPlan; window.closeAppPay=closeAppPay;
 window.brandSave=brandSave; window.brandAnalyze=brandAnalyze; window.brandGenerate=brandGenerate; window.brandToCompose=brandToCompose;
 

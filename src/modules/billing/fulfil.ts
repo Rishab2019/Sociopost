@@ -51,10 +51,10 @@ export interface GrantResult { redeemCode?: string }
 
 // Grant entitlements from the notes carried on an order/capture. Provider-agnostic.
 // Must only ever be reached AFTER a server-confirmed payment.
-export async function grantFromNotes(notes: any, amount: number, ref: string, provider: string, currency: string): Promise<GrantResult> {
+export async function grantFromNotes(notes: any, amount: number, ref: string, provider: string, currency: string, opts: { paidUntil?: Date; renewsOn?: Date } = {}): Promise<GrantResult> {
   if (notes?.kind === "subscription") {
     // false = this payment was already applied earlier, so its receipt went out then.
-    if (!(await applySubscription(notes.workspaceId, notes.key, ref, amount, provider, notes.interval, currency))) return {};
+    if (!(await applySubscription(notes.workspaceId, notes.key, ref, amount, provider, notes.interval, currency, { paidUntil: opts.paidUntil }))) return {};
     const buyer = await workspaceBuyer(notes.workspaceId);
     const plan = await prisma.plan.findUnique({ where: { key: notes.key } });
     if (buyer && plan) {
@@ -64,6 +64,9 @@ export async function grantFromNotes(notes: any, amount: number, ref: string, pr
         amountLabel: fmtMoney(amount, currency),
         dateLabel: todayLabel(),
         reference: ref,
+        ...(opts.renewsOn
+          ? { note: `Your plan renews automatically on ${opts.renewsOn.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. To stop it, open Settings → Plan & billing in SocioPost and choose "Cancel auto-renew". Your plan keeps working until then.` }
+          : {}),
       }).catch((e: any) => logger.warn({ err: e?.message, ref }, "plan receipt email failed"));
     }
     return {};

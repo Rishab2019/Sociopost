@@ -64,6 +64,10 @@ model Workspace {
   plan          Plan?    @relation(fields: [planId], references: [id])
   ltdTierId     String?
   ltdTier       LtdTier? @relation(fields: [ltdTierId], references: [id])
+  // End of the paid time on a monthly/yearly plan (incl. a few days' grace).
+  // Past it, the workspace moves to Free. null = never ends (Free, lifetime
+  // deals, plans the team set by hand, e.g. Business).
+  paidUntil     DateTime?
   brandVoice    String?
   timezone      String   @default("UTC")
   createdAt     DateTime @default(now())
@@ -75,6 +79,7 @@ model Workspace {
   wallet         CreditWallet?
   entitlement    Entitlement?
   purchases      Purchase[]
+  subscriptions  Subscription[]
   mediaAssets    MediaAsset[]
   automations    Automation[]
   aiKeys         AiKey[]
@@ -275,6 +280,47 @@ model Refund {
 
   @@index([createdAt])
   @@index([workspaceId])
+}
+
+// An auto-renewing plan at a payment provider (PayPal subscription).
+model Subscription {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider      String    // paypal
+  providerSubId String    @unique
+  planKey       String
+  interval      String    // monthly | annual
+  amount        Int       // per renewal, minor units
+  currency      String    @default("USD")
+  // pending (not approved yet) | active | past_due (a renewal failed, PayPal retries)
+  // | suspended | cancelled (stops renewing; plan runs to paidUntil) | expired
+  // | replaced (the buyer switched plans; this one was cancelled)
+  status        String    @default("pending")
+  nextBillingAt DateTime?
+  lastPaymentAt DateTime?
+  failedAt      DateTime?
+  cancelledAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([workspaceId, status])
+}
+
+// A plan price as a billing plan at the provider (made once, on first checkout).
+// A new price gets a new row; existing subscribers keep the price they signed up at.
+model ProviderPlan {
+  id             String   @id @default(cuid())
+  provider       String
+  productId      String
+  providerPlanId String   @unique
+  planKey        String
+  interval       String
+  amount         Int
+  currency       String
+  createdAt      DateTime @default(now())
+
+  @@unique([provider, planKey, interval, amount, currency])
 }
 
 // ---------------- Credit accounting ----------------

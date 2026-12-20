@@ -78,6 +78,11 @@ const API = (() => {
     checkout: (b) => req("POST", "/billing/checkout", b),
     paypalCreateOrder: (b) => req("POST", "/billing/paypal/create-order", b),
     paypalCapture: (orderId) => req("POST", "/billing/paypal/capture", { orderId }),
+    // auto-renewing plans (PayPal subscriptions)
+    paypalSubscribe: (b) => req("POST", "/billing/paypal/subscription", b),
+    paypalConfirmSubscription: (subscriptionId) => req("POST", "/billing/paypal/subscription/confirm", { subscriptionId }),
+    billingStatus: () => req("GET", "/billing/subscription"),
+    cancelAutoRenew: () => req("POST", "/billing/subscription/cancel", {}),
     // admin (role=admin only; backend enforces)
     adminUsage: () => req("GET", "/admin/usage", null, false),
     adminUsers: () => req("GET", "/admin/users", null, false),

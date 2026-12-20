@@ -10,7 +10,8 @@ export async function isFreePlan(workspaceId: string): Promise<boolean> {
   });
   // Admin workspaces are unlimited (see prisma/seed.ts), so never gate them.
   if (ws?.members?.length) return false;
-  return !ws?.ltdTierId && (!ws?.plan || ws.plan.key === "free");
+  // test_dollar: the hidden $1 test plan has Free's limits and gates.
+  return !ws?.ltdTierId && (!ws?.plan || ws.plan.key === "free" || ws.plan.key === "test_dollar");
 }
 
 // True when a site admin belongs to the workspace. Admin workspaces are unlimited.
