@@ -5,7 +5,7 @@
 // platform key (LI, TW, TK, PI, RD, TU, VK, TH, ...). A few networks share one
 // developer app, so they also read a shared name:
 //   Facebook + Instagram -> OAUTH_META_CLIENT_ID / OAUTH_META_CLIENT_SECRET
-//   YouTube -> OAUTH_GOOGLE_CLIENT_ID / OAUTH_GOOGLE_CLIENT_SECRET
+//   YouTube -> OAUTH_YT_* or OAUTH_GOOGLE_*, else the Sign in with Google client (GOOGLE_SIGNIN_*)
 // The platform-specific name wins when both are set.
 
 export interface OAuthProviderConfig {
@@ -131,7 +131,15 @@ export function getProviderConfig(platform: string): OAuthProviderConfig | null 
   if (!base) return null;
   const keys = envNamesFor(platform);
   const { envKeys: _ignored, ...rest } = base;
-  return { ...rest, clientId: envValue(keys, "CLIENT_ID"), clientSecret: envValue(keys, "CLIENT_SECRET") };
+  let clientId = envValue(keys, "CLIENT_ID");
+  let clientSecret = envValue(keys, "CLIENT_SECRET");
+  // YouTube can reuse the "Sign in with Google" client (same Google project, with
+  // the YouTube Data API on and /api/oauth/yt/callback as a redirect URI).
+  if (platform === "yt" && !clientId) {
+    clientId = (process.env.GOOGLE_SIGNIN_CLIENT_ID || "").trim();
+    clientSecret = (process.env.GOOGLE_SIGNIN_CLIENT_SECRET || "").trim();
+  }
+  return { ...rest, clientId, clientSecret };
 }
 
 /** True when the developer-app credentials are set. VK ID needs only the app id. */

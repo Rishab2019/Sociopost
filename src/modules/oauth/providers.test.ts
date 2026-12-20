@@ -42,6 +42,21 @@ describe("oauth providers", () => {
     expect(getProviderConfig("ig")?.clientId).toBe("ig-own"); // specific wins
   });
 
+  it("lets YouTube reuse the Sign in with Google client", () => {
+    process.env.GOOGLE_SIGNIN_CLIENT_ID = "signin-id";
+    process.env.GOOGLE_SIGNIN_CLIENT_SECRET = "signin-secret";
+    try {
+      expect(isConfigured("yt")).toBe(true);
+      expect(getProviderConfig("yt")?.clientId).toBe("signin-id");
+      process.env.OAUTH_GOOGLE_CLIENT_ID = "g-id";
+      process.env.OAUTH_GOOGLE_CLIENT_SECRET = "g-secret";
+      expect(getProviderConfig("yt")?.clientId).toBe("g-id"); // a YouTube-specific app wins
+    } finally {
+      delete process.env.GOOGLE_SIGNIN_CLIENT_ID;
+      delete process.env.GOOGLE_SIGNIN_CLIENT_SECRET;
+    }
+  });
+
   it("builds the callback on the app's own address", () => {
     expect(redirectUri("li")).toBe("https://sociopostai.com/api/oauth/li/callback");
   });
