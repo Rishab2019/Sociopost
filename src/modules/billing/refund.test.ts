@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { prisma, paypal, sendEmail } = vi.hoisted(() => {
   const prisma: any = {
-    purchase: { findUnique: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+    purchase: { findUnique: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     workspaceMember: { findUnique: vi.fn(), findMany: vi.fn() },
     refund: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(async () => ({})), updateMany: vi.fn() },
     plan: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
@@ -10,6 +10,7 @@ const { prisma, paypal, sendEmail } = vi.hoisted(() => {
     entitlement: { upsert: vi.fn() },
     creditWallet: { findUnique: vi.fn(), update: vi.fn() },
     creditLedger: { create: vi.fn() },
+    appSumoCode: { findUnique: vi.fn(), findMany: vi.fn(async () => []), update: vi.fn() },
   };
   prisma.$transaction = vi.fn(async (fn: any) => fn(prisma));
   return {
@@ -24,7 +25,7 @@ vi.mock("../../lib/email", () => ({ sendEmail, sendReceipt: vi.fn() }));
 vi.mock("../../lib/paypal", () => paypal);
 vi.mock("./billing.service", () => ({ applyAddon: vi.fn(), applySubscription: vi.fn(), markWebhook: vi.fn(), unmarkWebhook: vi.fn() }));
 
-import { freeEntitlement, refundAmount, refundDecision, requestRefund, walletAfterRefund, REFUND_WINDOW_MS } from "./refund";
+import { freeEntitlement, listRefundable, refundAmount, refundDecision, requestRefund, walletAfterRefund, REFUND_WINDOW_MS } from "./refund";
 
 const NOW = new Date("2026-12-20T10:00:00Z");
 const daysAgo = (d: number) => new Date(NOW.getTime() - d * 24 * 60 * 60 * 1000);
@@ -53,6 +54,13 @@ describe("refundDecision", () => {
     const existing = { purchaseId: "p1", status: "failed", createdAt: daysAgo(1) };
     const p = purchase({ createdAt: daysAgo(7.5) });
     expect(refundDecision(p, { now: NOW, accountUsed: false, existing }).eligible).toBe(true);
+  });
+  it("covers lifetime deals bought on the site, not ones an admin revoked", () => {
+    const ltd = { kind: "ltd", provider: "paypal", providerRef: "CAPL", amount: 13900, status: "available", createdAt: daysAgo(3) };
+    expect(refundDecision(ltd, { now: NOW, accountUsed: false }).eligible).toBe(true);
+    expect(refundDecision({ ...ltd, status: "redeemed" }, { now: NOW, accountUsed: false }).eligible).toBe(true);
+    expect(refundDecision({ ...ltd, status: "revoked" }, { now: NOW, accountUsed: false }).reason).toBe("paid_another_way");
+    expect(refundDecision({ ...ltd, providerRef: null }, { now: NOW, accountUsed: false }).reason).toBe("nothing_charged");
   });
   it("leaves out add-ons, free grants and other payment methods", () => {
     expect(refundDecision(purchase({ kind: "addon_one_time" }), { now: NOW, accountUsed: false }).reason).toBe("not_a_plan");
@@ -124,63 +132,63 @@ describe("requestRefund", () => {
   });
 
   it("refunds exactly what was paid, once, and moves the workspace to Free", async () => {
-    const out = await requestRefund(user, "p1", { now: NOW });
+    const out = await requestRefund(user, "plan:p1", { now: NOW });
     expect(out).toMatchObject({ ok: true, status: "completed", amount: 900, currency: "USD", movedToFree: true });
     expect(paypal.refundCapture).toHaveBeenCalledWith("CAP1", 900, "USD", "sociopost-refund-p1", expect.any(String));
     expect(prisma.refund.create.mock.calls[0][0].data).toMatchObject({ purchaseId: "p1", accountKey: "u1", status: "pending" });
     expect(prisma.purchase.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { status: "refunded" } });
-    expect(prisma.workspace.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { planId: "free" } });
+    expect(prisma.workspace.update).toHaveBeenCalledWith({ where: { id: "w1" }, data: { planId: "free", ltdTierId: null } });
     expect(sendEmail).toHaveBeenCalledWith("buyer@example.com", expect.stringContaining("$9.00"), expect.any(String));
   });
 
   it("never refunds more than PayPal captured", async () => {
     paypal.getCapture.mockResolvedValue({ ok: true, status: "COMPLETED", amountMinor: 500, currency: "USD" });
-    const out = await requestRefund(user, "p1", { now: NOW });
+    const out = await requestRefund(user, "plan:p1", { now: NOW });
     expect(out.amount).toBe(500);
     expect(paypal.refundCapture.mock.calls[0][1]).toBe(500);
   });
 
   it("keeps the plan when the refunded payment isn't the one behind it", async () => {
     prisma.purchase.findFirst.mockResolvedValue({ id: "p2" });
-    const out = await requestRefund(user, "p1", { now: NOW });
+    const out = await requestRefund(user, "plan:p1", { now: NOW });
     expect(out.movedToFree).toBe(false);
     expect(prisma.workspace.update).not.toHaveBeenCalled();
   });
 
   it("refuses someone who isn't the workspace owner", async () => {
     prisma.workspaceMember.findUnique.mockResolvedValue({ memberRole: "EDITOR" });
-    await expect(requestRefund(user, "p1", { now: NOW })).rejects.toMatchObject({ status: 404 });
+    await expect(requestRefund(user, "plan:p1", { now: NOW })).rejects.toMatchObject({ status: 404 });
     expect(paypal.refundCapture).not.toHaveBeenCalled();
   });
 
   it("refuses after 7 days", async () => {
     prisma.purchase.findUnique.mockResolvedValue(purchase({ createdAt: daysAgo(8) }));
-    await expect(requestRefund(user, "p1", { now: NOW })).rejects.toMatchObject({ status: 409 });
+    await expect(requestRefund(user, "plan:p1", { now: NOW })).rejects.toMatchObject({ status: 409 });
     expect(paypal.refundCapture).not.toHaveBeenCalled();
   });
 
   it("refuses a second refund on the account", async () => {
     prisma.refund.findUnique.mockResolvedValue({ purchaseId: "other", status: "completed" });
-    await expect(requestRefund(user, "p1", { now: NOW })).rejects.toMatchObject({ status: 409, message: expect.stringContaining("one refund") });
+    await expect(requestRefund(user, "plan:p1", { now: NOW })).rejects.toMatchObject({ status: 409, message: expect.stringContaining("one refund") });
     expect(paypal.refundCapture).not.toHaveBeenCalled();
   });
 
   it("stops a double click: the second claim fails before PayPal is called", async () => {
     prisma.refund.create.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002", meta: { target: ["purchaseId"] } }));
-    await expect(requestRefund(user, "p1", { now: NOW })).rejects.toMatchObject({ status: 409 });
+    await expect(requestRefund(user, "plan:p1", { now: NOW })).rejects.toMatchObject({ status: 409 });
     expect(paypal.refundCapture).not.toHaveBeenCalled();
   });
 
   it("does nothing when PayPal shows the payment refunded already", async () => {
     paypal.getCapture.mockResolvedValue({ ok: true, status: "REFUNDED", amountMinor: 900, currency: "USD" });
-    await expect(requestRefund(user, "p1", { now: NOW })).rejects.toMatchObject({ status: 409 });
+    await expect(requestRefund(user, "plan:p1", { now: NOW })).rejects.toMatchObject({ status: 409 });
     expect(paypal.refundCapture).not.toHaveBeenCalled();
   });
 
   it("hands a PayPal failure to the team and keeps the plan", async () => {
     paypal.refundCapture.mockResolvedValue({ ok: false, status: "UNPROCESSABLE_ENTITY", issue: "REFUND_TIME_LIMIT_EXCEEDED" });
     const onFail = vi.fn(async () => {});
-    await expect(requestRefund(user, "p1", { now: NOW, onFail })).rejects.toMatchObject({ status: 502 });
+    await expect(requestRefund(user, "plan:p1", { now: NOW, onFail })).rejects.toMatchObject({ status: 502 });
     expect(onFail).toHaveBeenCalledWith(expect.objectContaining({ email: "buyer@example.com", problem: expect.stringContaining("REFUND_TIME_LIMIT_EXCEEDED") }));
     expect(prisma.refund.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "failed" }) }));
     expect(prisma.purchase.update).not.toHaveBeenCalled();
@@ -189,8 +197,73 @@ describe("requestRefund", () => {
   it("retries a failed refund with the same PayPal request id, so it can't go out twice", async () => {
     prisma.purchase.findUnique.mockResolvedValue(purchase({ refund: { id: "r1", purchaseId: "p1", status: "failed", createdAt: daysAgo(1) } }));
     prisma.refund.updateMany.mockResolvedValue({ count: 1 });
-    await requestRefund(user, "p1", { now: NOW });
+    await requestRefund(user, "plan:p1", { now: NOW });
     expect(prisma.refund.create).not.toHaveBeenCalled();
     expect(paypal.refundCapture.mock.calls[0][3]).toBe("sociopost-refund-p1");
+  });
+
+  it("refuses a ref it doesn't recognise", async () => {
+    await expect(requestRefund(user, "p1", { now: NOW })).rejects.toMatchObject({ status: 404 });
+    await expect(requestRefund(user, "bogus:p1", { now: NOW })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("lifetime deal refunds", () => {
+  const user = { id: "u1", email: "Buyer@Example.com" };
+  const tier = { id: "t1", key: "ltd_starter", name: "Starter lifetime", textInTokens: 60000n, textOutTokens: 24000n, economyImages: 0, monthlyUnits: 900, adaptivePosts: 60 };
+  const code = (o: any = {}) => ({ id: "c1", code: "PRE-ABC", ltdTierId: "t1", ltdTier: tier, status: "redeemed", redeemedByWorkspaceId: "w9", buyerEmail: "buyer@example.com", provider: "paypal", providerRef: "CAPL", amount: 13900, currency: "USD", paidAt: daysAgo(2), createdAt: daysAgo(2), refund: null, ...o });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.appSumoCode.findUnique.mockResolvedValue(code());
+    prisma.workspaceMember.findUnique.mockResolvedValue(null);
+    prisma.workspaceMember.findMany.mockResolvedValue([]);
+    prisma.refund.findUnique.mockResolvedValue(null);
+    prisma.refund.create.mockResolvedValue({ id: "r2" });
+    prisma.workspace.findUnique.mockResolvedValue({ ltdTierId: "t1" });
+    prisma.plan.findUnique.mockResolvedValue({ id: "free", key: "free" });
+    prisma.purchase.findMany.mockResolvedValue([]);
+    prisma.creditWallet.findUnique.mockResolvedValue(null);
+    paypal.paypalConfigured.mockReturnValue(true);
+    paypal.getCapture.mockResolvedValue({ ok: true, status: "COMPLETED", amountMinor: 13900, currency: "USD" });
+    paypal.refundCapture.mockResolvedValue({ ok: true, status: "COMPLETED", refundId: "RF2" });
+  });
+
+  it("refunds the buyer, revokes the code and moves the workspace off the lifetime plan", async () => {
+    const out = await requestRefund(user, "ltd:c1", { now: NOW });
+    expect(out).toMatchObject({ ok: true, kind: "lifetime", amount: 13900, movedToFree: true });
+    expect(paypal.refundCapture).toHaveBeenCalledWith("CAPL", 13900, "USD", "sociopost-refund-ltd-c1", expect.any(String));
+    expect(prisma.refund.create.mock.calls[0][0].data).toMatchObject({ codeId: "c1", kind: "lifetime", accountKey: "u1" });
+    expect(prisma.appSumoCode.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { status: "revoked" } });
+    expect(prisma.purchase.updateMany).toHaveBeenCalledWith({ where: { providerRef: "appsumo:PRE-ABC" }, data: { status: "refunded" } });
+    expect(prisma.workspace.update).toHaveBeenCalledWith({ where: { id: "w9" }, data: { planId: "free", ltdTierId: null } });
+  });
+
+  it("revokes an unredeemed code without touching any workspace", async () => {
+    prisma.appSumoCode.findUnique.mockResolvedValue(code({ status: "available", redeemedByWorkspaceId: null }));
+    const out = await requestRefund(user, "ltd:c1", { now: NOW });
+    expect(out.movedToFree).toBe(false);
+    expect(prisma.appSumoCode.update).toHaveBeenCalled();
+    expect(prisma.workspace.update).not.toHaveBeenCalled();
+  });
+
+  it("lets the owner of the workspace that redeemed it ask, but nobody else", async () => {
+    const other = { id: "u2", email: "someone@else.com" };
+    await expect(requestRefund(other, "ltd:c1", { now: NOW })).rejects.toMatchObject({ status: 404 });
+    prisma.workspaceMember.findUnique.mockResolvedValue({ memberRole: "OWNER" });
+    await expect(requestRefund(other, "ltd:c1", { now: NOW })).resolves.toMatchObject({ ok: true });
+  });
+
+  it("can't refund an AppSumo code (no payment on it)", async () => {
+    prisma.appSumoCode.findUnique.mockResolvedValue(code({ provider: null, providerRef: null, amount: null, paidAt: null, buyerEmail: null }));
+    await expect(requestRefund(user, "ltd:c1", { now: NOW })).rejects.toMatchObject({ status: 404 });
+    expect(paypal.refundCapture).not.toHaveBeenCalled();
+  });
+
+  it("lists the buyer's lifetime deal with its deadline", async () => {
+    prisma.appSumoCode.findMany.mockResolvedValue([code()]);
+    prisma.plan.findMany.mockResolvedValue([]);
+    const out = await listRefundable(user, NOW);
+    expect(out.items).toHaveLength(1);
+    expect(out.items[0]).toMatchObject({ ref: "ltd:c1", kind: "lifetime", eligible: true, amountLabel: "$139.00", item: "Starter lifetime (lifetime deal)" });
   });
 });

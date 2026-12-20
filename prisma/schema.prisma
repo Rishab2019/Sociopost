@@ -242,14 +242,18 @@ model Purchase {
   @@index([workspaceId])
 }
 
-// A buyer's 7-day refund, asked for in the support chat. One per payment
-// (purchaseId is unique) and one per account (accountKey is unique), so no
-// payment or person is ever refunded twice.
+// A buyer's 7-day refund, asked for in the support chat. It is for a plan payment
+// (purchaseId) or a lifetime deal bought on the site (codeId). One per payment
+// (both unique) and one per account (accountKey is unique), so no payment or
+// person is ever refunded twice.
 model Refund {
   id               String   @id @default(cuid())
-  purchaseId       String   @unique
-  purchase         Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
-  workspaceId      String
+  purchaseId       String?  @unique
+  purchase         Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  codeId           String?  @unique
+  code             AppSumoCode? @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  kind             String   @default("plan") // plan | lifetime
+  workspaceId      String?  // empty for a lifetime code nobody redeemed yet
   userId           String   // the account owner who asked
   email            String
   accountKey       String   @unique // = userId; the database itself allows one refund per account
@@ -260,7 +264,7 @@ model Refund {
   requestId        String   // sent to PayPal as PayPal-Request-Id, so a retry never refunds twice
   status           String   @default("pending") // pending | completed | failed
   error            String?
-  planKey          String?
+  planKey          String?  // plan key, or the lifetime tier key
   movedToFree      Boolean  @default(false)
   via              String   @default("support") // support chat
   createdAt        DateTime @default(now())
@@ -496,9 +500,20 @@ model AppSumoCode {
   redeemedByWorkspaceId String?
   redeemedAt  DateTime?
   expiresAt   DateTime?
+  // Set when the code was bought on sociopostai.com (a lifetime deal paid through
+  // PayPal), so the buyer can get the 7-day refund. Empty for AppSumo codes.
+  buyerEmail  String?
+  provider    String?
+  providerRef String?  // PayPal capture id
+  amount      Int?     // minor units charged
+  currency    String?
+  paidAt      DateTime?
   createdAt   DateTime @default(now())
 
+  refund      Refund?
+
   @@index([status])
+  @@index([buyerEmail])
 }
 
 // ---------------- Automations & audit ----------------

@@ -201,8 +201,8 @@ CONNECTING NETWORKS (Accounts page)
 BILLING AND ACCOUNT
 - ${pay}
 - Business plan: use Contact us on the home page; the team replies by email.
-- 7-day refund, no questions asked: any paid plan payment (monthly or yearly) can be refunded in full within 7 days of paying. The customer does it themselves in this help chat while signed in: ask for a refund, pick the payment, confirm. The money goes back to the PayPal account or card they paid with (PayPal usually shows it within a few days; a card can take up to 10 business days). The workspace then moves to the Free plan; posts and connected accounts are kept.
-- Refund limits: each payment can be refunded once, each account can get one refund in total, and the refund is exactly what was paid for that payment, never more. Add-on packs and lifetime deals aren't part of the 7-day plan refund. After 7 days there's no refund.
+- 7-day refund, no questions asked: any paid plan payment (monthly or yearly), and any lifetime deal bought on sociopostai.com, can be refunded in full within 7 days of paying. The customer does it themselves in this help chat while signed in: ask for a refund, pick the payment, confirm. The money goes back to the PayPal account or card they paid with (PayPal usually shows it within a few days; a card can take up to 10 business days). The workspace then moves to the Free plan; posts and connected accounts are kept. A refunded lifetime code stops working. A lifetime deal is refunded by the buyer (signed in with the email they paid with) or by the owner of the workspace that redeemed the code.
+- Refund limits: each payment can be refunded once, each account can get one refund in total, and the refund is exactly what was paid for that payment, never more. Add-on packs aren't part of the 7-day refund, and lifetime codes bought on AppSumo are refunded through AppSumo. After 7 days there's no refund.
 - Billing questions about a specific charge go to a person.
 - Plan, allowances and upgrades: Settings > Plan & billing.
 - Log out: Settings > Profile.
@@ -284,9 +284,9 @@ export function wantsRefund(text: string): boolean {
 }
 
 /** The fixed replies for a refund request (no AI call, so the policy is always stated the same way). */
-export const REFUND_SIGNED_IN = "You can get a full refund on any paid plan within 7 days of paying, no questions asked. Pick the payment below and confirm. Each account can get one refund.";
+export const REFUND_SIGNED_IN = "You can get a full refund on any paid plan or lifetime deal within 7 days of paying, no questions asked. Pick the payment below and confirm. Each account can get one refund.";
 export function refundVisitor(): string {
-  return "Every paid plan can be refunded in full within 7 days of paying, no questions asked. Sign in to your SocioPost account at sociopostai.com/app and ask here again, and I'll show your payments.";
+  return "Every paid plan and lifetime deal can be refunded in full within 7 days of paying, no questions asked. Sign in to your SocioPost account at sociopostai.com/app and ask here again, and I'll show your payments.";
 }
 
 export function wantsHuman(text: string): boolean {

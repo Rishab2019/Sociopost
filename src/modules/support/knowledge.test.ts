@@ -133,7 +133,7 @@ describe("common questions", () => {
     ["Do you provide X/Twitter access?", ["SocioPost does not provide X access", "developer.x.com"]],
     ["Can I use my own ChatGPT key?", ["own Claude, ChatGPT or Gemini key"]],
     ["Do you have RSS automation?", ["RSS-to-social", "in active development"]],
-    ["Can I get a refund?", ["7-day refund, no questions asked", "within 7 days of paying", "each account can get one refund", "never more", "Free plan", "[[REFUND]]"]],
+    ["Can I get a refund?", ["7-day refund, no questions asked", "within 7 days of paying", "each account can get one refund", "never more", "Free plan", "lifetime deal bought on sociopostai.com", "lifetime code stops working", "[[REFUND]]"]],
     ["How do I delete my account?", ["Delete my SocioPost account", "within 30 days"]],
     ["Do you have an enterprise plan?", ["from $199/month", "Contact us"]],
     ["I forgot my password", ["no self-serve reset", "pass it to the team"]],

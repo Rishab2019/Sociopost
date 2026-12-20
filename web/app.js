@@ -718,7 +718,7 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
 
 // 7-day refund on every paid plan, done in the Help chat (web/support.js). The
 // server checks every rule; this only tells people where to go.
-function refundNote(){ return `<div class="note mt3">${ic('info')}<span>Every paid plan comes with a 7-day refund, no questions asked. Within 7 days of paying, <a class="link" onclick="openRefundChat()" style="cursor:pointer;text-decoration:underline">ask for a refund in Help</a>. Each account can get one refund, of exactly what was paid.</span></div>`; }
+function refundNote(){ return `<div class="note mt3">${ic('info')}<span>Every paid plan and lifetime deal comes with a 7-day refund, no questions asked. Within 7 days of paying, <a class="link" onclick="openRefundChat()" style="cursor:pointer;text-decoration:underline">ask for a refund in Help</a>. Each account can get one refund, of exactly what was paid.</span></div>`; }
 function openRefundChat(){ if(window.SocioPostSupport&&window.SocioPostSupport.openRefund) window.SocioPostSupport.openRefund(); else toast('Help is still loading','Please try again in a moment.','warning'); }
 window.openRefundChat=openRefundChat;
 // After a refund in the chat moves the workspace to Free, show the new plan straight away.
@@ -810,10 +810,10 @@ async function renderAdminRefunds(box){ if(!box)return;
   const money=(m,c)=>((m||0)/100).toLocaleString('en-US',{style:'currency',currency:c||'USD'});
   const st=(r)=>r.status==='completed'?'<span class="badge b-pos"><span class="dot"></span>refunded</span>':r.status==='pending'?'<span class="badge b-warn"><span class="dot"></span>PayPal processing</span>':'<span class="badge b-neg"><span class="dot"></span>failed</span>';
   const done=rows.filter(r=>r.status==='completed').reduce((s,r)=>s+(r.amount||0),0);
-  box.innerHTML=`<div class="txs muted3 mb2">${rows.length?`${rows.length} refund${rows.length===1?'':'s'} · ${money(done,(rows[0]&&rows[0].currency)||'USD')} refunded.`:''} Customers refund a plan payment themselves in the Help chat within 7 days: once per payment, once per account, never more than they paid.</div>
-  <div class="tw"><table><thead><tr><th>Customer</th><th>Plan</th><th>Paid</th><th>Refunded</th><th>Status</th><th>When</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr>
+  box.innerHTML=`<div class="txs muted3 mb2">${rows.length?`${rows.length} refund${rows.length===1?'':'s'} · ${money(done,(rows[0]&&rows[0].currency)||'USD')} refunded.`:''} Customers refund a plan payment or a lifetime deal bought here themselves in the Help chat within 7 days: once per payment, once per account, never more than they paid.</div>
+  <div class="tw"><table><thead><tr><th>Customer</th><th>Plan or deal</th><th>Paid</th><th>Refunded</th><th>Status</th><th>When</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr>
     <td><div class="tsm fsb">${esc(r.email)}</div><div class="txs muted3">${esc(r.workspace||'')}</div></td>
-    <td class="tsm">${esc(r.planKey||'—')}${r.interval?` · ${esc(r.interval)}`:''}${r.movedToFree?'<div class="txs muted3">moved to Free</div>':''}</td>
+    <td class="tsm">${esc(r.planKey||'—')}${r.kind==='lifetime'?' · lifetime':r.interval?` · ${esc(r.interval)}`:''}${r.lifetimeCode?`<div class="txs muted3 mono">${esc(r.lifetimeCode)} revoked</div>`:''}${r.movedToFree?'<div class="txs muted3">moved to Free</div>':''}</td>
     <td class="tsm mono">${r.paid!=null?money(r.paid,r.currency):'—'}<div class="txs muted3">${r.paidAt?new Date(r.paidAt).toLocaleDateString():''}</div></td>
     <td class="tsm mono">${r.status==='failed'?'—':money(r.amount,r.currency)}</td>
     <td>${st(r)}${r.error?`<div class="txs muted3" style="max-width:220px;white-space:normal">${esc(r.error)}</div>`:''}${r.paypalRefund?`<div class="txs muted3 mono">${esc(r.paypalRefund)}</div>`:''}</td>

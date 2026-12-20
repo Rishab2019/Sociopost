@@ -122,18 +122,18 @@
     if (r.loading) return '<div class="sp-sup-dots">Loading your payments…</div>';
     if (r.error) return `<div class="sp-sup-m note">${esc(r.error)}</div>`;
     const items = r.items || [];
-    if (!items.length) return `<div class="sp-sup-m note">I don't see any plan payments on your account in the last 30 days, so there's nothing to refund here. <button class="sp-sup-link" type="button" data-refund-close>Close</button></div>`;
+    if (!items.length) return `<div class="sp-sup-m note">I don't see any plan or lifetime deal payments on your account in the last 30 days, so there's nothing to refund here. <button class="sp-sup-link" type="button" data-refund-close>Close</button></div>`;
     return items.map((it) => {
       const head = `<b>${esc(it.item)}</b><span>${esc(it.amountLabel)}${it.workspace ? ` · ${esc(it.workspace)}` : ""}</span>`;
-      if (r.confirm === it.purchaseId) {
+      if (r.confirm === it.ref) {
         return `<div class="sp-sup-pay">${head}
-          <span>Refund ${esc(it.amountLabel)}? It goes back to the PayPal account or card you paid with, and this workspace moves to the Free plan. Each account can get one refund.</span>
-          <div class="sp-sup-row"><button class="sp-sup-go" type="button" data-refund-go="${esc(it.purchaseId)}" ${r.working ? "disabled" : ""}>${r.working ? "Refunding…" : `Yes, refund ${esc(it.amountLabel)}`}</button><button class="sp-sup-link" type="button" data-refund-back ${r.working ? "disabled" : ""}>Not now</button></div>
+          <span>Refund ${esc(it.amountLabel)}? It goes back to the PayPal account or card you paid with${it.kind === "lifetime" ? ", the lifetime code stops working, and a workspace using it moves to the Free plan" : ", and this workspace moves to the Free plan"}. Each account can get one refund.</span>
+          <div class="sp-sup-row"><button class="sp-sup-go" type="button" data-refund-go="${esc(it.ref)}" ${r.working ? "disabled" : ""}>${r.working ? "Refunding…" : `Yes, refund ${esc(it.amountLabel)}`}</button><button class="sp-sup-link" type="button" data-refund-back ${r.working ? "disabled" : ""}>Not now</button></div>
         </div>`;
       }
       const when = it.eligible ? `Paid ${day(it.paidAt)} · refundable until ${dayTime(it.deadline)}` : `Paid ${day(it.paidAt)}`;
       return `<div class="sp-sup-pay">${head}<span class="m">${when}</span>
-        ${it.eligible ? `<button class="sp-sup-go" type="button" data-refund-pick="${esc(it.purchaseId)}">Refund ${esc(it.amountLabel)}</button>` : `<span class="m">${esc(it.message || "This payment can't be refunded.")}</span>`}
+        ${it.eligible ? `<button class="sp-sup-go" type="button" data-refund-pick="${esc(it.ref)}">Refund ${esc(it.amountLabel)}</button>` : `<span class="m">${esc(it.message || "This payment can't be refunded.")}</span>`}
       </div>`;
     }).join("") + '<button class="sp-sup-link" type="button" data-refund-close style="align-self:flex-start;font-size:12px">Hide payments</button>';
   }
@@ -151,15 +151,15 @@
     save(); render();
   }
 
-  async function doRefund(purchaseId) {
+  async function doRefund(ref) {
     const r = state.refund;
     if (!r || r.working) return;
     r.working = true; render();
     try {
-      const out = await post("refund", { purchaseId, confirm: true });
+      const out = await post("refund", { ref, confirm: true });
       state.refund = null;
       state.messages.push({ role: "assistant", content: out.status === "completed"
-        ? `Done. ${out.amountLabel} for your ${out.item} is on its way back to the PayPal account or card you paid with. PayPal usually shows it within a few days; a card can take up to 10 business days.${out.movedToFree ? " Your workspace is now on the Free plan, and your posts and connected accounts are kept." : ""} A confirmation is in your email.`
+        ? `Done. ${out.amountLabel} for your ${out.item} is on its way back to the PayPal account or card you paid with. PayPal usually shows it within a few days; a card can take up to 10 business days.${out.kind === "lifetime" ? " The lifetime code no longer works." : ""}${out.movedToFree ? " Your workspace is now on the Free plan, and your posts and connected accounts are kept." : ""} A confirmation is in your email.`
         : `Your refund of ${out.amountLabel} for your ${out.item} is accepted and PayPal is processing it now.${out.movedToFree ? " Your workspace is now on the Free plan." : ""} A confirmation is in your email.` });
       if (out.movedToFree) { try { window.dispatchEvent(new CustomEvent("sociopost:plan-changed")); } catch (e) { /* old browser */ } }
     } catch (e) {

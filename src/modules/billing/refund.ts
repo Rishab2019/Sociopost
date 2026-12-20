@@ -5,13 +5,15 @@ import { AppError } from "../../middleware/error";
 import { getCapture, paypalConfigured, refundCapture, type RefundResult } from "../../lib/paypal";
 import { fmtMoney } from "./fulfil";
 
-// SocioPost's refund promise: any paid plan payment can be refunded in full
-// within 7 days, no questions asked, from the support chat.
+// SocioPost's refund promise: any paid plan payment, and any lifetime deal bought
+// on the site, can be refunded in full within 7 days, no questions asked, from
+// the support chat.
 //  - Only what that payment charged, never more (capped by what PayPal captured).
 //  - Once per payment (Refund.purchaseId is unique).
 //  - Once per account (Refund.accountKey is unique), so nobody can buy, use the
 //    plan's allowance, refund and buy again in a loop.
 //  - Refunding the payment behind the workspace's current plan moves it to Free.
+//    A refunded lifetime code stops working, and a workspace on it moves to Free.
 export const REFUND_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const REFUND_WINDOW_MS = REFUND_DAYS * DAY_MS;
@@ -39,7 +41,7 @@ export interface PurchaseLike {
 }
 
 export interface RefundLike {
-  purchaseId: string;
+  purchaseId?: string | null;
   status: string; // pending | completed | failed
   createdAt: Date;
 }
@@ -58,9 +60,10 @@ export interface RefundDecision {
 export function refundDecision(p: PurchaseLike, opts: { now: Date; existing?: RefundLike | null; accountUsed: boolean }): RefundDecision {
   const deadline = new Date(p.createdAt.getTime() + REFUND_WINDOW_MS);
   const no = (reason: RefundReason): RefundDecision => ({ eligible: false, reason, deadline });
-  if (p.kind !== "subscription") return no("not_a_plan");
+  if (p.kind !== "subscription" && p.kind !== "ltd") return no("not_a_plan");
   if (!(p.amount > 0) || !p.providerRef) return no("nothing_charged");
   if (p.status === "refunded" || (opts.existing && opts.existing.status !== "failed")) return no("already_refunded");
+  if (p.status === "revoked") return no("paid_another_way"); // an admin stopped this lifetime code
   if (opts.accountUsed) return no("account_used");
   // A retry of a refund that failed at PayPal counts from when it was first asked for.
   const askedAt = opts.existing?.status === "failed" ? opts.existing.createdAt : opts.now;
@@ -159,7 +162,8 @@ export function freeEntitlement(free: PlanLimits | null, bundles: BundleExtras[]
 // ---------------- Database + PayPal ----------------
 
 export interface RefundableItem {
-  purchaseId: string;
+  ref: string; // "plan:<purchaseId>" or "ltd:<codeId>"; send it back to ask for the refund
+  kind: "plan" | "lifetime";
   item: string;
   workspace: string;
   amount: number;
@@ -179,60 +183,126 @@ async function ownedWorkspaceIds(userId: string): Promise<string[]> {
 }
 
 const planLabel = (name: string | undefined, interval: string | null | undefined) => `${name || "Plan"} plan${interval === "annual" ? " (1 year)" : interval === "monthly" ? " (monthly)" : ""}`;
+const lifetimeLabel = (name: string | undefined) => `${name || "Lifetime"} (lifetime deal)`;
+const fallbackCurrency = () => process.env.PAYPAL_CURRENCY || "USD";
 
-/** The account owner's recent payments, each with whether it can be refunded now and why not. */
-export async function listRefundable(userId: string, now = new Date()): Promise<{ policyDays: number; accountRefund: { status: string; amountLabel: string } | null; items: RefundableItem[] }> {
-  const ids = await ownedWorkspaceIds(userId);
-  const accountRefund = await prisma.refund.findUnique({ where: { accountKey: userId } });
-  if (!ids.length) return { policyDays: REFUND_DAYS, accountRefund: accountRefund ? { status: accountRefund.status, amountLabel: fmtMoney(accountRefund.amount, accountRefund.currency) } : null, items: [] };
+// One refundable thing, plan payment or lifetime deal, in the same shape.
+interface Target {
+  ref: string;
+  kind: "plan" | "lifetime";
+  id: string;
+  decisionInput: PurchaseLike;
+  existing: (RefundLike & { id: string; currency?: string }) | null;
+  item: string;
+  workspaceId: string | null;
+  workspaceName: string;
+  currency: string;
+  planKey: string | null;
+  requestId: string;
+}
+
+function planTarget(p: any, planName: string | undefined): Target {
+  return {
+    ref: `plan:${p.id}`,
+    kind: "plan",
+    id: p.id,
+    decisionInput: p,
+    existing: p.refund || null,
+    item: p.kind === "subscription" ? planLabel(planName || p.workspace?.plan?.name, p.interval) : `${p.bundle?.name || "Add-on"} (add-on pack)`,
+    workspaceId: p.workspaceId,
+    workspaceName: p.workspace?.name || "",
+    currency: p.refund?.currency || p.currency || fallbackCurrency(),
+    planKey: p.planKey || null,
+    requestId: `sociopost-refund-${p.id}`,
+  };
+}
+
+function lifetimeTarget(c: any, workspaceName = ""): Target {
+  return {
+    ref: `ltd:${c.id}`,
+    kind: "lifetime",
+    id: c.id,
+    // The code's status says if it was refunded already; "revoked" with no refund
+    // means an admin stopped it, which the chat leaves to a person.
+    decisionInput: { kind: "ltd", provider: c.provider || "", providerRef: c.providerRef, amount: c.amount || 0, status: c.refund && c.refund.status !== "failed" ? "refunded" : c.status, createdAt: c.paidAt || c.createdAt },
+    existing: c.refund || null,
+    item: lifetimeLabel(c.ltdTier?.name),
+    workspaceId: c.redeemedByWorkspaceId || null,
+    workspaceName,
+    currency: c.refund?.currency || c.currency || fallbackCurrency(),
+    planKey: c.ltdTier?.key || null,
+    requestId: `sociopost-refund-ltd-${c.id}`,
+  };
+}
+
+function toItem(t: Target, now: Date, accountRefund: { purchaseId: string | null; codeId: string | null } | null): RefundableItem {
+  const mine = accountRefund && (t.kind === "plan" ? accountRefund.purchaseId === t.id : accountRefund.codeId === t.id);
+  const d = refundDecision(t.decisionInput, { now, existing: t.existing, accountUsed: !!accountRefund && !mine });
+  return {
+    ref: t.ref,
+    kind: t.kind,
+    item: t.item,
+    workspace: t.workspaceName,
+    amount: t.decisionInput.amount,
+    currency: t.currency,
+    amountLabel: fmtMoney(t.decisionInput.amount, t.currency),
+    paidAt: t.decisionInput.createdAt.toISOString(),
+    deadline: d.deadline.toISOString(),
+    eligible: d.eligible,
+    reason: d.reason,
+    message: d.reason ? REASON_TEXT[d.reason] : undefined,
+    refundStatus: t.existing?.status,
+  };
+}
+
+/** The account's recent payments (plans it owns, lifetime deals it bought or redeemed), each with whether it can be refunded now. */
+export async function listRefundable(user: { id: string; email: string }, now = new Date()): Promise<{ policyDays: number; items: RefundableItem[] }> {
+  const ids = await ownedWorkspaceIds(user.id);
+  const accountRefund = await prisma.refund.findUnique({ where: { accountKey: user.id } });
   const since = new Date(now.getTime() - LIST_DAYS * DAY_MS);
-  const purchases = await prisma.purchase.findMany({
-    where: { workspaceId: { in: ids }, createdAt: { gte: since }, kind: { in: ["subscription", "addon_one_time"] } },
-    include: { workspace: { select: { name: true, plan: { select: { name: true } } } }, bundle: { select: { name: true } }, refund: true },
-    orderBy: { createdAt: "desc" },
-    take: 20,
+  const purchases = ids.length
+    ? await prisma.purchase.findMany({
+        where: { workspaceId: { in: ids }, createdAt: { gte: since }, kind: { in: ["subscription", "addon_one_time"] } },
+        include: { workspace: { select: { name: true, plan: { select: { name: true } } } }, bundle: { select: { name: true } }, refund: true },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      })
+    : [];
+  const codes = await prisma.appSumoCode.findMany({
+    where: { providerRef: { not: null }, paidAt: { gte: since }, OR: [{ buyerEmail: user.email.toLowerCase() }, ...(ids.length ? [{ redeemedByWorkspaceId: { in: ids } }] : [])] },
+    include: { ltdTier: { select: { name: true, key: true } }, refund: true },
+    orderBy: { paidAt: "desc" },
+    take: 10,
   });
   const plans = await prisma.plan.findMany({ select: { key: true, name: true } });
   const planName = new Map<string, string>(plans.map((p: { key: string; name: string }) => [p.key, p.name]));
-  const items = purchases.map((p: any): RefundableItem => {
-    const d = refundDecision(p, { now, existing: p.refund, accountUsed: !!accountRefund && accountRefund.purchaseId !== p.id });
-    const currency = p.refund?.currency || p.currency || process.env.PAYPAL_CURRENCY || "USD";
-    const item = p.kind === "subscription" ? planLabel(p.planKey ? planName.get(p.planKey) : p.workspace?.plan?.name, p.interval) : `${p.bundle?.name || "Add-on"} (add-on pack)`;
-    return {
-      purchaseId: p.id,
-      item,
-      workspace: p.workspace?.name || "",
-      amount: p.amount,
-      currency,
-      amountLabel: fmtMoney(p.amount, currency),
-      paidAt: p.createdAt.toISOString(),
-      deadline: d.deadline.toISOString(),
-      eligible: d.eligible,
-      reason: d.reason,
-      message: d.reason ? REASON_TEXT[d.reason] : undefined,
-      refundStatus: p.refund?.status,
-    };
-  });
-  return { policyDays: REFUND_DAYS, accountRefund: accountRefund ? { status: accountRefund.status, amountLabel: fmtMoney(accountRefund.amount, accountRefund.currency) } : null, items };
+  const targets: Target[] = [
+    ...purchases.map((p: any) => planTarget(p, p.planKey ? planName.get(p.planKey) : undefined)),
+    ...codes.map((c: any) => lifetimeTarget(c)),
+  ].sort((a, b) => b.decisionInput.createdAt.getTime() - a.decisionInput.createdAt.getTime());
+  return { policyDays: REFUND_DAYS, items: targets.map((t) => toItem(t, now, accountRefund)) };
 }
 
-/** Puts the workspace on Free after its current plan's payment was refunded. Runs inside the caller's transaction. */
-async function moveToFree(tx: any, workspaceId: string, paidPlanKey: string | null): Promise<void> {
-  const ws = await tx.workspace.findUnique({ where: { id: workspaceId }, include: { plan: true } });
+/** Puts the workspace on Free after the payment behind its plan or lifetime deal was refunded. Runs inside the caller's transaction. */
+async function moveToFree(tx: any, workspaceId: string, paid: Allow | null): Promise<void> {
   const free = await tx.plan.findUnique({ where: { key: "free" } });
-  const paid = paidPlanKey ? await tx.plan.findUnique({ where: { key: paidPlanKey } }) : ws?.plan ?? null;
   const addons = await tx.purchase.findMany({ where: { workspaceId, kind: "addon_one_time", status: "active" }, include: { bundle: true } });
   const ent = freeEntitlement(free, addons.map((a: any) => a.bundle).filter(Boolean));
-  await tx.workspace.update({ where: { id: workspaceId }, data: { planId: free?.id ?? null } });
+  await tx.workspace.update({ where: { id: workspaceId }, data: { planId: free?.id ?? null, ltdTierId: null } });
   await tx.entitlement.upsert({ where: { workspaceId }, update: ent, create: { workspaceId, ...ent } });
   const wallet = await tx.creditWallet.findUnique({ where: { workspaceId } });
   if (wallet) {
     const next = walletAfterRefund(wallet, paid, free);
     await tx.creditWallet.update({ where: { workspaceId }, data: next });
     await tx.creditLedger.create({
-      data: { walletId: wallet.id, kind: "deduct", resource: "units", amount: BigInt(next.unitsRemaining - wallet.unitsRemaining), balanceAfter: BigInt(next.unitsRemaining), actor: "system:refund", reason: "plan refunded: moved to Free" },
+      data: { walletId: wallet.id, kind: "deduct", resource: "units", amount: BigInt(next.unitsRemaining - wallet.unitsRemaining), balanceAfter: BigInt(next.unitsRemaining), actor: "system:refund", reason: "refunded: moved to Free" },
     });
   }
+}
+
+/** A lifetime tier's monthly allowance, in the plan shape walletAfterRefund takes. */
+export function tierAllowance(t: any): Allow {
+  return { textInTokens: BigInt(t.textInTokens ?? 0), textOutTokens: BigInt(t.textOutTokens ?? 0), premiumTextInTokens: 0n, premiumTextOutTokens: 0n, economyImages: t.economyImages ?? 0, advancedImages: 0, monthlyUnits: t.monthlyUnits ?? 0, adaptivePosts: t.adaptivePosts ?? 0 };
 }
 
 export interface RefundOutcome {
@@ -242,45 +312,75 @@ export interface RefundOutcome {
   currency: string;
   amountLabel: string;
   item: string;
+  kind: "plan" | "lifetime";
   movedToFree: boolean;
 }
 
 type FailHook = (info: { email: string; userId: string; item: string; amountLabel: string; problem: string }) => Promise<void>;
 
+const NOT_FOUND = "I couldn't find that payment on your account.";
+
+/** Finds what the ref points to and checks this person may refund it. */
+async function resolveTarget(user: { id: string; email: string }, ref: string): Promise<{ target: Target; row: any }> {
+  const [type, id] = String(ref || "").split(":");
+  if (!id) throw new AppError(404, NOT_FOUND);
+  const isOwner = async (workspaceId: string | null) => {
+    if (!workspaceId) return false;
+    const m = await prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId, userId: user.id } } });
+    return m?.memberRole === "OWNER";
+  };
+  if (type === "plan") {
+    const p = await prisma.purchase.findUnique({ where: { id }, include: { refund: true, workspace: { select: { name: true, ltdTierId: true, plan: { select: { name: true } } } } } });
+    // Only the workspace's owner can refund its payments; anyone else sees "not found".
+    if (!p || !(await isOwner(p.workspaceId))) throw new AppError(404, NOT_FOUND);
+    const plan = p.planKey ? await prisma.plan.findUnique({ where: { key: p.planKey }, select: { name: true } }) : null;
+    return { target: planTarget(p, plan?.name), row: p };
+  }
+  if (type === "ltd") {
+    const c = await prisma.appSumoCode.findUnique({ where: { id }, include: { refund: true, ltdTier: true } });
+    // The buyer (same email) or the owner of the workspace that redeemed it. The
+    // money always goes back to whoever paid, through PayPal.
+    const buyer = !!c?.buyerEmail && c.buyerEmail.toLowerCase() === user.email.toLowerCase();
+    if (!c || !c.providerRef || !(buyer || (await isOwner(c.redeemedByWorkspaceId)))) throw new AppError(404, NOT_FOUND);
+    return { target: lifetimeTarget(c), row: c };
+  }
+  throw new AppError(404, NOT_FOUND);
+}
+
 /**
- * Refunds one plan payment for its account owner, after checking every rule
- * again on the server. onFail is told when PayPal won't take the refund, so a
- * person can follow up (the support module passes the team's inbox).
+ * Refunds one plan payment or lifetime deal, after checking every rule again on
+ * the server. onFail is told when PayPal won't take the refund, so a person can
+ * follow up (the support module passes the team's inbox).
  */
-export async function requestRefund(user: { id: string; email: string }, purchaseId: string, opts: { now?: Date; onFail?: FailHook } = {}): Promise<RefundOutcome> {
+export async function requestRefund(user: { id: string; email: string }, ref: string, opts: { now?: Date; onFail?: FailHook } = {}): Promise<RefundOutcome> {
   const now = opts.now || new Date();
-  const p = await prisma.purchase.findUnique({ where: { id: purchaseId }, include: { refund: true, workspace: { select: { name: true, ltdTierId: true, plan: { select: { name: true } } } } } });
-  // Only the workspace's owner can refund its payments; anyone else sees "not found".
-  const owner = p ? await prisma.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId: p.workspaceId, userId: user.id } } }) : null;
-  if (!p || !owner || owner.memberRole !== "OWNER") throw new AppError(404, "I couldn't find that payment on your account.");
+  const { target: t, row } = await resolveTarget(user, ref);
 
   const accountRefund = await prisma.refund.findUnique({ where: { accountKey: user.id } });
-  const d = refundDecision(p, { now, existing: p.refund, accountUsed: !!accountRefund && accountRefund.purchaseId !== p.id });
+  const mine = accountRefund && (t.kind === "plan" ? accountRefund.purchaseId === t.id : accountRefund.codeId === t.id);
+  const d = refundDecision(t.decisionInput, { now, existing: t.existing, accountUsed: !!accountRefund && !mine });
   if (!d.eligible) throw new AppError(409, REASON_TEXT[d.reason!]);
   if (!paypalConfigured()) throw new AppError(503, "Refunds aren't available right now. Use \"Talk to a person\" and the team will help.");
-
-  const plan = p.planKey ? await prisma.plan.findUnique({ where: { key: p.planKey }, select: { name: true } }) : null;
-  const item = planLabel(plan?.name || p.workspace?.plan?.name, p.interval);
-  const requestId = `sociopost-refund-${p.id}`;
+  const captureId = t.decisionInput.providerRef!;
+  const recorded = t.decisionInput.amount;
 
   // Claim the refund first. The unique keys make a second click, a second tab or
   // a second payment on the same account stop here, before PayPal is called.
   let refundId: string;
-  if (p.refund) {
-    const claimed = await prisma.refund.updateMany({ where: { id: p.refund.id, status: "failed" }, data: { status: "pending", error: null } });
+  if (t.existing) {
+    const claimed = await prisma.refund.updateMany({ where: { id: t.existing.id, status: "failed" }, data: { status: "pending", error: null } });
     if (claimed.count !== 1) throw new AppError(409, REASON_TEXT.already_refunded);
-    refundId = p.refund.id;
+    refundId = t.existing.id;
   } else {
     try {
-      const row = await prisma.refund.create({
-        data: { purchaseId: p.id, workspaceId: p.workspaceId, userId: user.id, email: user.email, accountKey: user.id, amount: 0, currency: p.currency || process.env.PAYPAL_CURRENCY || "USD", provider: "paypal", requestId, status: "pending", planKey: p.planKey },
+      const created = await prisma.refund.create({
+        data: {
+          ...(t.kind === "plan" ? { purchaseId: t.id } : { codeId: t.id }),
+          kind: t.kind, workspaceId: t.workspaceId, userId: user.id, email: user.email, accountKey: user.id,
+          amount: 0, currency: t.currency, provider: "paypal", requestId: t.requestId, status: "pending", planKey: t.planKey,
+        },
       });
-      refundId = row.id;
+      refundId = created.id;
     } catch (e: any) {
       if (e?.code === "P2002") throw new AppError(409, String(e?.meta?.target || "").includes("accountKey") ? REASON_TEXT.account_used : REASON_TEXT.already_refunded);
       throw e;
@@ -289,23 +389,23 @@ export async function requestRefund(user: { id: string; email: string }, purchas
 
   const fail = async (problem: string, buyerMsg: string): Promise<never> => {
     await prisma.refund.update({ where: { id: refundId }, data: { status: "failed", error: problem.slice(0, 500) } }).catch(() => {});
-    logger.warn({ purchaseId: p.id, problem }, "refund not completed");
-    if (opts.onFail) await opts.onFail({ email: user.email, userId: user.id, item, amountLabel: fmtMoney(p.amount, p.currency || "USD"), problem }).catch(() => {});
+    logger.warn({ ref: t.ref, problem }, "refund not completed");
+    if (opts.onFail) await opts.onFail({ email: user.email, userId: user.id, item: t.item, amountLabel: fmtMoney(recorded, t.currency), problem }).catch(() => {});
     throw new AppError(502, buyerMsg);
   };
   const TEAM = "PayPal didn't take the refund just now, so I've passed it to the SocioPost team. They'll finish it and reply to your account email.";
 
   // What PayPal really charged for this payment, and whether any of it went back already.
   let amount = 0;
-  let currency = p.currency || "USD";
+  let currency = t.currency;
   try {
-    const cap = await getCapture(p.providerRef!);
+    const cap = await getCapture(captureId);
     if (cap.ok && (cap.status === "REFUNDED" || cap.status === "PARTIALLY_REFUNDED")) {
       await prisma.refund.update({ where: { id: refundId }, data: { status: "failed", error: `PayPal shows this capture as ${cap.status} already` } });
       throw new AppError(409, REASON_TEXT.already_refunded);
     }
     if (!cap.ok || cap.status !== "COMPLETED") return await fail(`capture lookup: ${cap.status}`, TEAM);
-    amount = refundAmount(p.amount, cap.amountMinor);
+    amount = refundAmount(recorded, cap.amountMinor);
     currency = cap.currency || currency;
   } catch (e: any) {
     if (e instanceof AppError) throw e;
@@ -315,7 +415,7 @@ export async function requestRefund(user: { id: string; email: string }, purchas
 
   let res: RefundResult;
   try {
-    res = await refundCapture(p.providerRef!, amount, currency, requestId, `SocioPost ${REFUND_DAYS}-day refund`);
+    res = await refundCapture(captureId, amount, currency, t.requestId, `SocioPost ${REFUND_DAYS}-day refund`);
   } catch (e: any) {
     return await fail(`refund call error: ${e?.message || e}`, TEAM);
   }
@@ -324,22 +424,39 @@ export async function requestRefund(user: { id: string; email: string }, purchas
   const status: "completed" | "pending" = res.status === "COMPLETED" ? "completed" : "pending";
   let movedToFree = false;
   await prisma.$transaction(async (tx: any) => {
-    // The payment behind the current plan is the newest plan payment still active.
-    const latest = await tx.purchase.findFirst({ where: { workspaceId: p.workspaceId, kind: "subscription", status: "active" }, orderBy: { createdAt: "desc" }, select: { id: true } });
-    movedToFree = latest?.id === p.id && !p.workspace?.ltdTierId;
-    await tx.purchase.update({ where: { id: p.id }, data: { status: "refunded" } });
-    if (movedToFree) await moveToFree(tx, p.workspaceId, p.planKey);
+    if (t.kind === "plan") {
+      // The payment behind the current plan is the newest plan payment still active.
+      const latest = await tx.purchase.findFirst({ where: { workspaceId: t.workspaceId, kind: "subscription", status: "active" }, orderBy: { createdAt: "desc" }, select: { id: true } });
+      movedToFree = latest?.id === t.id && !row.workspace?.ltdTierId;
+      await tx.purchase.update({ where: { id: t.id }, data: { status: "refunded" } });
+      if (movedToFree) {
+        const paidPlan = t.planKey ? await tx.plan.findUnique({ where: { key: t.planKey } }) : null;
+        await moveToFree(tx, t.workspaceId!, paidPlan);
+      }
+    } else {
+      // The code stops working, so it can't be redeemed after the refund.
+      await tx.appSumoCode.update({ where: { id: t.id }, data: { status: "revoked" } });
+      await tx.purchase.updateMany({ where: { providerRef: `appsumo:${row.code}` }, data: { status: "refunded" } });
+      if (t.workspaceId) {
+        const ws = await tx.workspace.findUnique({ where: { id: t.workspaceId }, select: { ltdTierId: true } });
+        movedToFree = !!ws && ws.ltdTierId === row.ltdTierId;
+        if (movedToFree) await moveToFree(tx, t.workspaceId, tierAllowance(row.ltdTier));
+      }
+    }
     await tx.refund.update({ where: { id: refundId }, data: { status, amount, currency, providerRefundId: res.refundId || null, error: null, movedToFree } });
   });
 
   const amountLabel = fmtMoney(amount, currency);
+  const after = t.kind === "lifetime"
+    ? `Your lifetime code no longer works.${movedToFree ? " The workspace that used it is now on the Free plan; its posts and connected accounts are kept." : ""}`
+    : movedToFree ? "Your workspace is now on the Free plan. Your posts and connected accounts are kept." : "";
   await sendEmail(
     user.email,
     `Your SocioPost refund of ${amountLabel}`,
-    `Hi,\n\nWe've refunded ${amountLabel} for your ${item} to the PayPal account or card you paid with. PayPal usually shows it within a few days; a card can take up to 10 business days.\n\n${movedToFree ? "Your workspace is now on the Free plan. Your posts and connected accounts are kept.\n\n" : ""}Reference: ${res.refundId || requestId}\n\nThe SocioPost team`,
+    `Hi,\n\nWe've refunded ${amountLabel} for your ${t.item} to the PayPal account or card it was paid with. PayPal usually shows it within a few days; a card can take up to 10 business days.\n\n${after ? after + "\n\n" : ""}Reference: ${res.refundId || t.requestId}\n\nThe SocioPost team`,
   ).catch((e: any) => logger.warn({ err: e?.message }, "refund email failed (refund itself went through)"));
 
-  return { ok: true, status, amount, currency, amountLabel, item, movedToFree };
+  return { ok: true, status, amount, currency, amountLabel, item: t.item, kind: t.kind, movedToFree };
 }
 
 /** Called from the PayPal webhook: a refund PayPal reported as PENDING has now completed. */

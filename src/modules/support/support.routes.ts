@@ -66,15 +66,16 @@ const refundPerDay = rateLimit({ windowMs: 24 * 60 * 60_000, max: 20, standardHe
 supportRouter.get("/refund", strictLimiter, async (req, res) => {
   const user = await optionalUser(req);
   if (!user) return res.status(401).json({ error: "Please sign in to your SocioPost account to see your payments." });
-  res.json(await listRefundable(user.id));
+  res.json(await listRefundable(user));
 });
 
-const refundSchema = z.object({ purchaseId: z.string().min(1).max(64), confirm: z.literal(true) });
+// ref is "plan:<id>" or "ltd:<id>", as GET /refund lists it.
+const refundSchema = z.object({ ref: z.string().min(5).max(80), confirm: z.literal(true) });
 
 supportRouter.post("/refund", strictLimiter, refundPerDay, validate(refundSchema), async (req, res) => {
   const user = await optionalUser(req);
   if (!user) return res.status(401).json({ error: "Please sign in to your SocioPost account to ask for a refund." });
-  const out = await requestRefund(user, req.body.purchaseId, {
+  const out = await requestRefund(user, req.body.ref, {
     // PayPal wouldn't take it: the team gets it in Admin > Support and by email.
     onFail: async (f) => {
       await createTicket({
