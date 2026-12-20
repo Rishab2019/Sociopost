@@ -7,6 +7,11 @@ import { validate } from "../../middleware/validate";
 import { grant } from "../credits/credits.service";
 import { AppError } from "../../middleware/error";
 import { findDuplicateEmailGroups } from "./duplicates";
+import { hashPassword } from "../../lib/auth";
+import { passwordProblem } from "../../lib/passwordPolicy";
+import { createAccount } from "../auth/account.service";
+import { findUserByEmail } from "../auth/emailLookup";
+import { logger } from "../../lib/logger";
 
 export const adminRouter = Router();
 adminRouter.use(authGuard, adminGuard);
@@ -139,6 +144,34 @@ adminRouter.get("/users", async (_req, res) => {
     take: 500,
   });
   res.json(users);
+});
+
+// ---- Test logins for reviewers (payment providers, app stores) ----
+// A normal user account on the Free plan whose email counts as confirmed, so it
+// signs in straight away with no emailed code. The admin types the password;
+// it is stored only as a hash. Never an admin account.
+const testLoginSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.string().email("Enter a valid email address.").max(254)),
+  name: z.string().trim().min(1).max(120).default("Reviewer"),
+  password: z.string().max(500),
+});
+adminRouter.post("/test-logins", async (req, res) => {
+  const parsed = testLoginSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(422).json({ error: parsed.error.issues[0]?.message || "Check the form and try again." });
+  const { email, name, password } = parsed.data;
+  const problem = passwordProblem(password, email);
+  if (problem) return res.status(422).json({ error: problem, field: "password" });
+  const admins = (process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || "").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
+  if (admins.includes(email)) return res.status(422).json({ error: "That address is an admin address. Use another one for a test login.", field: "email" });
+  if (await findUserByEmail(email)) return res.status(409).json({ error: "An account with this email already exists. Pick another address.", field: "email" });
+  try {
+    const user = await createAccount({ email, passwordHash: await hashPassword(password), name, workspaceName: `${name} test workspace`, emailVerified: true });
+    logger.info({ admin: req.userId, testUser: user.id }, "admin made a test login");
+    res.status(201).json({ ok: true, email: user.email, name: user.name });
+  } catch (e: any) {
+    if (e?.code === "P2002") return res.status(409).json({ error: "An account with this email already exists. Pick another address.", field: "email" });
+    throw e;
+  }
 });
 
 // Accounts whose emails differ only in capitals (made before sign-up matched emails

@@ -110,6 +110,7 @@ const API = (() => {
     adminUsage: () => req("GET", "/admin/usage", null, false),
     adminUsers: () => req("GET", "/admin/users", null, false),
     adminPayments: () => req("GET", "/admin/payments", null, false),
+    adminTestLogin: (b) => req("POST", "/admin/test-logins", b, false),
     adminDuplicates: () => req("GET", "/admin/duplicate-emails", null, false),
     adminCodes: () => req("GET", "/admin/codes", null, false),
     adminGenCodes: (b) => req("POST", "/admin/codes/generate", b, false),
