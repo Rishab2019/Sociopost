@@ -103,6 +103,12 @@ authRouter.post("/resend-code", verifyEmailLimiter, validate(resendSchema), asyn
 
 const loginSchema = z.object({ email: emailField, password: z.string().max(500) });
 
+/** Test logins for payment reviewers that skip the emailed code. Only addresses on sociopostai.com count. */
+export function isReviewerLogin(email: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  const list = (env.REVIEWER_LOGIN_EMAILS ?? "razorpay-review@sociopostai.com").toLowerCase().split(",").map((e) => e.trim()).filter((e) => e.endsWith("@sociopostai.com"));
+  return list.includes(email.trim().toLowerCase());
+}
+
 // authLimiter caps tries per network address; loginPerAccountLimiter caps wrong
 // passwords per email, so one account can't be guessed at from many addresses.
 authRouter.post("/login", authLimiter, validate(loginSchema), loginPerAccountLimiter, async (req, res) => {
@@ -114,6 +120,13 @@ authRouter.post("/login", authLimiter, validate(loginSchema), loginPerAccountLim
   if (!user || !ok) return fail(res, 401, "BAD_CREDENTIALS", "Wrong email or password.");
   // Right password, but the address was never confirmed: send a code instead of
   // signing in. (Accounts made with Google are confirmed by Google.)
+  if (!user.emailVerified && !user.googleId && isReviewerLogin(user.email)) {
+    // The payment reviewer's test login (REVIEWER_LOGIN_EMAILS) signs in with its
+    // password alone; its email is marked confirmed on the first right password.
+    await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+    user.emailVerified = true;
+    logger.info({ userId: user.id }, "reviewer test login confirmed without a code");
+  }
   if (!user.emailVerified && !user.googleId) {
     const r = await issueCode(user);
     return res.status(403).json({ error: "Confirm your email to finish signing in. We've sent you a code.", code: "EMAIL_NOT_VERIFIED", ...codeStep(user.email, r) });
