@@ -123,8 +123,15 @@ describe("renewal banner", () => {
   it("goes away once the renewal is saved (the end moves a month on)", () => {
     expect(billingView({ ...at(30), sub: sub("active") }, now).notice).toBe(undefined);
   });
-  it("warns at once when a renewal payment failed", () => {
+  it("warns when a renewal payment failed before its date", () => {
     expect(billingView({ ...at(20), sub: sub("past_due") }, now).notice?.kind).toBe("payment_failed");
+  });
+  it("shows the failed-charge strip once the date has passed and the charge failed", () => {
+    expect(billingView({ ...at(-1), sub: sub("past_due") }, now).notice?.kind).toBe("charge_failed");
+    expect(billingView({ ...at(0), sub: sub("suspended") }, now).notice?.kind).toBe("charge_failed");
+  });
+  it("drops the strip once a payment is saved (the plan renews again)", () => {
+    expect(billingView({ ...at(30), sub: sub("active") }, now).notice).toBe(undefined);
   });
   it("tells a plan with auto-renew off that it ends", () => {
     expect(billingView({ ...at(1), sub: sub("cancelled") }, now).notice?.kind).toBe("ends");
