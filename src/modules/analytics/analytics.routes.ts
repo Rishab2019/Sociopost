@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { ANALYTICS_NETWORKS } from "../../workers/analytics";
 import { prisma } from "../../lib/prisma";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 
@@ -12,7 +13,8 @@ analyticsRouter.get("/", async (req, res) => {
     include: { platform: { select: { key: true, name: true } }, snapshots: { orderBy: { capturedAt: "desc" }, take: 1 } },
   });
   const perAccount = accounts.map((a) => ({
-    accountId: a.id, handle: a.handle, platform: a.platform.key, latest: a.snapshots[0] ?? null,
+    accountId: a.id, handle: a.handle, name: a.displayName || a.handle, platform: a.platform.key, platformName: a.platform.name,
+    status: a.status, reports: ANALYTICS_NETWORKS.includes(a.platform.key), latest: a.snapshots[0] ?? null,
   }));
   const rollup = perAccount.reduce(
     (acc, a) => {

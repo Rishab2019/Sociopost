@@ -78,7 +78,8 @@ describe("staticFacts", () => {
   });
   it("is honest about features still being built and about X", () => {
     const t = staticFacts(site);
-    expect(t).toContain("Automations (RSS-to-social");
+    expect(t).toContain("Link in bio is not available yet");
+    expect(t).toContain("Automations (paid plans)");
     expect(t).toContain("SocioPost does not provide X access");
     expect(t).toContain("support@sociopostai.com");
   });
@@ -132,7 +133,7 @@ describe("common questions", () => {
     ["How do I connect Bluesky?", ["App Passwords"]],
     ["Do you provide X/Twitter access?", ["SocioPost does not provide X access", "developer.x.com"]],
     ["Can I use my own ChatGPT key?", ["own Claude, ChatGPT or Gemini key"]],
-    ["Do you have RSS automation?", ["RSS-to-social", "in active development"]],
+    ["Do you have RSS automation?", ["Blog to posts", "RSS or Atom feed", "paid plans"]],
     ["Can I get a refund?", ["7-day refund, no questions asked", "within 7 days of paying", "each account can get one refund", "never more", "Free plan", "lifetime deal bought on sociopostai.com", "lifetime code stops working", "[[REFUND]]"]],
     ["How do I delete my account?", ["Delete my SocioPost account", "within 30 days"]],
     ["Do you have an enterprise plan?", ["from $199/month", "Contact us"]],

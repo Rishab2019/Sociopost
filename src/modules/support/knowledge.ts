@@ -175,12 +175,13 @@ WHAT IT DOES TODAY
 - AI Images: create an image from a description and use it in a post.
 - Brand & Drafts: save a brand profile, let SocioPost learn the brand voice, and generate drafts in that voice.
 - Media library: keep images to reuse (paid plans; Free can still upload an image straight into a post).
+- Automations (paid plans): open Automations and press New automation. "Blog to posts" posts each new article from a blog's RSS or Atom feed (articles already there when you start are not posted). "Re-share evergreen posts" re-shares the text of your published posts every few days, in rotation. Each post uses one AI post from the plan. You can pause, edit or delete an automation, and its last error shows on its card.
 - Analytics: audience metrics from connected networks once posts are published.
 - Brands (workspaces): each brand keeps its own connected accounts and drafts. Plans list a number of seats; if someone asks how to add a teammate, offer to pass it to the team.
 - Bring your own AI key: each plan includes an AI allowance. After it runs out (or for premium models a plan doesn't include) the customer can connect their own Claude, ChatGPT or Gemini key on the AI Content or AI Images page and keep going with no SocioPost limit; they pay their AI provider directly. One key covers every brand in the workspace. A Claude key writes text only; images need a ChatGPT (OpenAI) or Gemini (Google) key.
 
 STILL BEING BUILT (say so honestly if asked; give no date)
-- Automations (RSS-to-social, recurring posts, evergreen recycling, approval workflows) and Link in bio are "in active development" in the app.
+- Link in bio is not available yet.
 
 CONNECTING NETWORKS (Accounts page)
 - Bluesky: in the Bluesky app, Settings > App Passwords > Add, then paste the handle and that app password (not the main password).
