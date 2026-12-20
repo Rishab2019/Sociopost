@@ -1,7 +1,7 @@
 import { prisma } from "../../lib/prisma";
 import * as credits from "../credits/credits.service";
 import { AppError } from "../../middleware/error";
-import { prepaidUntil } from "./period";
+import { prepaidUntil, renewalDate } from "./period";
 
 const bmax = (a: bigint, b: bigint) => (a > b ? a : b);
 const bmin = (a: bigint, b: bigint) => (a < b ? a : b);
@@ -26,7 +26,6 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
   // Already applied for this payment (a second webhook event, or a retry after a
   // partial failure): never grant twice.
   if (await alreadyApplied(providerRef)) return false;
-  const periodDays = interval === "annual" ? 366 : 31;
 
   await prisma.$transaction(async (tx) => {
     const ws = await tx.workspace.findUnique({ where: { id: workspaceId }, include: { plan: true } });
@@ -88,7 +87,7 @@ export async function applySubscription(workspaceId: string, planKey: string, pr
       });
     }
 
-    await tx.purchase.create({ data: { workspaceId, kind: "subscription", amount, provider, providerRef, status: "active", periodEnd: new Date(Date.now() + periodDays * 864e5), planKey: plan.key, interval: interval === "annual" ? "annual" : "monthly", currency: currency || null } });
+    await tx.purchase.create({ data: { workspaceId, kind: "subscription", amount, provider, providerRef, status: "active", periodEnd: renewalDate(paidUntil), planKey: plan.key, interval: interval === "annual" ? "annual" : "monthly", currency: currency || null } });
   });
   return true;
 }

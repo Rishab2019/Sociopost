@@ -176,6 +176,8 @@ async function loadData(){
   state.platforms=platforms||[];
   state.plans=(plansResp&&plansResp.plans)||[]; state.addons=(plansResp&&plansResp.addons)||[];
   try{ state.payCfg=await (await fetch('/api/public/config')).json(); }catch(_){ state.payCfg={}; }
+  // Plan status for the renewal banner (not for admins, who never pay).
+  state.billing=null; if(!(credits&&credits.unlimited)){ try{ state.billing=await API.billingStatus(); }catch(_){ state.billing=null; } }
   state.posts=(posts||[]).map(mapPost);
   const conn=state.accounts.filter(a=>a.status==='connected').map(a=>a.id);
   state.composeAccounts=conn.length?capSel(conn):[];
@@ -944,7 +946,7 @@ function Profile(){ const tab=state.profileTab, cv=creditVals(); return Topbar('
     ${PageHead('Settings','Your account and plan.')}
     <div class="tabs">${[['profile','Profile'],['billing','Plan & billing']].map(([t,l])=>`<div class="tab ${tab===t?'active':''}" onclick="state.profileTab='${t}';render()">${l}</div>`).join('')}</div>
     ${tab==='profile'?ProfileTab()
-    :`${isUnlimited()?'':`<div class="card mb3" style="max-width:560px"><div class="section-row">${ic('bolt','ico-sm')}<span class="card-title">Your plan</span></div><div id="billing_plan_body"><div class="tsm muted">Loading…</div></div></div>`}
+    :`${isUnlimited()?'':`<div class="card mb3" style="max-width:560px"><div class="section-row">${ic('bolt','ico-sm')}<span class="card-title">Your plan</span></div><div id="billing_plan_body"><div class="tsm muted">Loading…</div></div></div><div class="card mb3" style="max-width:560px"><div class="section-row">${ic('card','ico-sm')}<span class="card-title">Payments</span></div><div id="billing_payments_body"><div class="tsm muted">Loading…</div></div></div>`}
     <div class="card mb3" style="max-width:560px"><div class="section-row">${ic('card','ico-sm')}<span class="card-title">Your allowances</span>${isUnlimited()?`<span class="badge b-pos" style="margin-left:auto"><span class="dot"></span>Admin · unlimited</span>`:''}</div>
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI posts left</span><span class="tsm mono fb">${cv.adaptive}</span></div>
       <div class="flex ac" style="justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)"><span class="tsm muted">AI text tokens</span><span class="tsm mono fb">${cv.unl?'Unlimited':cv.textK+'k'}</span></div>
@@ -966,6 +968,7 @@ function money(cents){ return '$'+((cents||0)/100).toFixed((cents||0)%100?2:0); 
 function perLabel(b){ return b.interval==='annual'?'a year':'a month'; }
 async function loadBilling(){ const box=document.getElementById('billing_plan_body'); if(!box)return;
   let b; try{ b=await API.billingStatus(); state.billing=b; }catch(e){ box.innerHTML=`<div class="tsm muted">Couldn't load your plan just now.</div>`; return; }
+  loadPayments();
   const live=!!(state.payCfg&&state.payCfg.paymentsEnabled);
   const name=esc(b.planName||'');
   const row=(t)=>`<div class="tsm" style="padding:2px 0 10px">${t}</div>`;
@@ -982,6 +985,25 @@ async function loadBilling(){ const box=document.getElementById('billing_plan_bo
     +(live?`<button class="btn btn-primary btn-sm" onclick="resumePlan()">${ic('bolt','ico-sm')} Turn on auto-renew</button>`:'');
   box.innerHTML=html;
 }
+// Banner above every page while a plan's renewal date is near (3 days) and no
+// payment for the next period is saved yet. Dismissed until the next date.
+function renewBannerKey(n){ return 'sp_renew_banner:'+n.kind+':'+String(n.on).slice(0,10); }
+function RenewalBanner(){ const b=state.billing; const n=b&&b.notice; if(!n||isUnlimited())return '';
+  try{ if(sessionStorage.getItem(renewBannerKey(n)))return ''; }catch(_){}
+  const name=esc(b.planName||'Your');
+  const text=n.kind==='renews'?`Your ${name} plan renews on <b>${fmtDay(n.on)}</b>. PayPal takes ${money(b.amount)} then; nothing to do if your PayPal card is up to date.`
+    :n.kind==='payment_failed'?`PayPal couldn't take the payment to renew your ${name} plan. Check your PayPal card or balance before <b>${fmtDay(n.on)}</b> to keep it.`
+    :n.kind==='ends'?`Your ${name} plan ends on <b>${fmtDay(n.on)}</b> because auto-renew is off.`
+    :`Your ${name} plan is paid until <b>${fmtDay(n.on)}</b>.`;
+  const warn=n.kind==='payment_failed';
+  return `<div class="note" style="margin:10px 16px 0;align-items:center;${warn?'border-color:var(--neg,#bd352a)':''}">${ic('info')}<span style="flex:1">${text} <a class="link" onclick="goBilling()" style="cursor:pointer;text-decoration:underline;font-weight:600">Plan &amp; billing</a></span><button class="iconbtn" title="Dismiss" onclick="dismissRenewBanner()">${ic('x')}</button></div>`; }
+function dismissRenewBanner(){ const n=state.billing&&state.billing.notice; if(n){ try{ sessionStorage.setItem(renewBannerKey(n),'1'); }catch(_){} } render(); }
+function goBilling(){ state.page='profile'; state.profileTab='billing'; render(); }
+async function loadPayments(){ const box=document.getElementById('billing_payments_body'); if(!box)return;
+  let r; try{ r=await API.billingPayments(); }catch(_){ box.innerHTML=`<div class="tsm muted">Couldn't load your payments just now.</div>`; return; }
+  const list=(r&&r.payments)||[];
+  if(!list.length){ box.innerHTML=`<div class="tsm muted">No plan payments yet.</div>`; return; }
+  box.innerHTML=list.map(p=>`<div class="flex ac" style="justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);gap:10px"><div><div class="tsm fsb">${esc(p.item)}${p.renewal?' · renewal':''}${p.refunded?' · refunded':''}</div><div class="txs muted3">Paid ${fmtDay(p.paidAt)}${p.coversUntil?` · covers until ${fmtDay(p.coversUntil)}`:''}</div></div><span class="mono fb">${money(p.amount)}</span></div>`).join(''); }
 async function cancelAutoRenew(){ const b=state.billing||{};
   if(!confirm(`Cancel auto-renew?\n\nPayPal won't charge you again. Your ${b.planName||''} plan keeps working until ${fmtDay(b.paidThrough||b.renewsOn)}, then this workspace moves to the Free plan. Your posts and accounts are kept.`))return;
   await guard(async()=>{ const r=await API.cancelAutoRenew(); toast('Auto-renew is off', r.endsOn?`Your plan works until ${fmtDay(state.billing&&state.billing.paidThrough||r.endsOn)}.`:'','success'); await loadBilling(); });
@@ -1325,7 +1347,7 @@ async function payPlanRazorpay(){
 }
 async function payPlanDone(renewsOn){
   // Entitlement is granted server-side; refresh credits/plan and confirm.
-  try{ state.credits=await API.aiCredits(); const me=await API.me(); state.user=me.user; }catch(_){}
+  try{ state.credits=await API.aiCredits(); const me=await API.me(); state.user=me.user; state.billing=await API.billingStatus(); }catch(_){}
   closeAppPay(); closeModal();
   toast('You’re upgraded!',`Your ${PAY_PLAN?PAY_PLAN.name:''} plan is now active.${renewsOn?` It renews automatically on ${fmtDay(renewsOn)}.`:''}`,'success');
   render();
@@ -1337,7 +1359,7 @@ const ASYNC_PAGES={analytics:Analytics,admin:Admin,brand:Brand};
 function render(){ const root=document.getElementById('root'); if(!root||!state.user)return;
   let fn=PAGES[state.page]||ASYNC_PAGES[state.page]||Dashboard;
   const result=fn();
-  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); if(state.page==='media')loadMedia(); if(state.page==='automations')loadAutomations(); if(state.page==='profile'&&state.profileTab==='billing'&&!isUnlimited())loadBilling(); };
+  const draw=(body)=>{ root.innerHTML=`<div class="app">${Sidebar()}${state.sidebarOpen?`<div class="nav-scrim" onclick="toggleSidebar()"></div>`:''}<div class="main">${RenewalBanner()}${body}</div></div>`; if(state.page==='analytics')loadAnalytics(); if(state.page==='admin')loadAdmin(); if(state.page==='brand')loadBrand(); if(state.page==='media')loadMedia(); if(state.page==='automations')loadAutomations(); if(state.page==='profile'&&state.profileTab==='billing'&&!isUnlimited())loadBilling(); };
   if(result&&typeof result.then==='function') result.then(draw); else draw(result);
 }
 
@@ -1406,7 +1428,7 @@ window.setComposeTarget=setComposeTarget; window.editContent=editContent; window
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
 window.onUploadMedia=onUploadMedia; window.onLibraryUpload=onLibraryUpload; window.useLibraryItem=useLibraryItem; window.deleteLibraryItem=deleteLibraryItem; window.composeGenImage=composeGenImage; window.removeMedia=removeMedia;
 window.genAI=genAI; window.setAiMode=setAiMode; window.linkImageToCompose=linkImageToCompose; window.rewriteAI=rewriteAI; window.sendToCompose=sendToCompose; window.copyText=copyText; window.genImage=genImage; window.imageToCompose=imageToCompose;
-window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.cancelAutoRenew=cancelAutoRenew; window.resumePlan=resumePlan; window.setUpgradeInterval=setUpgradeInterval; window.redeemInApp=redeemInApp; window.contactUs=contactUs; window.admSetDays=admSetDays;
+window.doGenCodes=doGenCodes; window.doRevokeCode=doRevokeCode; window.showUpgrade=showUpgrade; window.cancelAutoRenew=cancelAutoRenew; window.dismissRenewBanner=dismissRenewBanner; window.goBilling=goBilling; window.resumePlan=resumePlan; window.setUpgradeInterval=setUpgradeInterval; window.redeemInApp=redeemInApp; window.contactUs=contactUs; window.admSetDays=admSetDays;
 window.payPlan=payPlan; window.closeAppPay=closeAppPay;
 window.brandSave=brandSave; window.brandAnalyze=brandAnalyze; window.brandGenerate=brandGenerate; window.brandToCompose=brandToCompose;
 

@@ -7,7 +7,7 @@ import { AppError } from "../../middleware/error";
 import * as pp from "../../lib/paypal";
 import { fulfilOnce, grantFromNotes } from "./fulfil";
 import { moveToFree } from "./refund";
-import { DAY_MS, billingView, mapSubStatus, renewalDate, shouldExpire, subscriptionPaidUntil, type BillingView } from "./period";
+import { DAY_MS, GRACE_DAYS, billingView, labelPayments, type PaymentRow, mapSubStatus, renewalDate, shouldExpire, subscriptionPaidUntil, type BillingView } from "./period";
 
 // Auto-renewing plans through PayPal Subscriptions.
 //
@@ -301,6 +301,39 @@ export async function billingStatus(workspaceId: string): Promise<BillingView> {
     paidUntil: ws?.paidUntil ?? null,
     sub: current ? { status: current.status, interval: current.interval, amount: current.amount, currency: current.currency } : null,
   });
+}
+
+/**
+ * Plan payments saved in SocioPost, newest first: every first payment and every
+ * renewal PayPal confirmed, with the date it pays up to. Shown in Plan & billing.
+ */
+export async function paymentHistory(workspaceId: string, limit = 24): Promise<PaymentRow[]> {
+  const [rows, plans] = await Promise.all([
+    prisma.purchase.findMany({ where: { workspaceId, kind: "subscription" }, orderBy: { createdAt: "desc" }, take: limit }),
+    prisma.plan.findMany({ select: { key: true, name: true } }),
+  ]);
+  const name = new Map<string, string>(plans.map((p: { key: string; name: string }) => [p.key, p.name]));
+  return labelPayments(rows, (k) => name.get(k), CURRENCY());
+}
+
+/**
+ * Worker: once a plan's renewal date has passed, asks PayPal for the renewal
+ * payment and saves it, so a renewal is recorded within the hour even if
+ * PayPal's webhook is late or not set up.
+ */
+export async function syncDueRenewals(now = new Date()): Promise<void> {
+  const due = await prisma.subscription.findMany({
+    where: { status: { in: ["active", "past_due"] }, workspace: { paidUntil: { gte: now, lte: new Date(now.getTime() + GRACE_DAYS * DAY_MS) } } },
+    take: 200,
+  });
+  for (const row of due) {
+    try {
+      const sub = await pp.getSubscription(row.providerSubId);
+      if (sub?.status === "ACTIVE") await syncPayments(row, sub);
+    } catch (e: any) {
+      logger.warn({ err: e?.message, sub: row.providerSubId }, "renewal sync failed; will retry");
+    }
+  }
 }
 
 /**

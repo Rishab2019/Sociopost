@@ -9,6 +9,10 @@ export const DAY_MS = 864e5;
 // clearing (or retrying after a failed card) doesn't drop anyone to Free early.
 export const GRACE_DAYS = 3;
 
+// How many days before a plan's renewal date the app starts showing a banner,
+// while no payment for the next period has been saved yet.
+export const RENEWAL_NOTICE_DAYS = 3;
+
 export const periodDays = (interval: string | null | undefined): number => (interval === "annual" ? 366 : 31);
 
 /**
@@ -78,10 +82,31 @@ export interface BillingView {
   endsOn?: string; // ISO: when the workspace moves to Free if nothing renews
   paidThrough?: string; // ISO: end of the paid time (endsOn without the grace days)
   canCancel: boolean;
+  // Set when the renewal date is near (or passed) and no payment for the next
+  // period is saved yet: the app shows a banner above every page.
+  notice?: { kind: "renews" | "payment_failed" | "ends" | "prepaid"; on: string };
 }
 
-/** What Settings → Plan & billing shows. */
-export function billingView(i: BillingViewInput): BillingView {
+/**
+ * Banner while a renewal is near and not saved yet. A saved renewal moves
+ * paidUntil a full period on, so the banner goes away by itself once it's paid.
+ */
+export function renewalNotice(v: BillingView, now: Date): BillingView["notice"] {
+  if (v.state === "payment_failed" && v.endsOn) return { kind: "payment_failed", on: v.endsOn };
+  if (!v.paidThrough || !(v.state === "renews" || v.state === "ends" || v.state === "prepaid")) return undefined;
+  const due = new Date(v.paidThrough).getTime();
+  if (now.getTime() < due - RENEWAL_NOTICE_DAYS * DAY_MS) return undefined;
+  return { kind: v.state, on: v.state === "renews" ? v.paidThrough : v.paidThrough };
+}
+
+/** What Settings → Plan & billing shows, plus the renewal banner. */
+export function billingView(i: BillingViewInput, now: Date = new Date()): BillingView {
+  const v = billingViewBase(i);
+  const notice = renewalNotice(v, now);
+  return notice ? { ...v, notice } : v;
+}
+
+function billingViewBase(i: BillingViewInput): BillingView {
   const base = { planKey: i.planKey, planName: i.ltdTierName || i.planName, canCancel: false };
   if (i.isAdmin) return { ...base, state: "admin" };
   if (i.ltdTierName) return { ...base, state: "lifetime" };
@@ -95,4 +120,31 @@ export function billingView(i: BillingViewInput): BillingView {
   if (s && (s.status === "past_due" || s.status === "suspended")) return { ...base, ...money, state: "payment_failed", endsOn, canCancel: true };
   if (s && s.status === "cancelled") return { ...base, ...money, state: "ends", endsOn };
   return { ...base, state: "prepaid", endsOn, paidThrough };
+}
+
+export interface PaymentRow {
+  paidAt: string;
+  item: string;
+  amount: number;
+  currency: string;
+  coversUntil: string | null;
+  renewal: boolean; // a later payment for the same plan (not the first one)
+  refunded: boolean;
+}
+
+/** Labels saved plan payments, newest first. Pure. */
+export function labelPayments(rows: Array<{ createdAt: Date; planKey: string | null; interval: string | null; amount: number; currency: string | null; periodEnd: Date | null; status: string }>, planName: (key: string) => string | undefined, fallbackCurrency: string): PaymentRow[] {
+  return rows.map((r, i) => {
+    // Anything older in the list for the same plan and billing period makes this a renewal.
+    const renewal = rows.slice(i + 1).some((o) => o.planKey === r.planKey && o.interval === r.interval && o.status !== "refunded");
+    return {
+      paidAt: r.createdAt.toISOString(),
+      item: `${planName(r.planKey || "") || "Plan"} (${r.interval === "annual" ? "yearly" : "monthly"})`,
+      amount: r.amount,
+      currency: r.currency || fallbackCurrency,
+      coversUntil: r.periodEnd ? r.periodEnd.toISOString() : null,
+      renewal,
+      refunded: r.status === "refunded",
+    };
+  });
 }
