@@ -82,12 +82,25 @@ async function main() {
     { key: "lm", name: "Lemmy", authMethod: "api_key", apiCost: "free" },
     { key: "ns", name: "Nostr", authMethod: "api_key", apiCost: "free" },
     { key: "tu", name: "Tumblr", authMethod: "oauth2", apiCost: "free" },
-    { key: "sn", name: "Snapchat", authMethod: "oauth2", apiCost: "paid", needsApproval: true },
+    // Snapchat posts through Snap's Public Profile API once Snap allow-lists the app.
+    { key: "sn", name: "Snapchat", authMethod: "oauth2", apiCost: "free", needsApproval: true },
     { key: "dc", name: "Discord", authMethod: "bot_token", apiCost: "free" },
     { key: "vk", name: "VK", authMethod: "oauth2", apiCost: "free" },
     { key: "ln", name: "LINE", authMethod: "api_key", apiCost: "quota" },
     { key: "md", name: "Medium", authMethod: "oauth2", apiCost: "free" },
     { key: "wp", name: "WordPress", authMethod: "oauth2", apiCost: "free" },
+    // Added Dec 2026. All connect with the customer's own token or webhook, except
+    // Blogger (sign in with Google). Open to every plan.
+    { key: "mk", name: "Misskey", authMethod: "api_key", apiCost: "free" },
+    { key: "sl", name: "Slack", authMethod: "webhook", apiCost: "free" },
+    { key: "mx", name: "Matrix", authMethod: "api_key", apiCost: "free" },
+    { key: "mm", name: "Mattermost", authMethod: "webhook", apiCost: "free" },
+    { key: "mt", name: "Microsoft Teams", authMethod: "webhook", apiCost: "free" },
+    { key: "gh", name: "Ghost", authMethod: "api_key", apiCost: "free" },
+    { key: "dv", name: "DEV", authMethod: "api_key", apiCost: "free" },
+    { key: "hn", name: "Hashnode", authMethod: "api_key", apiCost: "free" },
+    { key: "wf", name: "Write.as", authMethod: "api_key", apiCost: "free" },
+    { key: "bg", name: "Blogger", authMethod: "oauth2", apiCost: "free" },
   ];
   for (const p of platforms) {
     await db.socialPlatform.upsert({ where: { key: p.key }, update: p, create: p });

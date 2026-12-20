@@ -29,12 +29,19 @@ and the server refuses new connections, even with keys set. Once Meta approves, 
 | Reddit (`rd`) | `OAUTH_RD_CLIENT_ID`, `OAUTH_RD_CLIENT_SECRET` | reddit.com/prefs/apps → create app (type "web app") | Commercial use needs Reddit's API approval |
 | Tumblr (`tu`) | `OAUTH_TU_CLIENT_ID`, `OAUTH_TU_CLIENT_SECRET` | tumblr.com/oauth/apps → Register application (OAuth consumer key and secret) | None |
 | VK (`vk`) | `OAUTH_VK_CLIENT_ID` (no secret needed) | id.vk.com → create a Web app, add the redirect URL | VK may require app moderation for wall posting |
+| Snapchat (`sn`) | `OAUTH_SN_CLIENT_ID`, `OAUTH_SN_CLIENT_SECRET` | developers.snap.com → Snap Kit / Business: create an OAuth app with redirect `/api/oauth/sn/callback`, scope `snapchat-profile-api` | Snap must allow-list the app for the Public Profile API: send Snap the client id (never the secret) and the use case (businesshelp.snapchat.com, API application). Posts a photo as a Story, a 5 to 300 second video as a Spotlight |
+| Blogger (`bg`) | `OAUTH_BG_CLIENT_ID`, `OAUTH_BG_CLIENT_SECRET` (or `OAUTH_GOOGLE_*`) | Google Cloud → enable Blogger API v3 on a project, OAuth client (Web), redirect `/api/oauth/bg/callback`, add the `blogger` scope to the consent screen | The `blogger` scope is sensitive: Google verification for more than 100 users. Text posts only |
 
 ## 2. Connect with the customer's own key (works now, no keys from us)
 
 Bluesky (app password), Mastodon (access token), Telegram (bot token), Discord
 (webhook), WordPress (application password), LINE (channel access token, text only),
-Medium (existing integration token only: Medium stopped issuing new ones), and
+Medium (existing integration token only: Medium stopped issuing new ones),
+Misskey (`mk`, server + access token), Slack (`sl`, incoming webhook), Matrix (`mx`,
+server + access token + room), Mattermost (`mm`, incoming webhook), Microsoft Teams
+(`mt`, Workflows webhook URL), Ghost (`gh`, site + Admin API key), DEV (`dv`, API key),
+Hashnode (`hn`, personal access token), Write.as / WriteFreely (`wf`, username and
+password used once, not stored), and
 X / Twitter (`tw`), Pixelfed (`px`, server + access token), Lemmy (`lm`, server +
 username and password used once to sign in, not stored, + community) and Nostr
 (`ns`, the customer's own nsec key, text notes sent to public relays).
@@ -49,8 +56,8 @@ developer account for their posts. No `OAUTH_TW_*` settings are needed.
 
 ## 3. No posting API
 
-Snapchat has no public API for posting to a profile, so it can't be connected.
-Consider removing it from the site's list of networks.
+None listed. (Snapchat posts through Snap's Public Profile API once Snap allow-lists
+the app; see the table above.)
 
 ## Optional settings
 

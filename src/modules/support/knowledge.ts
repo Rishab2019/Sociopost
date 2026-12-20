@@ -198,6 +198,16 @@ CONNECTING NETWORKS (Accounts page)
 - Discord: Channel settings > Integrations > Webhooks > New Webhook > Copy URL, and paste that URL.
 - WordPress: Users > Profile > Application Passwords > add one, then enter the site URL, username and that application password (not the login password).
 - LINE: in the LINE Developers console, create a Messaging API channel and issue a long-lived channel access token (text posts only).
+- Misskey (also Sharkey, Firefish and other forks): Settings > API > Generate access token (allow composing notes and uploading to Drive), then enter the server (e.g. misskey.io) and the token.
+- Slack: create an app at api.slack.com/apps, turn on Incoming Webhooks, add one for the channel and paste its URL. Text posts only.
+- Matrix: in Element, Settings > Help & About > Access token; enter the server (e.g. matrix.org), the token and the room (e.g. #news:matrix.org). The account must already be in the room.
+- Mattermost: Integrations > Incoming Webhooks > Add, pick the channel and paste the URL. Text posts only.
+- Microsoft Teams: in the channel, Workflows > "Post to a channel when a webhook request is received", then paste the URL it gives. Text posts only.
+- Ghost: Ghost Admin > Settings > Integrations > Add custom integration; enter the site address and the Admin API key. The first line becomes the title; the first image becomes the feature image.
+- DEV (dev.to): Settings > Extensions > DEV Community API Keys > Generate; paste the key. The first line becomes the title; up to 4 hashtags become tags.
+- Hashnode: Account settings > Developer > Generate new token; paste it (and the blog address if the account has more than one blog). The first line becomes the title.
+- Write.as (and WriteFreely): enter the server (write.as), username and password (used once to sign in, not stored). The first line becomes the title.
+- Snapchat and Blogger connect by signing in once they are switched on. Snapchat posts a photo as a Story and a video as a Spotlight; Snap has to approve SocioPost first.
 - Medium: Medium no longer issues new integration tokens; someone who already has one (Settings > Security and apps > Integration tokens) can paste it.
 - X (Twitter): SocioPost does not provide X access. Customers create their own app at developer.x.com: sign up, create an app, set User authentication settings to Read and write, then on Keys and tokens copy the API Key and Secret and generate an Access Token and Secret, and paste all 4 in Accounts. X bills the customer directly for their posts.
 - Sign-in networks (Facebook, Instagram, Threads, LinkedIn, TikTok, YouTube, Pinterest, Reddit, Tumblr, VK): the customer clicks Connect and signs in, once that network is switched on (see the live list below).

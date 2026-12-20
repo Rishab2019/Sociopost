@@ -28,12 +28,22 @@ export const NETWORK_STYLE: Record<string, NetworkStyle> = {
   lm: { name: "Lemmy", style: "First line is a clear, plain title under 200 characters. Then an informative body that invites discussion, written for the community, not as an ad. No hashtags, no emojis.", aiMax: 2000 },
   ns: { name: "Nostr", style: "A plain-text note, conversational and personal, no markdown. 1 to 3 hashtags at the end.", aiMax: 800 },
   tu: { name: "Tumblr", style: "Casual and expressive, short paragraphs, then 3 to 8 hashtags as tags.", aiMax: 1500 },
-  sn: { name: "Snapchat", style: "Very short and playful, one line." },
+  sn: { name: "Snapchat", style: "A Spotlight description: very short and playful, one line, 1 to 3 hashtags.", aiMax: 160 },
   dc: { name: "Discord", style: "A casual community announcement. Short, can use **bold** for the key point. No hashtags." },
   vk: { name: "VK", style: "Friendly, short paragraphs, 2 to 4 hashtags at the end.", aiMax: 1500 },
   ln: { name: "LINE", style: "A short, warm broadcast message to followers. No hashtags.", aiMax: 500 },
   md: { name: "Medium", style: "A short article: a title line, then a few paragraphs with a clear point. Markdown is fine. No hashtags.", aiMax: 3000 },
   wp: { name: "WordPress", style: "A short blog post: a title line, then a few paragraphs with a clear point. No hashtags.", aiMax: 3000 },
+  mk: { name: "Misskey", style: "Friendly and casual, like Mastodon. No marketing hype. 2 to 4 hashtags at the end.", aiMax: 1000 },
+  sl: { name: "Slack", style: "A short team or community update: the key point first, *bold* for emphasis if needed, no hashtags.", aiMax: 800 },
+  mx: { name: "Matrix", style: "A short, plain chat message to a community room. No hashtags.", aiMax: 800 },
+  mm: { name: "Mattermost", style: "A short team update in Markdown: key point first, no hashtags.", aiMax: 800 },
+  mt: { name: "Microsoft Teams", style: "A short, professional team announcement: key point first, no hashtags, no emojis.", aiMax: 800 },
+  gh: { name: "Ghost", style: "A short blog post: a title line, then a few paragraphs with a clear point. 1 to 3 hashtags at the end become tags.", aiMax: 3000 },
+  dv: { name: "DEV", style: "A short developer article in Markdown: a title line, then practical, specific paragraphs. Up to 4 hashtags at the end become tags.", aiMax: 3000 },
+  hn: { name: "Hashnode", style: "A short developer blog post in Markdown: a title line, then practical paragraphs with a clear takeaway. No hashtags.", aiMax: 3000 },
+  wf: { name: "Write.as", style: "A short, thoughtful blog post in Markdown: a title line, then a few plain paragraphs. No hashtags.", aiMax: 3000 },
+  bg: { name: "Blogger", style: "A short blog post: a title line, then a few paragraphs with a clear point. 1 to 3 hashtags at the end become labels.", aiMax: 3000 },
 };
 
 const BY_NAME = new Map(Object.entries(NETWORK_STYLE).map(([k, v]) => [v.name.toLowerCase(), k]));

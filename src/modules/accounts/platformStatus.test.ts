@@ -33,6 +33,18 @@ describe("platformStatus", () => {
   });
 
   it("leaves networks with no posting API out of coming soon", () => {
-    expect(platformStatus("sn")).toEqual({ connect: "assisted", ready: false, comingSoon: false, soonReason: null });
+    expect(platformStatus("gb")).toEqual({ connect: "assisted", ready: false, comingSoon: false, soonReason: null });
+  });
+
+  it("shows Snapchat and Blogger as coming soon until their keys are set", () => {
+    expect(platformStatus("sn")).toEqual({ connect: "oauth", ready: false, comingSoon: true, soonReason: "keys" });
+    expect(platformStatus("bg").comingSoon).toBe(true);
+    process.env.OAUTH_SN_CLIENT_ID = "snap-id";
+    process.env.OAUTH_SN_CLIENT_SECRET = "snap-secret";
+    expect(platformStatus("sn").ready).toBe(true);
+  });
+
+  it("lets the new token and webhook networks connect today", () => {
+    for (const k of ["mk", "sl", "mx", "mm", "mt", "gh", "dv", "hn", "wf"]) expect(platformStatus(k).ready).toBe(true);
   });
 });

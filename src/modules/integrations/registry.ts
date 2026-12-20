@@ -20,11 +20,22 @@ import { TwitterAdapter } from "./adapters/twitter";
 import { VkAdapter } from "./adapters/vk";
 import { WordPressAdapter } from "./adapters/wordpress";
 import { YouTubeAdapter } from "./adapters/youtube";
+import { MisskeyAdapter } from "./adapters/misskey";
+import { SlackAdapter } from "./adapters/slack";
+import { MatrixAdapter } from "./adapters/matrix";
+import { MattermostAdapter } from "./adapters/mattermost";
+import { TeamsAdapter } from "./adapters/teams";
+import { GhostAdapter } from "./adapters/ghost";
+import { DevtoAdapter } from "./adapters/devto";
+import { HashnodeAdapter } from "./adapters/hashnode";
+import { WriteFreelyAdapter } from "./adapters/writefreely";
+import { BloggerAdapter } from "./adapters/blogger";
+import { SnapchatAdapter } from "./adapters/snapchat";
 import { PlatformAdapter } from "./adapters/types";
 
-// Map of platform key -> adapter. Every listed network has a native adapter except
-// Snapchat: Snap has no public API for posting to a profile (its Marketing API is
-// for ads), so it uses the assisted fallback — we never silently drop or fake a publish.
+// Map of platform key -> adapter. Every listed network has a native adapter. Snapchat
+// posts through Snap's Public Profile API, which Snap opens to a developer app only
+// after allow-listing it, so it stays "Coming soon" until its keys are set.
 const adapters: Record<string, PlatformAdapter> = {
   ig: InstagramAdapter,
   fb: FacebookAdapter,
@@ -47,7 +58,17 @@ const adapters: Record<string, PlatformAdapter> = {
   ln: LineAdapter,
   md: MediumAdapter,
   wp: WordPressAdapter,
-  // sn (Snapchat) -> assisted fallback (approval-gated API).
+  mk: MisskeyAdapter,
+  sl: SlackAdapter,
+  mx: MatrixAdapter,
+  mm: MattermostAdapter,
+  mt: TeamsAdapter,
+  gh: GhostAdapter,
+  dv: DevtoAdapter,
+  hn: HashnodeAdapter,
+  wf: WriteFreelyAdapter,
+  bg: BloggerAdapter,
+  sn: SnapchatAdapter,
 };
 
 export function adapterFor(platformKey: string): PlatformAdapter {

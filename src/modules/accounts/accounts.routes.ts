@@ -41,6 +41,8 @@ const connectSchema = z.object({
   handle: z.string().optional().default(""),
   externalId: z.string().optional(),
   accessToken: z.string().min(1),
+  server: z.string().optional(),
+  username: z.string().optional(),
 });
 
 // Connect an account with a pasted credential. It's checked with the network first;
@@ -48,7 +50,7 @@ const connectSchema = z.object({
 accountsRouter.post("/connect", validate(connectSchema), async (req, res) => {
   const b = req.body as z.infer<typeof connectSchema>;
   if (!MANUAL_PLATFORMS.includes(b.platformKey)) throw new AppError(400, "Use the Connect button to sign in to this network");
-  const v = await verifyManual(b.platformKey, { accessToken: b.accessToken.trim(), externalId: b.externalId?.trim(), handle: b.handle });
+  const v = await verifyManual(b.platformKey, { accessToken: b.accessToken.trim(), externalId: b.externalId?.trim(), handle: b.handle, server: b.server?.trim(), username: b.username?.trim() });
   const externalId = v.externalId ?? b.externalId?.trim() ?? null;
   const handle = (b.handle || v.handle || v.displayName || externalId || b.platformKey).slice(0, 120);
   const account = await upsertAccount(req.workspaceId!, {
@@ -57,7 +59,8 @@ accountsRouter.post("/connect", validate(connectSchema), async (req, res) => {
     displayName: v.displayName ?? null,
     // Discord/LINE have no natural id; the webhook/channel token itself identifies them.
     externalId,
-    accessToken: b.accessToken.trim(),
+    accessToken: v.accessToken ?? b.accessToken.trim(),
+    meta: v.meta ?? null,
   });
   res.status(201).json(account);
 });

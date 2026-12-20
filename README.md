@@ -139,10 +139,11 @@ because its API is paid.
 - **OAuth2 flows**: generic start/callback with CSRF state + encrypted token storage,
   per-network config (LinkedIn, Facebook, Instagram, Pinterest, X/PKCE, TikTok,
   Reddit, Mastodon) — fill the developer-app envs you're approved for.
-- **Integration adapters for all 20 networks** (official APIs): Instagram, Facebook,
+- **Integration adapters for all 32 networks** (official APIs): Instagram, Facebook,
   LinkedIn, X, TikTok, YouTube, Pinterest, Threads, Reddit, Telegram, Bluesky,
-  Mastodon, Pixelfed, Lemmy, Nostr, Tumblr, Discord, VK, LINE, Medium, WordPress — Snapchat
-  uses the assisted fallback (approval-gated API). Media keys are presigned to public
+  Mastodon, Pixelfed, Lemmy, Nostr, Misskey, Tumblr, Snapchat (Public Profile API,
+  allow-listed by Snap), Discord, Slack, Matrix, Mattermost, Microsoft Teams, VK, LINE,
+  Medium, WordPress, Ghost, Blogger, DEV, Hashnode and Write.as. Media keys are presigned to public
   URLs at publish time; networks that need media (IG, Pinterest, TikTok, YouTube)
   return `actionRequired` when it's missing rather than failing or faking success.
 - **Per-platform adaptation & validation** (`integrations/specs.ts` + `validate.ts`):

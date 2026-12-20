@@ -8,7 +8,7 @@ export interface ValidationResult {
 }
 
 // Names people know, for messages (keys like "ig" mean nothing to them).
-const NAMES: Record<string, string> = { ig: "Instagram", fb: "Facebook", li: "LinkedIn", tw: "X", pi: "Pinterest", tk: "TikTok", yt: "YouTube", th: "Threads", rd: "Reddit", tg: "Telegram", bs: "Bluesky", ms: "Mastodon", px: "Pixelfed", lm: "Lemmy", ns: "Nostr", tu: "Tumblr", sn: "Snapchat", dc: "Discord", vk: "VK", ln: "LINE", md: "Medium", wp: "WordPress" };
+const NAMES: Record<string, string> = { ig: "Instagram", fb: "Facebook", li: "LinkedIn", tw: "X", pi: "Pinterest", tk: "TikTok", yt: "YouTube", th: "Threads", rd: "Reddit", tg: "Telegram", bs: "Bluesky", ms: "Mastodon", px: "Pixelfed", lm: "Lemmy", ns: "Nostr", tu: "Tumblr", sn: "Snapchat", dc: "Discord", vk: "VK", ln: "LINE", md: "Medium", wp: "WordPress", mk: "Misskey", sl: "Slack", mx: "Matrix", mm: "Mattermost", mt: "Microsoft Teams", gh: "Ghost", dv: "DEV", hn: "Hashnode", wf: "Write.as", bg: "Blogger" };
 export const platformName = (key: string) => NAMES[key] ?? key;
 
 const HASHTAG = /(^|\s)(#[\p{L}0-9_]+)/gu;
