@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma";
 import { assertPublicHttps, verifyManual } from "../integrations/verify";
 import { jwtExpiry } from "../oauth/refresh";
 import { upsertAccount } from "./connect.service";
+import { MANUAL_PLATFORMS, platformStatus } from "./platformStatus";
 import { authGuard, workspaceGuard } from "../../middleware/auth";
 import { validate } from "../../middleware/validate";
 import { AppError } from "../../middleware/error";
@@ -14,17 +15,11 @@ export const accountsRouter = Router();
 // Public-ish: the integration registry (no secrets) + each network's content spec.
 accountsRouter.get("/platforms", async (_req, res) => {
   const { SPECS } = await import("../integrations/specs");
-  const { PROVIDERS, isConfigured } = await import("../oauth/providers");
   const platforms = await prisma.socialPlatform.findMany({ where: { enabled: true }, orderBy: { name: "asc" } });
   // connect: how an account is added. ready: whether that works on this server now
-  // (sign-in networks need their developer app keys set).
-  const how = (key: string) => (key === "bs" || key === "lm" || MANUAL_PLATFORMS.includes(key) ? "manual" : PROVIDERS[key] ? "oauth" : "assisted");
-  res.json(
-    platforms.map((p) => {
-      const connect = how(p.key);
-      return { ...p, spec: SPECS[p.key] ?? null, connect, ready: connect === "manual" || (connect === "oauth" && isConfigured(p.key)) };
-    }),
-  );
+  // (sign-in networks need their developer app keys set, and Meta's networks wait
+  // for Meta's approval). comingSoon/soonReason: shown as "Coming soon" and why.
+  res.json(platforms.map((p) => ({ ...p, spec: SPECS[p.key] ?? null, ...platformStatus(p.key) })));
 });
 
 accountsRouter.use(authGuard, workspaceGuard);
@@ -38,10 +33,8 @@ accountsRouter.get("/", async (req, res) => {
   res.json(accounts.map((a) => ({ id: a.id, handle: a.handle, displayName: a.displayName, status: a.status, platform: a.platform })));
 });
 
-// Networks connected with the user's own credential (no developer app needed).
-// X is here too: each customer brings their own X developer app keys and pays X for
-// their own posts. Sign-in networks (Facebook, LinkedIn...) connect through /api/oauth.
-export const MANUAL_PLATFORMS = ["ms", "tg", "dc", "wp", "ln", "md", "tw", "px", "ns"];
+// Networks connected with the user's own credential live in ./platformStatus.
+export { MANUAL_PLATFORMS };
 
 const connectSchema = z.object({
   platformKey: z.string(),

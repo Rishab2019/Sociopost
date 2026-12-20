@@ -18,7 +18,7 @@ vi.mock("../../lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), err
 vi.mock("../../lib/email", () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
 vi.mock("../../lib/prisma", () => ({ prisma }));
 vi.mock("../accounts/accounts.routes", () => ({ MANUAL_PLATFORMS: ["ms", "tg", "dc", "wp", "ln", "md", "tw"] }));
-vi.mock("../oauth/providers", () => ({ PROVIDERS: { li: {} }, isConfigured: () => false }));
+vi.mock("../oauth/providers", () => ({ PROVIDERS: { li: {} }, isConfigured: () => false, pausedReason: () => null }));
 
 import { alertRecipients, answer, visitorSignInLine, cleanHistory, createTicket, getKnowledge, ticketEmailText } from "./support.service";
 
@@ -52,7 +52,7 @@ describe("getKnowledge", () => {
   it("builds the live facts from the database, with network status", async () => {
     const k = await getKnowledge();
     expect(k).toContain("own key or token (works today): Bluesky.");
-    expect(k).toContain("Sign-in networks not switched on yet");
+    expect(k).toContain("Other sign-in networks coming soon");
     expect(k).toContain("LinkedIn");
   });
 });

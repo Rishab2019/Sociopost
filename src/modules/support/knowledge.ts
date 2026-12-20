@@ -61,6 +61,8 @@ export interface NetworkRow {
   name: string;
   connect: "manual" | "oauth" | "assisted";
   ready: boolean;
+  /** meta_review: held back until Meta approves SocioPost. keys: our developer app isn't set up yet. */
+  soonReason?: "meta_review" | "keys" | null;
 }
 
 export interface SiteFacts {
@@ -149,13 +151,16 @@ export function formatNetworks(networks: NetworkRow[]): string {
   if (!networks.length) return "The network list could not be loaded.";
   const own = networks.filter((x) => x.connect === "manual").map((x) => x.name);
   const signInOn = networks.filter((x) => x.connect === "oauth" && x.ready).map((x) => x.name);
-  const signInOff = networks.filter((x) => x.connect === "oauth" && !x.ready).map((x) => x.name);
+  const metaSoon = networks.filter((x) => x.connect === "oauth" && !x.ready && x.soonReason === "meta_review").map((x) => x.name);
+  const signInOff = networks.filter((x) => x.connect === "oauth" && !x.ready && x.soonReason !== "meta_review").map((x) => x.name);
   const other = networks.filter((x) => x.connect === "assisted").map((x) => x.name);
   const lines = [
     `- Connected with the customer's own key or token (works today): ${own.join(", ") || "none"}.`,
     `- Connected by signing in with the network (switched on today): ${signInOn.join(", ") || "none yet"}.`,
-    `- Sign-in networks not switched on yet (they show "Not switched on" in Accounts while SocioPost waits for the network's approval): ${signInOff.join(", ") || "none"}.`,
   ];
+  if (metaSoon.length)
+    lines.push(`- Coming soon, waiting on Meta's approval (they show "Coming soon" and can't be connected yet; they switch on once Meta approves SocioPost, with no date promised): ${metaSoon.join(", ")}.`);
+  lines.push(`- Other sign-in networks coming soon (they show "Coming soon" in Accounts and can't be connected yet): ${signInOff.join(", ") || "none"}.`);
   if (other.length) lines.push(`- Not available for posting yet: ${other.join(", ")}.`);
   return lines.join("\n");
 }

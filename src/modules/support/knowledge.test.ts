@@ -61,12 +61,15 @@ describe("formatNetworks", () => {
       { key: "bs", name: "Bluesky", connect: "manual", ready: true },
       { key: "tw", name: "X", connect: "manual", ready: true },
       { key: "li", name: "LinkedIn", connect: "oauth", ready: true },
-      { key: "ig", name: "Instagram", connect: "oauth", ready: false },
+      { key: "ig", name: "Instagram", connect: "oauth", ready: false, soonReason: "meta_review" },
+      { key: "pi", name: "Pinterest", connect: "oauth", ready: false, soonReason: "keys" },
       { key: "sn", name: "Snapchat", connect: "assisted", ready: false },
     ]);
     expect(text).toContain("own key or token (works today): Bluesky, X.");
     expect(text).toContain("(switched on today): LinkedIn.");
-    expect(text).toContain("Not switched on\" in Accounts while SocioPost waits for the network's approval): Instagram.");
+    expect(text).toContain("waiting on Meta's approval");
+    expect(text).toMatch(/Meta approves SocioPost, with no date promised\): Instagram\./);
+    expect(text).toContain("Other sign-in networks coming soon (they show \"Coming soon\" in Accounts and can't be connected yet): Pinterest.");
     expect(text).toContain("Not available for posting yet: Snapchat.");
   });
 });
@@ -122,14 +125,14 @@ describe("common questions", () => {
     ],
     ltds: [{ key: "ltd_starter", name: "LTD Starter", oneTimePrice: 13900, maxAccounts: 10, maxWorkspaces: 3, maxUsers: 1, adaptivePosts: 60, textInTokens: 60000, textOutTokens: 24000, economyImages: 0 }],
     addons: [{ key: "image_pack", name: "Image Pack", price: 900, economyImages: 10 }],
-    networks: [{ key: "ig", name: "Instagram", connect: "oauth", ready: false }, { key: "bs", name: "Bluesky", connect: "manual", ready: true }],
+    networks: [{ key: "ig", name: "Instagram", connect: "oauth", ready: false, soonReason: "meta_review" }, { key: "bs", name: "Bluesky", connect: "manual", ready: true }],
   });
   const cases: Array<[string, string[]]> = [
     ["How much is the Growth plan?", ["Growth: $39/month", "2 months free"]],
     ["Is there a free plan?", ["Free: $0 forever", "no scheduling"]],
     ["Do you have a lifetime deal?", ["Starter lifetime: $139 once", "Redeem a code"]],
     ["Can I pay with UPI?", ["UPI in India"]],
-    ["Can I post to Instagram?", ["Instagram", "Not switched on"]],
+    ["Can I post to Instagram?", ["Instagram", "Coming soon", "Meta approves SocioPost"]],
     ["How do I connect Bluesky?", ["App Passwords"]],
     ["Do you provide X/Twitter access?", ["SocioPost does not provide X access", "developer.x.com"]],
     ["Can I use my own ChatGPT key?", ["own Claude, ChatGPT or Gemini key"]],
