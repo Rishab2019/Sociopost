@@ -65,6 +65,16 @@ export function verifyEmailHtml({ link, name }: { link: string; name?: string })
   return shell("Confirm your SocioPost email to get started.", inner);
 }
 
+export function verificationCodeEmailHtml({ code, name }: { code: string; name?: string }): string {
+  const inner =
+    h1("Your SocioPost code") +
+    p(`${hi(name)} enter this code on the SocioPost sign-up screen to confirm your email address.`) +
+    `<div style="margin:22px 0 6px;padding:16px 0;background:${BG};border:1px solid ${LINE};border-radius:12px;text-align:center;font:700 32px 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:8px;color:${INK};">${esc(code)}</div>` +
+    small("This code expires in 10 minutes and works once. SocioPost will never ask you for this code by phone, chat or email.") +
+    small("If you didn't try to create a SocioPost account, you can ignore this email.");
+  return shell(`Your SocioPost code is ${code}.`, inner);
+}
+
 export function welcomeEmailHtml({ name, appLink }: { name?: string; appLink: string }): string {
   const feature = (title: string, body: string) =>
     `<tr><td style="padding:10px 0;border-top:1px solid ${LINE};">

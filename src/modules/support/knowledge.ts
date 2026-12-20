@@ -206,7 +206,10 @@ BILLING AND ACCOUNT
 - Billing questions about a specific charge go to a person.
 - Plan, allowances and upgrades: Settings > Plan & billing.
 - Log out: Settings > Profile.
-- Forgot password or can't sign in: there is no self-serve reset in the app yet, so offer to pass it to the team.
+- Forgot password: on the log-in screen at sociopostai.com/app, press "Forgot password?", enter the account's email, and use the link in the email (it works once, for 1 hour). People who signed up with Google can just use "Continue with Google". If the email never arrives, offer to pass it to the team.
+- Change password or name while signed in: Settings > Profile.
+- New accounts confirm their email with a 6-digit code sent by email when they sign up. The code expires in 10 minutes; "Send a new code" on that screen sends another (only the newest works). If no code arrives, check spam, then offer to pass it to the team.
+- "An account with this email already exists" at sign-up means they already have an account: log in, or use "Forgot password?".
 - Disconnect a network: Accounts page. Delete the whole SocioPost account: email ${site.supportEmail} with the subject "Delete my SocioPost account"; it is deleted within 30 days.
 - Legal pages: sociopostai.com/privacy, sociopostai.com/terms, sociopostai.com/data-deletion.`;
 }
@@ -254,7 +257,7 @@ ${formatNetworks(parts.networks)}`;
 // Who the assistant is talking to. Sent as a second, uncached system block so the
 // big cached block stays the same for everyone.
 export const SIGNED_IN_NOTE = "WHO YOU'RE TALKING TO\nThis person is signed in to their SocioPost account. You can pass their question to the SocioPost team, who will reply to their account email.";
-export const VISITOR_NOTE = "WHO YOU'RE TALKING TO\nThis person is not signed in. Give general information about SocioPost only. You can't pass anything to the team for them and can't help with a specific account. When the rules say to hand off, say instead that the team can help once they sign in to their SocioPost account at sociopostai.com/app and ask here again (for a Business plan they can use Contact us on the home page). If they can't sign in, for example a forgotten password, tell them to email the support address in the facts. Still end with [[HANDOFF]] in that case. For a refund, explain the 7-day refund and say they can ask for it here once signed in; don't use [[REFUND]] for them.";
+export const VISITOR_NOTE = "WHO YOU'RE TALKING TO\nThis person is not signed in. Give general information about SocioPost only. You can't pass anything to the team for them and can't help with a specific account. When the rules say to hand off, say instead that the team can help once they sign in to their SocioPost account at sociopostai.com/app and ask here again (for a Business plan they can use Contact us on the home page). If they forgot their password, point them to \"Forgot password?\" on the log-in screen first; if they still can't sign in, tell them to email the support address in the facts. Still end with [[HANDOFF]] in that case. For a refund, explain the 7-day refund and say they can ask for it here once signed in; don't use [[REFUND]] for them.";
 
 /** What a visitor who isn't signed in sees when they ask for a person or the assistant can't answer. */
 export function visitorSignIn(supportEmail: string): string {

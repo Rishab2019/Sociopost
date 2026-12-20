@@ -14,11 +14,21 @@ const API = (() => {
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
     if (useWs && getWs()) headers["x-workspace-id"] = getWs();
-    const res = await fetch(`/api${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    let res;
+    try {
+      res = await fetch(`/api${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    } catch (_) {
+      // Offline, DNS, or the server restarting: status 0 tells callers it's the connection.
+      const err = new Error("Couldn't reach SocioPost. Check your internet connection and try again.");
+      err.status = 0;
+      throw err;
+    }
     const text = await res.text();
-    const data = text ? JSON.parse(text) : {};
+    let data = {};
+    // A proxy error page (HTML) during a deploy is not JSON; don't crash on it.
+    try { data = text ? JSON.parse(text) : {}; } catch (_) { data = {}; }
     if (!res.ok) {
-      const err = new Error(data.error || `HTTP ${res.status}`);
+      const err = new Error(data.error || (res.status >= 500 ? "Something went wrong on our side. Please try again in a moment." : `Request failed (${res.status})`));
       err.status = res.status; // 402 => upgrade needed
       err.data = data;
       throw err;
@@ -32,9 +42,16 @@ const API = (() => {
     health: () => req("GET", "/health", null, false),
     register: (b) => req("POST", "/auth/register", b, false),
     login: (b) => req("POST", "/auth/login", b, false),
+    verifyCode: (b) => req("POST", "/auth/verify-code", b, false),
+    resendCode: (b) => req("POST", "/auth/resend-code", b, false),
+    forgotPassword: (b) => req("POST", "/auth/forgot-password", b, false),
+    checkReset: (token) => req("POST", "/auth/reset-password/check", { token }, false),
+    resetPassword: (b) => req("POST", "/auth/reset-password", b, false),
     googleStatus: () => req("GET", "/auth/google/status", null, false),
     googleExchange: (code) => req("POST", "/auth/google/exchange", { code }, false),
     me: () => req("GET", "/auth/me", null, false),
+    updateMe: (b) => req("PATCH", "/auth/me", b, false),
+    changePassword: (b) => req("POST", "/auth/change-password", b, false),
     logoutAll: () => req("POST", "/auth/logout-all", {}, false),
     resendVerification: () => req("POST", "/auth/resend-verification", {}, false),
     platforms: () => req("GET", "/accounts/platforms", null, false),

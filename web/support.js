@@ -53,7 +53,8 @@
   btn.type = "button";
   btn.className = "sp-sup-btn";
   btn.setAttribute("aria-label", "Open support chat");
-  btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8 8 0 0 1-11.6 7.1L3 21l2.4-6.4A8 8 0 1 1 21 11.5z"/></svg><span>Help</span>';
+  // Lucide "message-circle" icon (ISC licence).
+  btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg><span>Help</span>';
   const panel = document.createElement("div");
   panel.className = "sp-sup-panel";
   panel.setAttribute("role", "dialog");
