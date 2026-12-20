@@ -157,6 +157,11 @@ app.listen(env.port, () => {
   duplicateEmailKeys()
     .then((keys) => logger.info(`Accounts sharing an email in different capitals: ${keys.length} email${keys.length === 1 ? "" : "s"}${keys.length ? " (see Admin > Users)" : ""}`))
     .catch((err) => logger.warn({ err: String(err) }, "duplicate email check failed"));
+  // Auto-renewing plans need PayPal's subscription events on the webhook.
+  import("./lib/paypal")
+    .then((pp) => pp.ensureWebhookEvents())
+    .then((r) => { if (r.ok) logger.info(`PayPal webhook events: ${r.added.length ? "added " + r.added.join(", ") : "all present"}`); })
+    .catch((err) => logger.warn({ err: String(err) }, "paypal webhook event check failed"));
 });
 
 // Single-instance mode: run the background workers inside the web process so one
