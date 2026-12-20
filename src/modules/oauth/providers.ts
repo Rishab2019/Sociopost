@@ -121,7 +121,7 @@ export function isPlaceholder(v: string | undefined | null): boolean {
   if (!s) return true;
   if (/^<.*>$/.test(s) || /^\$\{.*\}$/.test(s)) return true;
   if (/^(x+|\.+|-+|\*+|0+)$/.test(s)) return true;
-  if (["todo", "tbd", "none", "null", "undefined", "changeme", "change-me", "placeholder", "secret", "value", "your-key", "your-secret", "your-client-id", "your-client-secret"].includes(s)) return true;
+  if (["todo", "tbd", "none", "null", "undefined", "changeme", "change-me", "placeholder", "your-key", "your-secret", "your-client-id", "your-client-secret"].includes(s)) return true;
   return /paste[-_ ]?(your[-_ ]?)?(value|key|id|secret|token|here)|^your[-_ ]|replace[-_ ]?me|fill[-_ ]?me/.test(s);
 }
 
