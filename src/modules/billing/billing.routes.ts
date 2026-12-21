@@ -9,6 +9,7 @@ import { logger } from "../../lib/logger";
 import { captureFailure, fulfilOnce, fulfilPayPalCapture, grantFromNotes } from "./fulfil";
 import { markRefundCompleted, markRefundFailed } from "./refund";
 import * as rzp from "../../lib/razorpay";
+import { isReviewerLogin } from "../../lib/reviewer";
 import { assertCanBuyPlan, confirmedFromWebhook, fulfilRazorpay } from "./razorpayFlow";
 import { paypalConfigured, createOrder as ppCreateOrder, captureOrder as ppCapture, verifyWebhook as ppVerify } from "../../lib/paypal";
 import { AppError } from "../../middleware/error";
@@ -47,12 +48,27 @@ async function resolveAmount(kind: string, key: string, interval: string): Promi
 const paymentsEnabled = () => process.env.PAYMENTS_ENABLED === "true";
 
 // ================= Razorpay (India: UPI, Indian cards, netbanking) =================
+// Testers: site admins and the payment reviewer's test login. While Razorpay test
+// keys are in, only they see the rupee checkout, so nobody gets a plan with a test card.
+async function isRazorpayTester(userId: string | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, email: true } });
+  return !!u && (u.role === "ADMIN" || isReviewerLogin(u.email));
+}
+const razorpayOpenFor = async (req: Request) => rzp.razorpayOpenTo(await isRazorpayTester(req.userId));
+
+// Whether this signed-in person is offered Razorpay, and whether it's the test checkout.
+billingRouter.get("/razorpay/access", async (req, res) => {
+  const tester = await isRazorpayTester(req.userId);
+  const mode = rzp.razorpayMode();
+  res.json({ enabled: rzp.razorpayOpenTo(tester), testMode: mode === "test" && tester, mode: tester ? mode : mode === "live" ? "live" : "off", currency: rzp.razorpayCurrency() });
+});
 // One payment pays for one month or year of a plan (or one add-on pack). The
 // price is the plan's USD price converted to rupees (see lib/razorpay.ts), worked
 // out here on the server; the browser never sends an amount.
 billingRouter.post("/checkout", strictLimiter, validate(checkoutSchema), async (req, res) => {
   if (!paymentsEnabled()) return res.status(503).json({ disabled: true, error: "Payments are temporarily disabled while we finish building SocioPost." });
-  if (!rzp.razorpayConfigured()) return res.status(503).json({ error: "Paying in rupees isn't available right now. Please pay with PayPal." });
+  if (!(await razorpayOpenFor(req))) return res.status(503).json({ error: "Paying in rupees isn't available right now. Please pay with PayPal." });
   const b = req.body as z.infer<typeof checkoutSchema>;
   const key = b.kind === "subscription" ? b.planKey : b.bundleKey;
   if (!key) return res.status(422).json({ error: "planKey or bundleKey required" });
@@ -90,7 +106,7 @@ const rzpConfirmSchema = z.object({
   signature: z.string().min(16).max(128),
 });
 billingRouter.post("/razorpay/confirm", strictLimiter, validate(rzpConfirmSchema), async (req, res) => {
-  if (!rzp.razorpayConfigured()) return res.status(503).json({ error: "Razorpay is not configured" });
+  if (!(await razorpayOpenFor(req))) return res.status(503).json({ error: "Razorpay is not configured" });
   const b = req.body as z.infer<typeof rzpConfirmSchema>;
   if (!rzp.verifyPaymentSignature(b.orderId, b.paymentId, b.signature, process.env.RAZORPAY_KEY_SECRET!)) return res.status(400).json({ error: "We couldn't check that payment." });
   const c = await rzp.confirmOrderPayment(b.orderId, b.paymentId).catch(() => null);

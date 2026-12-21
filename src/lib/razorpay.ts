@@ -11,14 +11,36 @@ const API = "https://api.razorpay.com/v1";
 
 const real = (v: string | undefined) => !!v && v.trim().length > 4 && !/^(x+|changeme|placeholder|todo|your[_-]?)/i.test(v.trim());
 
-/** All three settings are needed: a key alone can take money that is never granted without the webhook. */
-export function razorpayConfigured(): boolean {
-  return real(process.env.RAZORPAY_KEY_ID) && real(process.env.RAZORPAY_KEY_SECRET) && real(process.env.RAZORPAY_WEBHOOK_SECRET);
+const keysSet = () => real(process.env.RAZORPAY_KEY_ID) && real(process.env.RAZORPAY_KEY_SECRET);
+
+/** Razorpay test keys (rzp_test_...) are in: no real money moves, so only testers may see the checkout. */
+export function razorpayTestKeys(): boolean {
+  return keysSet() && /^rzp_test_/i.test((process.env.RAZORPAY_KEY_ID || "").trim());
 }
 
-/** Razorpay is offered to buyers only when payments are on and every key is set. */
+/**
+ * Orders can be made and confirmed. Live keys need the webhook secret as well: a key
+ * alone can take money that is never granted if the buyer closes the page. Test keys
+ * work without it, since only testers reach them and no real money moves.
+ */
+export function razorpayConfigured(): boolean {
+  return keysSet() && (razorpayTestKeys() || real(process.env.RAZORPAY_WEBHOOK_SECRET));
+}
+
+/** Razorpay is offered to every buyer only when payments are on and live keys plus the webhook secret are set. */
 export function razorpayLive(): boolean {
-  return process.env.PAYMENTS_ENABLED === "true" && razorpayConfigured();
+  return process.env.PAYMENTS_ENABLED === "true" && razorpayConfigured() && !razorpayTestKeys();
+}
+
+/** Whether Razorpay is offered to one signed-in person: everyone when live; with test keys, testers only. */
+export function razorpayOpenTo(tester: boolean): boolean {
+  return process.env.PAYMENTS_ENABLED === "true" && razorpayConfigured() && (!razorpayTestKeys() || tester);
+}
+
+/** off: not set up; test: test keys in, testers only; live: every buyer. */
+export function razorpayMode(): "off" | "test" | "live" {
+  if (!(process.env.PAYMENTS_ENABLED === "true" && razorpayConfigured())) return "off";
+  return razorpayTestKeys() ? "test" : "live";
 }
 
 export const razorpayCurrency = (): string => (process.env.RAZORPAY_CURRENCY || "INR").toUpperCase();

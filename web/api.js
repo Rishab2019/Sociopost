@@ -98,6 +98,7 @@ const API = (() => {
     automationDelete: (id) => req("DELETE", `/automations/${encodeURIComponent(id)}`),
     checkout: (b) => req("POST", "/billing/checkout", b),
     razorpayConfirm: (b) => req("POST", "/billing/razorpay/confirm", b),
+    razorpayAccess: () => req("GET", "/billing/razorpay/access"),
     paypalCreateOrder: (b) => req("POST", "/billing/paypal/create-order", b),
     paypalCapture: (orderId) => req("POST", "/billing/paypal/capture", { orderId }),
     // auto-renewing plans (PayPal subscriptions)

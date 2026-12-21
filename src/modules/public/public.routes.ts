@@ -56,7 +56,8 @@ publicRouter.post("/preorder", strictLimiter, honeypot(), validate(preorderSchem
     }
     return res.status(503).json({ disabled: true, message: "Pre-orders aren't open yet — we're still building. You're on the list and we'll email you when they open." });
   }
-  if (!rzp.razorpayConfigured()) return res.status(503).json({ error: "Paying in rupees isn't available right now. Please pay with PayPal." });
+  // Anyone can reach this page signed out, so lifetime deals use Razorpay only with live keys.
+  if (!rzp.razorpayLive()) return res.status(503).json({ error: "Paying in rupees isn't available right now. Please pay with PayPal." });
   const b = req.body as z.infer<typeof preorderSchema>;
   const tier = await prisma.ltdTier.findUnique({ where: { key: b.tier } });
   if (!tier || !tier.active) return res.status(404).json({ error: "Unknown tier" });
@@ -88,7 +89,7 @@ const rzpConfirmSchema = z.object({
   signature: z.string().min(16).max(128),
 });
 publicRouter.post("/razorpay/confirm", strictLimiter, validate(rzpConfirmSchema), async (req, res) => {
-  if (!rzp.razorpayConfigured()) return res.status(503).json({ error: "Razorpay is not configured" });
+  if (!rzp.razorpayLive()) return res.status(503).json({ error: "Razorpay is not configured" });
   const b = req.body as z.infer<typeof rzpConfirmSchema>;
   if (!rzp.verifyPaymentSignature(b.orderId, b.paymentId, b.signature, process.env.RAZORPAY_KEY_SECRET!)) return res.status(400).json({ error: "We couldn't check that payment." });
   const c = await rzp.confirmOrderPayment(b.orderId, b.paymentId).catch(() => null);
