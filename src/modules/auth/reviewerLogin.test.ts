@@ -6,6 +6,7 @@ describe("isReviewerLogin", () => {
     expect(isReviewerLogin("razorpay-review@sociopostai.com", {} as NodeJS.ProcessEnv)).toBe(true);
     expect(isReviewerLogin("Razorpay-Review@SocioPostAI.com", {} as NodeJS.ProcessEnv)).toBe(true);
     expect(isReviewerLogin("someone@gmail.com", {} as NodeJS.ProcessEnv)).toBe(false);
+    expect(isReviewerLogin("test@sociopostai.com", {} as NodeJS.ProcessEnv)).toBe(true);
     expect(isReviewerLogin("other@sociopostai.com", {} as NodeJS.ProcessEnv)).toBe(false);
   });
   it("takes its list from REVIEWER_LOGIN_EMAILS, own domain only", () => {
