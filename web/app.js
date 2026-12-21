@@ -1222,6 +1222,22 @@ async function renderAdminRefunds(box){ if(!box)return;
 
 // Every plan, add-on and lifetime payment taken on the site, with who took it
 // (PayPal worldwide, Razorpay in India) and the currency it was charged in.
+// Admin: try the Razorpay window with test keys. A ₹1 order that grants nothing.
+async function adminRazorpayTest(){
+  const btn=document.getElementById('rzTestBtn'), msg=(t,err)=>{ const el=document.getElementById('rzTestMsg'); if(el){ el.textContent=t; el.style.color=err?'var(--neg,#bd352a)':''; } };
+  if(!window.Razorpay){ msg("Razorpay's window couldn't load in this browser. An ad blocker may be blocking it.",true); return; }
+  if(btn) btn.disabled=true; msg('Creating a ₹1 test order…');
+  let o; try{ o=await API.adminRzpTestOrder(); }catch(e){ if(btn) btn.disabled=false; msg((e.data&&e.data.error)||e.message||'Could not create the test order.',true); return; }
+  msg(`Test order ${o.orderId} created. Razorpay's window is open.`);
+  new window.Razorpay({ key:o.keyId, order_id:o.orderId, amount:o.amount, currency:o.currency, name:'SocioPost', description:'Test payment (grants nothing)', theme:{color:'#1f45ff'},
+    handler: async(resp)=>{ msg('Checking the test payment with Razorpay…');
+      try{ const r=await API.adminRzpTestConfirm({orderId:resp.razorpay_order_id,paymentId:resp.razorpay_payment_id,signature:resp.razorpay_signature});
+        msg(r.ok?`Test payment ${r.paymentId} verified: signature matched and Razorpay shows it captured${r.method?` (${r.method})`:''}. Nothing was granted.`:(r.error||'Not confirmed yet.'),!r.ok);
+      }catch(e){ msg((e.data&&e.data.error)||e.message||'Could not check the test payment.',true); }
+      if(btn) btn.disabled=false; },
+    modal:{ ondismiss:()=>{ if(btn) btn.disabled=false; msg(`Closed without paying. Test order ${o.orderId} was created, so the keys work.`); } },
+  }).open();
+}
 async function renderAdminPayments(box){ if(!box)return;
   let rows; try{ rows=await API.adminPayments(); }catch(e){ box.innerHTML=comingSoon('card','Couldn\'t load payments',e.message||''); return; }
   const fmt=(m,c)=>c==='INR'?inr(m):((m||0)/100).toLocaleString('en-US',{style:'currency',currency:c||'USD'});
@@ -1229,7 +1245,7 @@ async function renderAdminPayments(box){ if(!box)return;
   const inrTotal=sum('razorpay','INR'), usdTotal=rows.filter(r=>r.currency!=='INR'&&r.status!=='refunded').reduce((s,r)=>s+(r.amount||0),0);
   const pv=(p)=>p==='razorpay'?'<span class="badge b-accent"><span class="dot"></span>Razorpay</span>':p==='paypal'?'<span class="badge b-gray"><span class="dot"></span>PayPal</span>':esc(p||'—');
   const rm=(state.payCfg||{}).razorpayMode;
-  const rzNote=rm==='test'?`<div class="note mb2">${ic('info')}<span><b>Razorpay is in test mode.</b> Test keys are in, so only admins and the test logins (razorpay-review@sociopostai.com and test@sociopostai.com) see the rupee checkout, and Razorpay's test card and test UPI work there. Customers keep PayPal until your live keys and webhook secret are in Render. Test payments show in this list too.</span></div>`
+  const rzNote=rm==='test'?`<div class="note mb2">${ic('info')}<span><b>Razorpay is in test mode.</b> Test keys are in, so only admins and the test logins (razorpay-review@sociopostai.com and test@sociopostai.com) see the rupee checkout, and Razorpay's test card and test UPI work there. Customers keep PayPal until your live keys and webhook secret are in Render. Test payments show in this list too.</span></div><div class="flex ac gap2 mb3"><button class="btn btn-primary btn-sm" id="rzTestBtn" onclick="adminRazorpayTest()">${ic('card','ico-sm')} Try the Razorpay checkout (₹1 test)</button><span id="rzTestMsg" class="txs muted3">Opens the real Razorpay window with test keys. Pay with Razorpay's test card or test UPI; it grants nothing.</span></div>`
     :rm==='live'?`<div class="note mb2">${ic('check')}<span>Razorpay is live for buyers in India.</span></div>`
     :`<div class="note mb2">${ic('info')}<span>Razorpay is off. Buyers in India see it once the Razorpay keys are in Render.</span></div>`;
   box.innerHTML=rzNote+`<div class="stat-row">${[['card','Payments',rows.length],['bolt','Razorpay (India)',inr(inrTotal)],['bolt','PayPal and other',fmt(usdTotal,'USD')]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>
