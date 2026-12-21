@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { chargeAmount, inrPerUsd, inrPrice, notesOf, razorpayConfigured, razorpayLive, usdCentsToPaise, verifyPaymentSignature, verifyWebhookSignature } from "./razorpay";
+import { chargeAmount, inrPerUsd, inrPrice, notesOf, razorpayConfigured, razorpayLive, razorpayMode, razorpayOpenTo, razorpayTestKeys, usdCentsToPaise, verifyPaymentSignature, verifyWebhookSignature } from "./razorpay";
 
 const saved = { ...process.env };
 afterEach(() => {
@@ -52,6 +52,28 @@ describe("razorpayConfigured", () => {
     expect(razorpayLive()).toBe(false);
     process.env.PAYMENTS_ENABLED = "true";
     expect(razorpayLive()).toBe(true);
+    expect(razorpayMode()).toBe("live");
+    expect(razorpayOpenTo(false)).toBe(true);
+  });
+
+  it("with test keys, opens only to testers and needs no webhook secret", () => {
+    process.env.PAYMENTS_ENABLED = "true";
+    process.env.RAZORPAY_KEY_ID = "rzp_test_abc123";
+    process.env.RAZORPAY_KEY_SECRET = "secret123456";
+    delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    expect(razorpayTestKeys()).toBe(true);
+    expect(razorpayConfigured()).toBe(true);
+    expect(razorpayLive()).toBe(false);
+    expect(razorpayMode()).toBe("test");
+    expect(razorpayOpenTo(false)).toBe(false);
+    expect(razorpayOpenTo(true)).toBe(true);
+    // Adding the webhook secret doesn't open test keys to every buyer.
+    process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_real_value";
+    expect(razorpayLive()).toBe(false);
+    expect(razorpayOpenTo(false)).toBe(false);
+    process.env.PAYMENTS_ENABLED = "false";
+    expect(razorpayOpenTo(true)).toBe(false);
+    expect(razorpayMode()).toBe("off");
   });
 });
 

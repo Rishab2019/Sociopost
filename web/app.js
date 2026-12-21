@@ -201,6 +201,8 @@ async function loadData(){
   state.platforms=platforms||[];
   state.plans=(plansResp&&plansResp.plans)||[]; state.addons=(plansResp&&plansResp.addons)||[];
   try{ state.payCfg=await (await fetch('/api/public/config')).json(); }catch(_){ state.payCfg={}; }
+  // Razorpay test mode: while test keys are in, only admins and the reviewer test login get the rupee checkout.
+  try{ const ra=await API.razorpayAccess(); if(ra){ state.payCfg.razorpayMode=ra.mode; state.payCfg.razorpayTestMode=!!ra.testMode; if(ra.enabled){ state.payCfg.razorpayEnabled=true; state.payCfg.razorpayCurrency=ra.currency||state.payCfg.razorpayCurrency; } } }catch(_){}
   // Plan status for the renewal banner (not for admins, who never pay).
   state.billing=null; if(!(credits&&credits.unlimited)){ try{ state.billing=await API.billingStatus(); }catch(_){ state.billing=null; } }
   state.posts=(posts||[]).map(mapPost);
@@ -1226,7 +1228,11 @@ async function renderAdminPayments(box){ if(!box)return;
   const sum=(prov,cur)=>rows.filter(r=>r.provider===prov&&r.currency===cur&&r.status!=='refunded').reduce((s,r)=>s+(r.amount||0),0);
   const inrTotal=sum('razorpay','INR'), usdTotal=rows.filter(r=>r.currency!=='INR'&&r.status!=='refunded').reduce((s,r)=>s+(r.amount||0),0);
   const pv=(p)=>p==='razorpay'?'<span class="badge b-accent"><span class="dot"></span>Razorpay</span>':p==='paypal'?'<span class="badge b-gray"><span class="dot"></span>PayPal</span>':esc(p||'—');
-  box.innerHTML=`<div class="stat-row">${[['card','Payments',rows.length],['bolt','Razorpay (India)',inr(inrTotal)],['bolt','PayPal and other',fmt(usdTotal,'USD')]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>
+  const rm=(state.payCfg||{}).razorpayMode;
+  const rzNote=rm==='test'?`<div class="note mb2">${ic('info')}<span><b>Razorpay is in test mode.</b> Test keys are in, so only admins and the reviewer test login see the rupee checkout, and Razorpay's test card and test UPI work there. Customers keep PayPal until your live keys and webhook secret are in Render. Test payments show in this list too.</span></div>`
+    :rm==='live'?`<div class="note mb2">${ic('check')}<span>Razorpay is live for buyers in India.</span></div>`
+    :`<div class="note mb2">${ic('info')}<span>Razorpay is off. Buyers in India see it once the Razorpay keys are in Render.</span></div>`;
+  box.innerHTML=rzNote+`<div class="stat-row">${[['card','Payments',rows.length],['bolt','Razorpay (India)',inr(inrTotal)],['bolt','PayPal and other',fmt(usdTotal,'USD')]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>
   <div class="txs muted3 mb2">Totals leave out refunded payments. Razorpay payments are in rupees and cover one month or year at a time; PayPal plans renew automatically.</div>
   <div class="tw"><table><thead><tr><th>When</th><th>Customer</th><th>What</th><th>Paid with</th><th>Amount</th><th>Status</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr>
     <td class="txs muted mono">${new Date(r.when).toLocaleString()}</td>
@@ -1401,6 +1407,7 @@ async function payPlan(planKey,name,priceCents,interval){
     rzp.style.display='block'; rzp.disabled=false; rzp.onclick=payPlanRazorpay;
     const ext=b.planKey===planKey&&b.paidThrough&&new Date(b.paidThrough).getTime()>Date.now();
     document.getElementById('apRenew').textContent=(ext?`This adds ${interval==='annual'?'a year':'a month'} after your current end date, ${fmtDay(b.paidThrough)}. `:'')+`Paid once through Razorpay. Nothing is charged again by itself; we remind you before it ends so you can pay for the next ${interval==='annual'?'year':'month'}.`+((b.state==='renews'||b.state==='payment_failed')&&b.planKey&&b.planKey!==planKey?` Your ${b.planName||'current'} plan stops renewing through PayPal.`:'');
+    if(state.payCfg.razorpayTestMode) apMsg("Razorpay test mode: only testers see this, and no real money moves. Pay with Razorpay's test card or test UPI.");
     sw.innerHTML=`Not paying from India? <a class="link" onclick="setPayRegion('intl');payPlan(PAY_PLAN.planKey,PAY_PLAN.name,PAY_PLAN.priceCents,PAY_PLAN.interval)" style="cursor:pointer;text-decoration:underline">Pay in US dollars with PayPal</a>`;
     if(!window.Razorpay){ rzp.style.display='none'; apMsg("Razorpay couldn't load in this browser. An ad blocker or privacy setting may be blocking it. Turn it off for this site, or try another browser.",true); }
     return;
