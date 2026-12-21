@@ -12,6 +12,7 @@ import { passwordProblem } from "../../lib/passwordPolicy";
 import { createAccount } from "../auth/account.service";
 import { findUserByEmail } from "../auth/emailLookup";
 import { logger } from "../../lib/logger";
+import * as rzp from "../../lib/razorpay";
 
 export const adminRouter = Router();
 adminRouter.use(authGuard, adminGuard);
@@ -69,6 +70,32 @@ adminRouter.get("/refunds", async (_req, res) => {
 // ---- Payments: plan and add-on payments plus lifetime deals sold on the site ----
 // Shows which provider took each one (PayPal worldwide, Razorpay in India) and
 // the currency it was charged in.
+// ---- Razorpay test checkout (test keys only) ----
+// Lets an admin try the real Razorpay window with Razorpay's test card or test
+// UPI: a ₹1 order that grants nothing. Refused unless test keys are in, so it
+// can never take real money.
+adminRouter.post("/razorpay/test-order", async (_req, res) => {
+  if (rzp.razorpayMode() !== "test") return res.status(409).json({ error: "This only works while Razorpay test keys are in Render." });
+  try {
+    const order = await rzp.createOrder({ amount: 100, currency: "INR", receipt: `admintest_${Date.now()}`, notes: { kind: "admin_test" } });
+    res.json({ orderId: order.id, keyId: process.env.RAZORPAY_KEY_ID, amount: order.amount, currency: order.currency });
+  } catch (e: any) {
+    logger.warn({ err: e?.message }, "razorpay admin test order failed");
+    res.status(502).json({ error: "Razorpay refused the test order. Check that RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Render are a matching test pair." });
+  }
+});
+const rzpTestConfirm = z.object({ orderId: z.string().min(6).max(40), paymentId: z.string().min(6).max(40), signature: z.string().min(16).max(128) });
+adminRouter.post("/razorpay/test-confirm", validate(rzpTestConfirm), async (req, res) => {
+  if (rzp.razorpayMode() !== "test") return res.status(409).json({ error: "This only works while Razorpay test keys are in Render." });
+  const b = req.body as z.infer<typeof rzpTestConfirm>;
+  const signatureOk = rzp.verifyPaymentSignature(b.orderId, b.paymentId, b.signature, process.env.RAZORPAY_KEY_SECRET!);
+  if (!signatureOk) return res.status(400).json({ ok: false, signatureOk, error: "The payment signature didn't match. The key secret in Render may not belong to this key id." });
+  const c = await rzp.confirmOrderPayment(b.orderId, b.paymentId).catch(() => null);
+  if (!c) return res.json({ ok: false, signatureOk, error: "Razorpay hasn't marked this test payment captured yet." });
+  if (c.notes.kind !== "admin_test") return res.status(409).json({ error: "That isn't a test order." });
+  res.json({ ok: true, signatureOk, paymentId: c.payment.id, amount: c.payment.amount, currency: c.payment.currency, method: (c.payment as any).method || null });
+});
+
 adminRouter.get("/payments", async (_req, res) => {
   const [purchases, codes, plans] = await Promise.all([
     prisma.purchase.findMany({ where: { provider: { in: ["paypal", "razorpay"] } }, orderBy: { createdAt: "desc" }, take: 300, include: { workspace: { select: { name: true } }, bundle: { select: { name: true } }, refund: { select: { status: true } } } }),

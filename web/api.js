@@ -111,6 +111,8 @@ const API = (() => {
     adminUsage: () => req("GET", "/admin/usage", null, false),
     adminUsers: () => req("GET", "/admin/users", null, false),
     adminPayments: () => req("GET", "/admin/payments", null, false),
+    adminRzpTestOrder: () => req("POST", "/admin/razorpay/test-order", {}),
+    adminRzpTestConfirm: (b) => req("POST", "/admin/razorpay/test-confirm", b),
     adminTestLogin: (b) => req("POST", "/admin/test-logins", b, false),
     adminDuplicates: () => req("GET", "/admin/duplicate-emails", null, false),
     adminCodes: () => req("GET", "/admin/codes", null, false),
