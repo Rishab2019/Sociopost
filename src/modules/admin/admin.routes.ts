@@ -13,6 +13,7 @@ import { createAccount } from "../auth/account.service";
 import { findUserByEmail } from "../auth/emailLookup";
 import { logger } from "../../lib/logger";
 import * as rzp from "../../lib/razorpay";
+import * as userAnalytics from "./userAnalytics";
 
 export const adminRouter = Router();
 adminRouter.use(authGuard, adminGuard);
@@ -252,6 +253,11 @@ adminRouter.get("/usage", async (_req, res) => {
 adminRouter.get("/analytics", async (req, res) => {
   const days = Math.min(90, Math.max(1, Number(req.query.days) || 14));
   const since = new Date(Date.now() - days * 86_400_000);
+  // Site admins are never tracked: leave out any rows from before that rule.
+  const ex = await userAnalytics.adminExclusions();
+  const notAdmin = userAnalytics.notAdminEvent(ex);
+  const adminIds = ex.adminIds;
+  const adminSessions = ex.adminSessions;
 
   const [
     pageviews,
@@ -266,22 +272,22 @@ adminRouter.get("/analytics", async (req, res) => {
     dailyTraffic,
     dailySignups,
   ] = await Promise.all([
-    prisma.analyticsEvent.count({ where: { type: "pageview", createdAt: { gte: since } } }),
-    prisma.analyticsEvent.count({ where: { type: "click", createdAt: { gte: since } } }),
-    prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(DISTINCT "sessionId")::int AS n FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND "sessionId" IS NOT NULL`,
-    prisma.user.count({ where: { createdAt: { gte: since } } }),
+    prisma.analyticsEvent.count({ where: { type: "pageview", createdAt: { gte: since }, ...notAdmin } }),
+    prisma.analyticsEvent.count({ where: { type: "click", createdAt: { gte: since }, ...notAdmin } }),
+    prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(DISTINCT "sessionId")::int AS n FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND "sessionId" IS NOT NULL AND NOT ("sessionId" = ANY(${adminSessions}::text[])) AND ("userId" IS NULL OR NOT ("userId" = ANY(${adminIds}::text[])))`,
+    prisma.user.count({ where: { createdAt: { gte: since }, role: { not: "ADMIN" } } }),
     prisma.user.findMany({
-      where: { createdAt: { gte: since } },
+      where: { createdAt: { gte: since }, role: { not: "ADMIN" } },
       select: { id: true, email: true, name: true, role: true, createdAt: true },
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
-    prisma.user.count(),
-    prisma.analyticsEvent.groupBy({ by: ["path"], where: { type: "pageview", createdAt: { gte: since }, path: { not: null } }, _count: { _all: true }, orderBy: { _count: { path: "desc" } }, take: 10 }),
-    prisma.analyticsEvent.groupBy({ by: ["label"], where: { type: "click", createdAt: { gte: since }, label: { not: null } }, _count: { _all: true }, orderBy: { _count: { label: "desc" } }, take: 10 }),
-    prisma.analyticsEvent.groupBy({ by: ["ref"], where: { type: "pageview", createdAt: { gte: since }, ref: { not: null } }, _count: { _all: true }, orderBy: { _count: { ref: "desc" } }, take: 8 }),
-    prisma.$queryRaw<{ d: Date; pv: number; vis: number }[]>`SELECT date_trunc('day', "createdAt") AS d, COUNT(*) FILTER (WHERE type = 'pageview')::int AS pv, COUNT(DISTINCT "sessionId")::int AS vis FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} GROUP BY d ORDER BY d`,
-    prisma.$queryRaw<{ d: Date; n: number }[]>`SELECT date_trunc('day', "createdAt") AS d, COUNT(*)::int AS n FROM "User" WHERE "createdAt" >= ${since} GROUP BY d ORDER BY d`,
+    prisma.user.count({ where: { role: { not: "ADMIN" } } }),
+    prisma.analyticsEvent.groupBy({ by: ["path"], where: { type: "pageview", createdAt: { gte: since }, path: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { path: "desc" } }, take: 10 }),
+    prisma.analyticsEvent.groupBy({ by: ["label"], where: { type: "click", createdAt: { gte: since }, label: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { label: "desc" } }, take: 10 }),
+    prisma.analyticsEvent.groupBy({ by: ["ref"], where: { type: "pageview", createdAt: { gte: since }, ref: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { ref: "desc" } }, take: 8 }),
+    prisma.$queryRaw<{ d: Date; pv: number; vis: number }[]>`SELECT date_trunc('day', "createdAt") AS d, COUNT(*) FILTER (WHERE type = 'pageview')::int AS pv, COUNT(DISTINCT "sessionId")::int AS vis FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND ("sessionId" IS NULL OR NOT ("sessionId" = ANY(${adminSessions}::text[]))) AND ("userId" IS NULL OR NOT ("userId" = ANY(${adminIds}::text[]))) GROUP BY d ORDER BY d`,
+    prisma.$queryRaw<{ d: Date; n: number }[]>`SELECT date_trunc('day', "createdAt") AS d, COUNT(*)::int AS n FROM "User" WHERE "createdAt" >= ${since} AND role <> 'ADMIN' GROUP BY d ORDER BY d`,
   ]);
 
   // Merge the two daily series into one array of {date, pageviews, visitors, signups}.
@@ -381,4 +387,25 @@ adminRouter.post("/articles/generate", validate(articleGenerate), async (req, re
     logger.warn({ err: String(e) }, "admin article generation failed");
     throw new AppError(422, e?.message || "Couldn't write the article.");
   }
+});
+
+// ---- What each signed-in person does (admins are never counted) ----
+adminRouter.get("/analytics/funnel", async (req, res) => {
+  const days = Math.min(365, Math.max(1, Number(req.query.days) || 30));
+  res.json(await userAnalytics.funnel(days));
+});
+
+adminRouter.get("/analytics/engagement", async (_req, res) => {
+  res.json(await userAnalytics.engagement());
+});
+
+adminRouter.get("/analytics/people", async (req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 120) : "";
+  res.json(await userAnalytics.people(q || undefined));
+});
+
+adminRouter.get("/analytics/people/:id", async (req, res) => {
+  const p = await userAnalytics.person(req.params.id);
+  if (!p) return res.status(404).json({ error: "No such user (admins aren't tracked)." });
+  res.json(p);
 });

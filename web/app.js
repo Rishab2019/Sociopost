@@ -191,6 +191,8 @@ async function loadData(){
   // Account first, so the workspace is known (and fixed if the saved one is gone)
   // before the workspace calls go out.
   const me=await API.me();
+  // Site admins are never tracked: tell this browser to stop sending visits and clicks.
+  try{ if(me&&me.user&&String(me.user.role||'').toUpperCase()==='ADMIN') localStorage.setItem('sp_notrack','1'); }catch(_){}
   const wsIds=(me.workspaces||[]).map(w=>w.id); if(!wsIds.includes(API.getWs())) API.setWs(wsIds[0]||'');
   const [accounts,credits,platforms,plansResp,posts]=await Promise.all([
     API.accounts(), API.aiCredits(), API.platforms(), API.plans(), API.posts(),
@@ -1200,7 +1202,7 @@ async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!b
   if(tab==='payments'){ return renderAdminPayments(box); }
   if(tab==='overview'){ const aiCost=usage.reduce((s,u)=>s+Number(u._sum&&u._sum.providerCostUsd||0),0),redeemed=codes.filter(c=>c.status==='redeemed').length,avail=codes.filter(c=>c.status==='available').length;
     box.innerHTML=`<div class="stat-row">${[['users','Users',users.length],['key','Codes',codes.length],['checkCircle','Redeemed',redeemed],['layers','Available',avail],['bolt','AI cost','$'+aiCost.toFixed(2)]].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>`;
-  } else if(tab==='users'){ box.innerHTML=`${testLoginCard()}<div id="adm_dupes"></div><div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead><tbody>${users.length?users.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div><div class="txs muted3">${u.emailVerified||u.googleId?'email confirmed':'email not confirmed yet'}</div></div></div></td><td>${String(u.role||'').toLowerCase()==='admin'?`<span class="badge b-accent"><span class="dot"></span>admin</span>`:'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No users.</td></tr>`}</tbody></table></div>`; renderAdminDupes();
+  } else if(tab==='users'){ box.innerHTML=`${testLoginCard()}<div id="adm_dupes"></div><div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Joined</th></tr></thead><tbody>${users.length?users.map(u=>`<tr${String(u.role||'').toLowerCase()==='admin'?'':` style="cursor:pointer" onclick="admOpenPerson('${esc(u.id)}')" title="See what this person did"`}><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div><div class="txs muted3">${u.emailVerified||u.googleId?'email confirmed':'email not confirmed yet'}</div></div></div></td><td>${String(u.role||'').toLowerCase()==='admin'?`<span class="badge b-accent"><span class="dot"></span>admin</span>`:'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="3" class="muted">No users.</td></tr>`}</tbody></table></div>`; renderAdminDupes();
   } else if(tab==='codes'){ box.innerHTML=`<div class="card mb3"><div class="section-row">${ic('key','ico-sm')}<span class="card-title">Generate codes</span></div><div class="flex ac gap2 wrap-f" style="align-items:flex-end"><div style="flex:1;min-width:150px"><label class="fl">Tier</label><select id="adm_tier"><option value="ltd_starter">LTD Starter</option><option value="ltd_pro">LTD Professional</option><option value="ltd_agency">LTD Agency</option></select></div><div style="width:110px"><label class="fl">Count</label><input id="adm_count" type="number" value="10" min="1" max="500"></div><button class="btn btn-primary" onclick="doGenCodes()">Generate</button></div><div id="adm_gen" class="txs muted3 mt2"></div></div>
       <div class="tw"><table><thead><tr><th>Code</th><th>Tier</th><th>Status</th><th></th></tr></thead><tbody>${codes.length?codes.slice(0,60).map(c=>`<tr><td><code class="tsm" style="background:var(--surface-2);padding:3px 7px;border-radius:5px">${esc(c.code)}</code></td><td>${esc(c.ltdTier&&c.ltdTier.name||'')}</td><td>${badge(c.status)}</td><td>${c.status==='available'?`<button class="btn btn-danger btn-sm" onclick="doRevokeCode('${c.id}')">Revoke</button>`:''}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No codes yet.</td></tr>`}</tbody></table></div>`;
   } else { box.innerHTML=`<div class="card">${enquiries.length?enquiries.slice(0,50).map(e=>`<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="flex ac" style="justify-content:space-between"><span class="tsm fsb">${esc(e.name||e.email||'Enquiry')}</span>${e.handled?'<span class="badge b-pos"><span class="dot"></span>handled</span>':'<span class="badge b-warn"><span class="dot"></span>new</span>'}</div><div class="txs muted3">${esc(e.email||'')} · ${new Date(e.createdAt).toLocaleDateString()}</div>${e.message?`<div class="txs mt1">${esc(String(e.message).slice(0,160))}</div>`:''}</div>`).join(''):comingSoon('message','No enquiries yet','Business enquiries from your landing page will appear here.')}</div>`; }
@@ -1364,23 +1366,96 @@ async function admSupportHandled(id,handled){ await guard(async()=>{ await API.a
 window.admSupportHandled=admSupportHandled;
 state.admTrafficDays = state.admTrafficDays || 14;
 async function admSetDays(d){ state.admTrafficDays=Number(d)||14; renderAdminTraffic(document.getElementById('adm_body')); }
-async function renderAdminTraffic(box){ if(!box)return; box.innerHTML=comingSoon('chart','Loading analytics…','');
+state.admAn = state.admAn || 'overview';
+function admAnNav(){ return `<div class="flex ac gap2 mb3 wrap-f">${[['overview','chart','Traffic'],['people','users','People'],['funnel','target','Funnel'],['returning','refresh','Active & returning']].map(([k,i,l])=>`<button class="btn btn-sm ${state.admAn===k?'btn-primary':'btn-secondary'}" onclick="admAnGo('${k}')">${ic(i,'ico-sm')} ${l}</button>`).join('')}<span class="txs muted3" style="margin-left:auto">Admins are never tracked or counted.</span></div>`; }
+function admAnGo(k){ state.admAn=k; state.admPerson=null; renderAdminTraffic(document.getElementById('adm_body')); }
+window.admAnGo=admAnGo;
+async function renderAdminTraffic(box){ if(!box)return;
+  if(state.admAn==='people') return renderAdminPeople(box);
+  if(state.admAn==='funnel') return renderAdminFunnel(box);
+  if(state.admAn==='returning') return renderAdminReturning(box);
+  box.innerHTML=admAnNav()+comingSoon('chart','Loading analytics…','');
   const a=await API.adminAnalytics(state.admTrafficDays).catch(()=>null);
-  if(!a){ box.innerHTML=comingSoon('chart','No analytics yet','Visitor and click data will appear here once there is traffic.'); return; }
+  if(!a){ box.innerHTML=admAnNav()+comingSoon('chart','No analytics yet','Visitor and click data will appear here once there is traffic.'); return; }
   const t=a.totals||{}; const series=a.series||[];
   const maxPv=Math.max(1,...series.map(s=>s.pageviews));
   const bars=series.map(s=>{const h=Math.round((s.pageviews/maxPv)*100);const day=new Date(s.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});return `<div class="abar" title="${day}: ${s.pageviews} views · ${s.visitors} visitors · ${s.signups} signups"><div class="abar-fill" style="height:${h}%"></div></div>`;}).join('');
   const tiles=[['eye','Visitors',t.visitors],['chart','Pageviews',t.pageviews],['cursor','Clicks',t.clicks],['users','Signups',t.signups],['layers','Total users',t.totalUsers]];
   const list=(title,icon,rows,keyName)=>`<div class="card"><div class="section-row">${ic(icon,'ico-sm')}<span class="card-title">${title}</span></div>${rows&&rows.length?`<div class="tw"><table><tbody>${rows.map(r=>`<tr><td class="tsm" style="max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(r[keyName]||'—'))}</td><td class="txs muted mono" style="text-align:right">${r.count}</td></tr>`).join('')}</tbody></table></div>`:`<div class="txs muted3" style="padding:6px 0">No data yet.</div>`}</div>`;
   const signups=a.recentSignups||[];
-  box.innerHTML=`
+  box.innerHTML=admAnNav()+`
     <div class="flex ac gap2 mb3" style="justify-content:flex-end">${[7,14,30,90].map(d=>`<button class="btn btn-sm ${state.admTrafficDays===d?'btn-primary':'btn-secondary'}" onclick="admSetDays(${d})">${d}d</button>`).join('')}</div>
     <div class="stat-row">${tiles.map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${fmt(n||0)}</div></div>`).join('')}</div>
     <div class="card mb3"><div class="section-row">${ic('chart','ico-sm')}<span class="card-title">Pageviews · last ${a.days} days</span></div><div class="achart">${bars}</div></div>
     <div class="g-auto mb3" style="align-items:start">${list('Top pages','eye',a.topPages,'path')}${list('Most clicked','cursor',a.topClicks,'label')}${list('Referrers','target',a.referrers,'ref')}</div>
     <div class="card"><div class="section-row">${ic('users','ico-sm')}<span class="card-title">Recent signups</span><span class="badge b-gray" style="margin-left:auto">${signups.length}</span></div>
-      <div class="tw"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th></tr></thead><tbody>${signups.length?signups.map(u=>`<tr><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><span class="tsm fsb">${esc(u.email)}</span></div></td><td class="tsm">${esc(u.name||'—')}</td><td>${String(u.role||'').toLowerCase()==='admin'?'<span class="badge b-accent"><span class="dot"></span>admin</span>':'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No signups in this period.</td></tr>`}</tbody></table></div>
+      <div class="tw"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th></tr></thead><tbody>${signups.length?signups.map(u=>`<tr style="cursor:pointer" onclick="admOpenPerson('${esc(u.id)}')" title="See what this person did"><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><span class="tsm fsb">${esc(u.email)}</span></div></td><td class="tsm">${esc(u.name||'—')}</td><td>${String(u.role||'').toLowerCase()==='admin'?'<span class="badge b-accent"><span class="dot"></span>admin</span>':'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No signups in this period.</td></tr>`}</tbody></table></div>
     </div>`;
+}
+// ---------- admin: what each person does (admins are never tracked) ----------
+function admAgo(d){ if(!d)return 'never'; const ms=Date.now()-new Date(d).getTime(); const m=Math.round(ms/60000); if(m<1)return 'just now'; if(m<60)return m+' min ago'; const h=Math.round(m/60); if(h<24)return h+' h ago'; const dd=Math.round(h/24); if(dd<31)return dd+' day'+(dd===1?'':'s')+' ago'; return new Date(d).toLocaleDateString(); }
+function admPage(path){ const p=String(path||''); const i=p.indexOf('#'); if(p.indexOf('/app')===0){ const r=i>=0?p.slice(i+1):'dashboard'; return 'App · '+(r?r.charAt(0).toUpperCase()+r.slice(1):'Dashboard'); } if(p===''||p==='/')return 'Home page'; return p; }
+function admEventText(e){ if(e.type==='pageview')return 'Viewed '+esc(admPage(e.path)); if(e.type==='click')return 'Clicked “'+esc(e.label||'')+'”'+(e.path?` <span class="muted3">on ${esc(admPage(e.path))}</span>`:''); if(e.type==='signup')return 'Signed up'; return esc(e.label||e.type); }
+async function admOpenPerson(id){ state.adminTab='traffic'; state.admAn='people'; state.admPerson=id; if(document.getElementById('adm_body')) renderAdminTraffic(document.getElementById('adm_body')); else render(); }
+window.admOpenPerson=admOpenPerson;
+function admPeopleSearch(v){ state.admPeopleQ=v; clearTimeout(state._admPq); state._admPq=setTimeout(()=>renderAdminPeople(document.getElementById('adm_body')),300); }
+window.admPeopleSearch=admPeopleSearch;
+async function renderAdminPeople(box){ if(!box)return;
+  if(state.admPerson) return renderAdminPerson(box,state.admPerson);
+  const q=state.admPeopleQ||'';
+  if(!document.getElementById('adm_pq')) box.innerHTML=admAnNav()+`<div class="flex ac gap2 mb3"><input id="adm_pq" type="search" placeholder="Search by email or name" value="${esc(q)}" oninput="admPeopleSearch(this.value)" style="max-width:320px"></div><div id="adm_plist">${comingSoon('users','Loading people…','')}</div>`;
+  const list=document.getElementById('adm_plist'); if(!list)return;
+  let rows; try{ rows=await API.adminPeople(q); }catch(e){ list.innerHTML=comingSoon('users',"Couldn't load people",e.message||'Try again in a moment.'); return; }
+  const yes=(b,t)=>b?`<span class="badge b-pos"><span class="dot"></span>${t}</span>`:'<span class="muted3">—</span>';
+  list.innerHTML=`<div class="txs muted3 mb2">${rows.length} ${rows.length===1?'person':'people'}${q?` matching “${esc(q)}”`:''}, most recently active first. Open someone to see everything they did.</div>
+    <div class="tw"><table><thead><tr><th>Person</th><th>Last seen</th><th>Active days (30d)</th><th>Networks</th><th>Posts</th><th>Published</th><th>Plan</th><th>Paid</th></tr></thead><tbody>${rows.length?rows.map(u=>`<tr style="cursor:pointer" onclick="admOpenPerson('${esc(u.id)}')"><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><div><div class="tsm fsb">${esc(u.email)}</div><div class="txs muted3">${esc(u.name||'')}${u.name?' · ':''}joined ${new Date(u.joined).toLocaleDateString()}${u.confirmed?'':' · email not confirmed'}</div></div></div></td><td class="txs muted">${admAgo(u.lastSeen)}</td><td class="tsm mono">${u.activeDays30}</td><td class="tsm mono">${u.networks}</td><td class="tsm mono">${u.posts}</td><td class="tsm mono">${u.published}</td><td class="tsm">${esc(u.plan)}</td><td>${yes(u.paid,'paid')}</td></tr>`).join(''):`<tr><td colspan="8" class="muted">No people yet.</td></tr>`}</tbody></table></div>`;
+}
+async function renderAdminPerson(box,id){ box.innerHTML=admAnNav()+comingSoon('users','Loading…','');
+  let p; try{ p=await API.adminPerson(id); }catch(e){ box.innerHTML=admAnNav()+`<button class="btn btn-secondary btn-sm mb3" onclick="admAnGo('people')">← All people</button>`+comingSoon('users',"Couldn't load this person",e.message||''); return; }
+  const u=p.user, st=p.stats||{};
+  const tiles=[['clock','Last seen',admAgo(st.lastSeen)],['calendar','Active days',fmt(st.activeDays||0)],['eye','Pages viewed',fmt(st.pageviews||0)],['at','Networks',fmt(st.networks||0)],['edit','Posts',fmt(st.posts||0)],['send','Published',fmt(st.published||0)]];
+  const ms=(p.milestones||[]).map(m=>`<div class="flex ac gap3" style="padding:7px 0;border-top:1px solid var(--line)"><span style="width:18px;display:inline-flex">${m.at?ic('checkCircle','ico-sm'):`<span class="muted3">${ic('clock','ico-sm')}</span>`}</span><span class="tsm ${m.at?'fsb':'muted'}" style="flex:1">${esc(m.label)}</span><span class="txs muted mono">${m.at?new Date(m.at).toLocaleString():'not yet'}</span></div>`).join('');
+  const money=(a,c)=>((a||0)/100).toLocaleString('en-US',{style:'currency',currency:c||'USD'});
+  const tl=p.timeline||[]; let lastDay='';
+  const rows=tl.map(e=>{ const d=new Date(e.at); const day=d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); const head=day!==lastDay?`<div class="txs fsb muted" style="padding:10px 0 4px">${day}</div>`:''; lastDay=day; return head+`<div class="flex ac gap3" style="padding:4px 0"><span class="txs muted mono" style="width:52px">${d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})}</span><span class="tsm">${admEventText(e)}</span></div>`; }).join('');
+  box.innerHTML=admAnNav()+`<button class="btn btn-secondary btn-sm mb3" onclick="admAnGo('people')">← All people</button>
+    <div class="card mb3"><div class="flex ac gap3"><span class="avatar">${esc((u.email||'?')[0]).toUpperCase()}</span><div style="flex:1"><div class="fsb">${esc(u.email)}</div><div class="txs muted3">${esc(u.name||'No name')} · joined ${new Date(u.joined).toLocaleDateString()} · ${u.confirmed?'email confirmed':'email not confirmed'}${u.google?' · Google sign-in':''}</div></div><div class="txs muted" style="text-align:right">${(u.workspaces||[]).map(w=>`${esc(w.name)}: <b>${esc(w.plan)}</b>`).join('<br>')}</div></div></div>
+    <div class="stat-row">${tiles.map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${n}</div></div>`).join('')}</div>
+    <div class="g-auto mb3" style="align-items:start">
+      <div class="card"><div class="section-row">${ic('target','ico-sm')}<span class="card-title">Journey</span></div>${ms}</div>
+      <div class="card"><div class="section-row">${ic('globe','ico-sm')}<span class="card-title">Where they came from</span></div>
+        <div class="tsm" style="padding:4px 0">Came from: <b>${esc(p.acquisition&&p.acquisition.referrer||'Direct or unknown')}</b></div>
+        <div class="tsm" style="padding:4px 0">First page: <b>${esc(admPage(p.acquisition&&p.acquisition.landingPage))}</b></div>
+        <div class="tsm" style="padding:4px 0">Device: <b>${esc(p.device.device)} · ${esc(p.device.os)} · ${esc(p.device.browser)}</b></div>
+        ${(p.networks||[]).length?`<div class="txs muted3 mt2">Networks: ${p.networks.map(n=>`${esc(n.platform)} (${esc(n.handle)}${n.status!=='connected'?', '+esc(n.status):''})`).join(', ')}</div>`:''}
+        ${(p.payments||[]).length?`<div class="txs muted3 mt2">Payments: ${p.payments.map(x=>`${money(x.amount,x.currency)} ${esc(x.plan||x.kind||'')} on ${new Date(x.at).toLocaleDateString()}${x.status!=='active'?' ('+esc(x.status)+')':''}`).join(', ')}</div>`:''}
+      </div>
+    </div>
+    <div class="card"><div class="section-row">${ic('clock','ico-sm')}<span class="card-title">Activity</span><span class="badge b-gray" style="margin-left:auto">${tl.length} latest</span></div>${tl.length?rows:'<div class="txs muted3" style="padding:6px 0">No visits recorded yet. Activity shows here from their next visit.</div>'}</div>`;
+}
+state.admFunnelDays = state.admFunnelDays || 30;
+function admFunnelDays(d){ state.admFunnelDays=Number(d)||30; renderAdminFunnel(document.getElementById('adm_body')); }
+window.admFunnelDays=admFunnelDays;
+async function renderAdminFunnel(box){ if(!box)return; box.innerHTML=admAnNav()+comingSoon('target','Loading funnel…','');
+  let f; try{ f=await API.adminFunnel(state.admFunnelDays); }catch(e){ box.innerHTML=admAnNav()+comingSoon('target',"Couldn't load the funnel",e.message||''); return; }
+  const steps=f.steps||[]; const max=Math.max(1,...steps.map(s=>s.count));
+  box.innerHTML=admAnNav()+`<div class="flex ac gap2 mb3" style="justify-content:flex-end">${[7,30,90,365].map(d=>`<button class="btn btn-sm ${state.admFunnelDays===d?'btn-primary':'btn-secondary'}" onclick="admFunnelDays(${d})">${d}d</button>`).join('')}</div>
+    <div class="card"><div class="section-row">${ic('target','ico-sm')}<span class="card-title">From visit to paid · last ${f.days} days</span></div>
+    <div class="txs muted3 mb2">Visitors are everyone who opened the site. Every later step counts the people who signed up in this period and how far each one has got so far.</div>
+    ${steps.map((s,i)=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="flex ac gap2 mb1"><span class="tsm fsb" style="flex:1">${i+1}. ${esc(s.label)}</span><span class="tsm mono fsb">${fmt(s.count)}</span><span class="txs muted mono" style="width:150px;text-align:right">${i===0?'':`${s.fromPrev}% of step ${i} · ${s.fromFirst}% overall`}</span></div><div style="height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden"><div style="height:100%;width:${Math.max(s.count?2:0,Math.round(s.count/max*100))}%;background:var(--accent)"></div></div></div>`).join('')}
+    </div>`;
+}
+async function renderAdminReturning(box){ if(!box)return; box.innerHTML=admAnNav()+comingSoon('refresh','Loading…','');
+  let g; try{ g=await API.adminEngagement(); }catch(e){ box.innerHTML=admAnNav()+comingSoon('refresh',"Couldn't load active users",e.message||''); return; }
+  const a=g.active||{}; const daily=g.daily||[]; const max=Math.max(1,...daily.map(d=>d.users));
+  const bars=daily.map(d=>`<div class="abar" title="${new Date(d.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}: ${d.users} active"><div class="abar-fill" style="height:${Math.round(d.users/max*100)}%"></div></div>`).join('');
+  const cell=v=>v===null?'<td class="txs muted3" style="text-align:center">·</td>':`<td class="txs mono" style="text-align:center;background:color-mix(in srgb, var(--accent) ${Math.round(v*0.6)}%, transparent)">${v}%</td>`;
+  const ret=g.retention||[];
+  box.innerHTML=admAnNav()+`<div class="stat-row">${[['users','Active today',a.today],['calendar','Active this week',a.week],['chart','Active this month',a.month],['refresh','Of this month\'s users, active this week',a.month?Math.round(a.week/a.month*100)+'%':'—']].map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${typeof n==='number'?fmt(n):n}</div></div>`).join('')}</div>
+    <div class="card mb3"><div class="section-row">${ic('chart','ico-sm')}<span class="card-title">Signed-in people active each day · last 30 days</span></div><div class="achart">${bars}</div></div>
+    <div class="card"><div class="section-row">${ic('refresh','ico-sm')}<span class="card-title">Who comes back</span></div>
+    <div class="txs muted3 mb2">Each row is the people who signed up in one week. Each column shows the share who used SocioPost again that many weeks later.</div>
+    <div class="tw"><table><thead><tr><th>Signed up week of</th><th>People</th>${[1,2,3,4,5,6].map(k=>`<th style="text-align:center">Week ${k}</th>`).join('')}</tr></thead><tbody>${ret.map(r=>`<tr><td class="tsm">${new Date(r.week).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</td><td class="tsm mono">${r.users}</td>${r.users?r.weeks.map(cell).join(''):r.weeks.map(()=>'<td class="txs muted3" style="text-align:center">—</td>').join('')}</tr>`).join('')}</tbody></table></div></div>`;
 }
 async function doGenCodes(){ await guard(async()=>{ const r=await API.adminGenCodes({tierKey:document.getElementById('adm_tier').value,count:Number(document.getElementById('adm_count').value)||1}); const g=document.getElementById('adm_gen'); if(g)g.textContent=`Generated ${r.created}. Sample: ${(r.sample||[]).join(', ')}`; loadAdmin(); }); }
 async function doRevokeCode(id){ if(!confirm('Revoke this code? Anyone who redeemed it loses lifetime access.'))return; await guard(async()=>{ await API.adminRevokeCode(id); toast('Code revoked','It can no longer be used.','success'); loadAdmin(); }); }

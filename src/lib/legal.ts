@@ -7,7 +7,7 @@
 export const LEGAL_PAGES = ["privacy", "terms", "data-deletion", "about", "contact", "refund"] as const;
 export type LegalPage = (typeof LEGAL_PAGES)[number];
 
-export const LEGAL_UPDATED = "December 20, 2026";
+export const LEGAL_UPDATED = "December 23, 2026";
 
 export interface LegalDetails {
   operator: string;

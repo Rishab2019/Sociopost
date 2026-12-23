@@ -2,9 +2,12 @@
  * Loaded by both the landing page and the app. Sends anonymous pageview and
  * click events to /api/track. A per-visitor id lives in localStorage; the
  * signed-in user is identified server-side from the bearer token (never sent in
- * the body). No personal data is collected here. */
+ * the body). No personal data is collected here. Admins' browsers send nothing. */
 (function () {
   try {
+    // Site admins are never tracked. The app sets this flag when an admin signs in,
+    // so their later visits (signed in or not) from this browser aren't sent either.
+    if (localStorage.getItem("sp_notrack") === "1") { window.spTrack = window.spPageview = function () {}; return; }
     var ENDPOINT = location.origin + "/api/track";
     var AREA = location.pathname.indexOf("/app") === 0 ? "app" : "landing";
     var SID_KEY = "sp_sid";
