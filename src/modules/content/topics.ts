@@ -164,7 +164,9 @@ export const BLOG_TOPICS: Topic[] = [
 ];
 
 // Features introduced on SocioPost, newest last. The weekly job writes a News post
-// for any feature here that has none yet (one a day at most).
+// for any feature here that has none yet (one a day at most). Only list features
+// that are switched on for everyone (for example, add rupee checkout once Razorpay
+// is live, not while it is in test mode).
 export const NEWS_FEATURES: NewsFeature[] = [
   { key: "feature:ai-images-in-composer", name: "AI images inside the composer", launched: "2026-12-15", focus: "Making an AI image on the AI Images page and using it in the same post as AI-written text.", audience: "everyone writing posts", where: "AI Images and Compose" },
   { key: "feature:post-from-link", name: "Write a post from a website link", launched: "2026-12-18", focus: "AI Content can now write a post from an article, product or blog link.", audience: "bloggers and shops", where: "AI Content" },
@@ -173,7 +175,6 @@ export const NEWS_FEATURES: NewsFeature[] = [
   { key: "feature:refund", name: "7-day refund, no questions asked", launched: "2026-12-20", focus: "Every paid plan payment and lifetime deal bought on sociopostai.com can be refunded in full within 7 days, by the customer in the Help chat, with the limits the facts give.", audience: "anyone deciding whether to pay", where: "the Help chat" },
   { key: "feature:automations", name: "Automations", launched: "2026-12-20", focus: "The Automations page with \"Blog to posts\" and \"Re-share evergreen posts\".", audience: "bloggers and busy posters", where: "Automations" },
   { key: "feature:networks-32", name: "More networks", launched: "2026-12-21", focus: "SocioPost now lists 32 networks, including Snapchat, Blogger and several that connect today with the customer's own key; use the live network list in the facts for which ones work today and which are coming soon.", audience: "everyone", where: "Accounts" },
-  { key: "feature:rupee-checkout", name: "Pay in rupees from India", launched: "2026-12-21", focus: "Buyers in India can pay in rupees with Razorpay (UPI, Indian cards, netbanking, wallets), if the facts say it is switched on; otherwise do not write this post.", audience: "customers in India", where: "pricing and Plan & billing" },
 ];
 
 export function blogTopic(key: string | null | undefined): Topic | undefined {
