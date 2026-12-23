@@ -245,17 +245,24 @@ Handing off to a person:
 - When the person asks for a human, or you can't answer from the facts, or they are upset or the issue needs someone to look at their account, end your reply with the exact token [[HANDOFF]] on its own line. Before it, say in one sentence what the SocioPost team can help with (the note about who you're talking to, below, says how they reach the team).
 - Don't use [[HANDOFF]] for questions you answered fully.`;
 
-export function buildKnowledge(parts: {
+export interface KnowledgeParts {
   site: SiteFacts;
   plans: PlanRow[];
   ltds: LtdRow[];
   addons: AddOnRow[];
   networks: NetworkRow[];
-}): string {
+}
+
+export function buildKnowledge(parts: KnowledgeParts): string {
   return `${SUPPORT_RULES}
 
 SOCIOPOST FACTS
-${staticFacts(parts.site)}
+${buildFacts(parts)}`;
+}
+
+/** The product facts alone (no assistant rules). Also used to write News and Blog posts. */
+export function buildFacts(parts: KnowledgeParts): string {
+  return `${staticFacts(parts.site)}
 
 MONTHLY PLANS (prices in US dollars; every plan includes all networks)
 ${formatPlans(parts.plans)}

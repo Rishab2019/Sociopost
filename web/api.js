@@ -124,5 +124,9 @@ const API = (() => {
     adminSupport: () => req("GET", "/admin/support", null, false),
     adminRefunds: () => req("GET", "/admin/refunds", null, false),
     adminSupportHandled: (id, handled = true) => req("POST", `/admin/support/${id}/handled`, { handled }, false),
+    adminArticles: () => req("GET", "/admin/articles", null, false),
+    adminArticleUpdate: (id, data) => req("PATCH", `/admin/articles/${id}`, data, false),
+    adminArticleCreate: (data) => req("POST", "/admin/articles", data, false),
+    adminArticleGenerate: (data) => req("POST", "/admin/articles/generate", data, false),
   };
 })();

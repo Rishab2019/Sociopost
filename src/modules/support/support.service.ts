@@ -8,7 +8,7 @@ import { claudeThinking } from "../ai/providers/anthropic";
 import { OpenAITextProvider } from "../ai/providers/openai";
 import { GeminiTextProvider } from "../ai/providers/gemini";
 import { BYOK_TEXT_MODELS } from "../ai/providers/router";
-import { buildKnowledge, parseReply, SIGNED_IN_NOTE, VISITOR_NOTE, visitorSignIn, type NetworkRow } from "./knowledge";
+import { buildKnowledge, parseReply, SIGNED_IN_NOTE, VISITOR_NOTE, visitorSignIn, type KnowledgeParts, type NetworkRow } from "./knowledge";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -45,8 +45,8 @@ export function cleanHistory(raw: unknown): ChatMessage[] {
 // and the prompt stays byte-identical between visitors for caching) ----
 let cache: { text: string; at: number } | null = null;
 
-export async function getKnowledge(): Promise<string> {
-  if (cache && Date.now() - cache.at < KNOWLEDGE_TTL_MS) return cache.text;
+/** Plans, deals, add-ons, networks and site details, read live from the database. */
+export async function loadKnowledgeParts(): Promise<KnowledgeParts> {
   const { platformStatus } = await import("../accounts/platformStatus");
   const [plans, ltds, addons, platforms] = await Promise.all([
     prisma.plan.findMany({ where: { active: true }, orderBy: { displayOrder: "asc" } }),
@@ -59,7 +59,7 @@ export async function getKnowledge(): Promise<string> {
     return { key: p.key, name: p.name, connect: st.connect, ready: st.ready, soonReason: st.soonReason };
   });
   const legal = legalDetails();
-  const text = buildKnowledge({
+  return {
     site: {
       supportEmail: legal.email,
       legalName: legal.operator,
@@ -71,7 +71,12 @@ export async function getKnowledge(): Promise<string> {
     ltds: ltds as any,
     addons: addons as any,
     networks,
-  });
+  };
+}
+
+export async function getKnowledge(): Promise<string> {
+  if (cache && Date.now() - cache.at < KNOWLEDGE_TTL_MS) return cache.text;
+  const text = buildKnowledge(await loadKnowledgeParts());
   cache = { text, at: Date.now() };
   return text;
 }

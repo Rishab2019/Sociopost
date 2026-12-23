@@ -748,3 +748,28 @@ model PendingConnection {
 
   @@index([expiresAt])
 }
+
+// ---------------- News and Blog (public site) ----------------
+// Articles on sociopostai.com/news and /blog. Written automatically each week from
+// what SocioPost actually does (see src/modules/content), or by hand in Admin.
+// status: "published" (live), "draft" (not public yet) or "unpublished" (taken down).
+model Article {
+  id          String    @id @default(cuid())
+  kind        String    // "news" or "blog"
+  slug        String
+  title       String
+  description String    // meta description and listing summary
+  body        String    // limited Markdown, rendered safely on the server
+  topicKey    String?   // the feature or tool it covers, so topics aren't repeated
+  angle       String?   // how the topic was approached (blog rotation)
+  status      String    @default("published")
+  source      String    @default("auto") // "auto", "seed" or "admin"
+  model       String?   // AI model that wrote it, if any
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([kind, slug])
+  @@index([kind, status, publishedAt])
+  @@index([topicKey])
+}

@@ -7,7 +7,9 @@ import { readFile } from "node:fs/promises";
 import { env, checkProductionSecrets } from "./config/env";
 import { duplicateEmailKeys } from "./modules/admin/duplicates";
 import { logger } from "./lib/logger";
-import { siteOrigin, robotsTxt, sitemapXml, normalizeVerificationCode, injectVerificationTag } from "./lib/seo";
+import { siteOrigin, robotsTxt, sitemapXml, normalizeVerificationCode, injectVerificationTag, PUBLIC_PAGES } from "./lib/seo";
+import { getPublished, isKind, listPublished, runContentSchedule, seedArticles, siteInfo, sitemapArticles } from "./modules/content/content.service";
+import { renderArticlePage, renderFeed, renderIndexPage, renderNotFound } from "./modules/content/pages";
 import { LEGAL_PAGES, legalDetails, renderLegal } from "./lib/legal";
 import { apiLimiter } from "./middleware/rateLimit";
 import { errorHandler, notFound } from "./middleware/error";
@@ -114,7 +116,45 @@ if (process.env.GOOGLE_SITE_VERIFICATION && !googleVerification) {
   logger.warn("GOOGLE_SITE_VERIFICATION is set but not a valid code; the verification tag is not added");
 }
 app.get("/robots.txt", (_req, res) => { res.type("text/plain").send(robotsTxt(origin)); });
-app.get("/sitemap.xml", (_req, res) => { res.type("application/xml").send(sitemapXml(origin)); });
+app.get("/sitemap.xml", async (_req, res) => {
+  // The fixed pages plus every published News and Blog post, newest first.
+  let articles: { path: string; lastmod: Date }[] = [];
+  try { articles = await sitemapArticles(); } catch (err) { logger.warn({ err: String(err) }, "sitemap articles failed"); }
+  const newest = (prefix: string) => articles.find((a) => a.path.startsWith(prefix + "/"))?.lastmod;
+  const pages = [
+    ...PUBLIC_PAGES.map((p) => (p.path === "/news" || p.path === "/blog" ? { ...p, lastmod: newest(p.path) } : p)),
+    ...articles.map((a) => ({ path: a.path, changefreq: "monthly", priority: "0.6", lastmod: a.lastmod })),
+  ];
+  res.type("application/xml").send(sitemapXml(origin, pages));
+});
+
+// News and Blog: rendered on the server so search engines and link previews see
+// the whole article. Short public caching; edits in Admin show within minutes.
+const PAGE_CACHE = "public, max-age=300";
+for (const kind of ["news", "blog"] as const) {
+  app.get(`/${kind}`, async (_req, res) => {
+    const list = await listPublished(kind);
+    res.setHeader("Cache-Control", PAGE_CACHE);
+    res.type("html").send(renderIndexPage(kind, list, siteInfo()));
+  });
+  app.get(`/${kind}/feed.xml`, async (_req, res) => {
+    const list = await listPublished(kind, 30);
+    res.setHeader("Cache-Control", PAGE_CACHE);
+    res.type("application/rss+xml").send(renderFeed(kind, list, siteInfo()));
+  });
+  app.get(`/${kind}/:slug`, async (req, res) => {
+    const slug = String(req.params.slug || "").toLowerCase();
+    const found = isKind(kind) ? await getPublished(kind, slug) : null;
+    if (!found) {
+      res.status(404).setHeader("Cache-Control", "no-cache");
+      return res.type("html").send(renderNotFound(kind, siteInfo()));
+    }
+    // Old or mixed-case addresses point to the one canonical address.
+    if (req.params.slug !== found.article.slug) return res.redirect(301, `/${kind}/${found.article.slug}`);
+    res.setHeader("Cache-Control", PAGE_CACHE);
+    res.type("html").send(renderArticlePage(found.article, found.related, siteInfo()));
+  });
+}
 app.get("/", async (_req, res) => {
   res.setHeader("Cache-Control", HTML_NO_CACHE);
   if (!googleVerification) return res.sendFile(path.join(webDir, "landing.html"));
@@ -154,6 +194,16 @@ app.use(errorHandler);
 
 app.listen(env.port, () => {
   logger.info(`SocioPost API listening on :${env.port}`);
+  // News and Blog: add the first posts once, then write new ones on a weekly
+  // schedule (checked hourly; only on the live site unless CONTENT_AUTOWRITE says otherwise).
+  seedArticles()
+    .then((n) => { if (n) logger.info(`News and Blog: added ${n} first post${n === 1 ? "" : "s"}`); })
+    .catch((err) => logger.warn({ err: String(err) }, "news and blog seed failed"))
+    .finally(() => {
+      const run = () => runContentSchedule().catch((err) => logger.error({ err: String(err) }, "news and blog schedule failed"));
+      setTimeout(run, 2 * 60_000);
+      setInterval(run, 60 * 60_000);
+    });
   // Count (never list) accounts whose emails differ only in capitals, so a deploy
   // log shows whether any need attention. Admin > Users lists them.
   duplicateEmailKeys()
