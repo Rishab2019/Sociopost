@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma";
 import { logger } from "../lib/logger";
 import { freshAccessToken } from "../modules/oauth/refresh";
+import { META_GRAPH } from "../lib/networkHosts";
 
 /**
  * Analytics sync. For each connected account with a registered fetcher, pull real
@@ -14,7 +15,7 @@ type MetricsFetcher = (accessToken: string, externalId: string | null) => Promis
 // Reference fetcher: Facebook Page basic metrics. Others register here the same way.
 const fetchFacebook: MetricsFetcher = async (accessToken, pageId) => {
   if (!pageId) return {};
-  const res = await fetch(`https://graph.facebook.com/v21.0/${pageId}?fields=followers_count,fan_count&access_token=${encodeURIComponent(accessToken)}`);
+  const res = await fetch(`${META_GRAPH}/${pageId}?fields=followers_count,fan_count&access_token=${encodeURIComponent(accessToken)}`);
   if (!res.ok) throw new Error(`FB insights ${res.status}`);
   const d: any = await res.json();
   return { followers: d.followers_count ?? d.fan_count ?? 0 };
@@ -23,7 +24,7 @@ const fetchFacebook: MetricsFetcher = async (accessToken, pageId) => {
 // Instagram Business/Creator account basic metrics (via Graph API).
 const fetchInstagram: MetricsFetcher = async (accessToken, igUserId) => {
   if (!igUserId) return {};
-  const res = await fetch(`https://graph.facebook.com/v21.0/${igUserId}?fields=followers_count,media_count&access_token=${encodeURIComponent(accessToken)}`);
+  const res = await fetch(`${META_GRAPH}/${igUserId}?fields=followers_count,media_count&access_token=${encodeURIComponent(accessToken)}`);
   if (!res.ok) throw new Error(`IG insights ${res.status}`);
   const d: any = await res.json();
   return { followers: d.followers_count ?? 0 };
@@ -32,8 +33,8 @@ const fetchInstagram: MetricsFetcher = async (accessToken, igUserId) => {
 // X (Twitter) public metrics for the authed user.
 const fetchTwitter: MetricsFetcher = async (accessToken, userId) => {
   const url = userId
-    ? `https://api.twitter.com/2/users/${userId}?user.fields=public_metrics`
-    : `https://api.twitter.com/2/users/me?user.fields=public_metrics`;
+    ? `https://api.x.com/2/users/${userId}?user.fields=public_metrics`
+    : `https://api.x.com/2/users/me?user.fields=public_metrics`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!res.ok) throw new Error(`X metrics ${res.status}`);
   const d: any = await res.json();

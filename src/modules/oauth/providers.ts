@@ -31,10 +31,12 @@ export interface OAuthProviderConfig {
 
 type BaseConfig = Omit<OAuthProviderConfig, "clientId" | "clientSecret"> & { envKeys?: string[] };
 
+import { META_DIALOG, META_GRAPH, THREADS_AUTH, THREADS_GRAPH_HOST, VK_ID_HOST } from "../../lib/networkHosts";
+
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
-const META_AUTH = "https://www.facebook.com/v21.0/dialog/oauth";
-const META_TOKEN = "https://graph.facebook.com/v21.0/oauth/access_token";
+const META_AUTH = META_DIALOG;
+const META_TOKEN = `${META_GRAPH}/oauth/access_token`;
 
 export const PROVIDERS: Record<string, BaseConfig> = {
   li: {
@@ -57,8 +59,8 @@ export const PROVIDERS: Record<string, BaseConfig> = {
     envKeys: ["IG", "META"],
   },
   th: {
-    authUrl: "https://threads.net/oauth/authorize",
-    tokenUrl: "https://graph.threads.net/oauth/access_token",
+    authUrl: THREADS_AUTH,
+    tokenUrl: `${THREADS_GRAPH_HOST}/oauth/access_token`,
     scopes: ["threads_basic", "threads_content_publish"],
     scopeSep: ",",
   },
@@ -119,8 +121,8 @@ export const PROVIDERS: Record<string, BaseConfig> = {
     envKeys: ["BG", "GOOGLE"],
   },
   vk: {
-    authUrl: "https://id.vk.com/authorize",
-    tokenUrl: "https://id.vk.com/oauth2/auth",
+    authUrl: `${VK_ID_HOST}/authorize`,
+    tokenUrl: `${VK_ID_HOST}/oauth2/auth`,
     scopes: ["wall", "photos", "video"],
     pkce: true,
   },
