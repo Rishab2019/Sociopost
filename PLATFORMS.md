@@ -28,7 +28,7 @@ and the server refuses new connections, even with keys set. Once Meta approves, 
 | Pinterest (`pi`) | `OAUTH_PI_CLIENT_ID`, `OAUTH_PI_CLIENT_SECRET` | developers.pinterest.com → My apps → Connect app | Trial access posts to sandbox only; request Standard access |
 | Reddit (`rd`) | `OAUTH_RD_CLIENT_ID`, `OAUTH_RD_CLIENT_SECRET` | reddit.com/prefs/apps → create app (type "web app") | Commercial use needs Reddit's API approval |
 | Tumblr (`tu`) | `OAUTH_TU_CLIENT_ID`, `OAUTH_TU_CLIENT_SECRET` | tumblr.com/oauth/apps → Register application (OAuth consumer key and secret) | None |
-| VK (`vk`) | `OAUTH_VK_CLIENT_ID` (no secret needed) | id.vk.com → create a Web app, add the redirect URL | VK may require app moderation for wall posting |
+| VK (`vk`) | `OAUTH_VK_CLIENT_ID` (no secret needed) | id.vk.ru → create a Web app, add the redirect URL | VK may require app moderation for wall posting |
 | Snapchat (`sn`) | `OAUTH_SN_CLIENT_ID`, `OAUTH_SN_CLIENT_SECRET` | developers.snap.com → Snap Kit / Business: create an OAuth app with redirect `/api/oauth/sn/callback`, scope `snapchat-profile-api` | Snap must allow-list the app for the Public Profile API: send Snap the client id (never the secret) and the use case (businesshelp.snapchat.com, API application). Posts a photo as a Story, a 5 to 300 second video as a Spotlight |
 | Blogger (`bg`) | `OAUTH_BG_CLIENT_ID`, `OAUTH_BG_CLIENT_SECRET` (or `OAUTH_GOOGLE_*`) | Google Cloud → enable Blogger API v3 on a project, OAuth client (Web), redirect `/api/oauth/bg/callback`, add the `blogger` scope to the consent screen | The `blogger` scope is sensitive: Google verification for more than 100 users. Text posts only |
 
@@ -61,4 +61,5 @@ the app; see the table above.)
 
 ## Optional settings
 
-- `LINKEDIN_API_VERSION` (default `202511`): LinkedIn's monthly API version.
+- `LINKEDIN_API_VERSION` (default `202605`): LinkedIn's monthly API version.
+- `META_GRAPH_VERSION` (default `v26.0`): Meta Graph API version for Facebook and Instagram.

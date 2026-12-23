@@ -1,11 +1,12 @@
 import { fail, json, mediaOf, needsAction, sleep } from "./media";
 import { MediaItem, PlatformAdapter, PublishInput, PublishResult } from "./types";
+import { META_GRAPH } from "../../../lib/networkHosts";
 
 // Instagram Content Publishing (professional accounts, via a Facebook Page token).
 // accessToken = Page token with instagram_content_publish, externalAccountId = IG user id.
 // One image -> image post. One video -> Reel. 2-10 items -> carousel.
 // Instagram fetches every file from its URL, then we wait for processing and publish.
-const GRAPH = "https://graph.facebook.com/v21.0";
+const GRAPH = META_GRAPH;
 
 async function call(method: "GET" | "POST", path: string, fields: Record<string, string>): Promise<{ ok: boolean; data: any }> {
   const qs = new URLSearchParams(fields);

@@ -143,3 +143,14 @@ describe("oauth providers", () => {
     await expect(tokenRequest(getProviderConfig("li")!, { code: "x" })).rejects.toThrow(/bad code|invalid_grant/);
   });
 });
+
+describe("network sign-in addresses follow each network's current docs", () => {
+  it("uses a supported Meta Graph version, threads.com and id.vk.ru", () => {
+    expect(PROVIDERS.fb.authUrl).toBe("https://www.facebook.com/v26.0/dialog/oauth");
+    expect(PROVIDERS.ig.tokenUrl).toBe("https://graph.facebook.com/v26.0/oauth/access_token");
+    expect(PROVIDERS.th.authUrl).toBe("https://threads.com/oauth/authorize");
+    expect(PROVIDERS.th.tokenUrl).toBe("https://graph.threads.com/oauth/access_token");
+    expect(PROVIDERS.vk.authUrl).toBe("https://id.vk.ru/authorize");
+    expect(PROVIDERS.vk.tokenUrl).toBe("https://id.vk.ru/oauth2/auth");
+  });
+});

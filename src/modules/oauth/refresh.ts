@@ -3,6 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { decrypt, encrypt } from "../../lib/crypto";
 import { logger } from "../../lib/logger";
 import { getProviderConfig, tokenRequest } from "./providers";
+import { THREADS_GRAPH_HOST } from "../../lib/networkHosts";
 
 const SKEW_MS = 2 * 60 * 1000; // refresh if the token expires within 2 minutes
 // Threads long-lived tokens are refreshed with themselves; do it well before they lapse.
@@ -55,7 +56,7 @@ async function refreshFor(platformKey: string, current: string, refreshToken: st
 
   if (platformKey === "th") {
     const q = new URLSearchParams({ grant_type: "th_refresh_token", access_token: current });
-    const res = await fetch(`https://graph.threads.net/refresh_access_token?${q}`);
+    const res = await fetch(`${THREADS_GRAPH_HOST}/refresh_access_token?${q}`);
     if (!res.ok) throw new Error(`threads refresh ${res.status}`);
     const d: any = await res.json();
     return { accessToken: d.access_token, expiresAt: d.expires_in ? new Date(Date.now() + d.expires_in * 1000) : null };

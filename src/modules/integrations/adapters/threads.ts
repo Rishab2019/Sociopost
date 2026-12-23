@@ -1,10 +1,11 @@
 import { fail, json, mediaOf, sleep } from "./media";
 import { MediaItem, PlatformAdapter, PublishInput, PublishResult } from "./types";
+import { THREADS_GRAPH } from "../../../lib/networkHosts";
 
 // Threads: create a container, wait until it's processed, then publish.
 // accessToken = Threads long-lived token, externalAccountId = Threads user id.
 // Text, one image or video, or a carousel of 2-10 items.
-const BASE = "https://graph.threads.net/v1.0";
+const BASE = THREADS_GRAPH;
 
 async function call(method: "GET" | "POST", path: string, fields: Record<string, string>) {
   const qs = new URLSearchParams(fields);

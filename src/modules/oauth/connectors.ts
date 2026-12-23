@@ -2,6 +2,7 @@
 //   1) exchangeCode  — trade the code for tokens (plus PKCE / device id / long-lived upgrade)
 //   2) listTargets   — find what this sign-in can publish to (Pages, boards, blogs, channels…)
 // Each target becomes one SocialAccount. When there's more than one, the user picks.
+import { META_GRAPH, THREADS_GRAPH, THREADS_GRAPH_HOST } from "../../lib/networkHosts";
 import { OAuthProviderConfig, redirectUri, tokenRequest } from "./providers";
 
 export interface TokenSet {
@@ -28,7 +29,7 @@ export interface ExchangeContext {
   state: string;
 }
 
-const GRAPH = "https://graph.facebook.com/v21.0";
+const GRAPH = META_GRAPH;
 const UA = "SocioPost/1.0";
 
 async function getJson(url: string, init: RequestInit = {}): Promise<any> {
@@ -92,7 +93,7 @@ export async function exchangeCode(platform: string, conf: OAuthProviderConfig, 
   // Threads: swap the 1-hour token for a 60-day one (refreshable before it lapses).
   if (platform === "th") {
     const q = new URLSearchParams({ grant_type: "th_exchange_token", client_secret: conf.clientSecret, access_token: set.accessToken });
-    const ll = await getJson(`https://graph.threads.net/access_token?${q}`);
+    const ll = await getJson(`${THREADS_GRAPH_HOST}/access_token?${q}`);
     if (ll.access_token) set = { accessToken: ll.access_token, refreshToken: null, expiresIn: ll.expires_in ?? null, raw: d };
   }
   return set;
@@ -140,7 +141,7 @@ export async function listTargets(platform: string, t: TokenSet, extra: { device
         });
     }
     case "th": {
-      const d = await getJson(`https://graph.threads.net/v1.0/me?fields=id,username,name&access_token=${encodeURIComponent(t.accessToken)}`);
+      const d = await getJson(`${THREADS_GRAPH}/me?fields=id,username,name&access_token=${encodeURIComponent(t.accessToken)}`);
       return [{ id: String(d.id), name: d.name || d.username, handle: `@${d.username}`, ...base(t) }];
     }
     case "li": {

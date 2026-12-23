@@ -1,11 +1,12 @@
 import { fail, json, mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
+import { META_GRAPH, META_GRAPH_VIDEO } from "../../../lib/networkHosts";
 
 // Facebook Page posts. accessToken = Page access token, externalAccountId = Page id.
 // Text -> /feed. One photo -> /photos. Several photos -> unpublished photos attached
 // to one /feed post. A video -> /videos (Facebook fetches it from the URL).
-const GRAPH = "https://graph.facebook.com/v21.0";
-const GRAPH_VIDEO = "https://graph-video.facebook.com/v21.0";
+const GRAPH = META_GRAPH;
+const GRAPH_VIDEO = META_GRAPH_VIDEO;
 
 async function post(url: string, fields: Record<string, string>): Promise<{ ok: boolean; data: any }> {
   const res = await fetch(url, { method: "POST", body: new URLSearchParams(fields) });

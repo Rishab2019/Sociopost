@@ -1,5 +1,6 @@
 import { download, fail, json, mediaOf } from "./media";
 import { PlatformAdapter, PublishInput, PublishResult } from "./types";
+import { LINKEDIN_API_VERSION } from "../../../lib/networkHosts";
 
 // LinkedIn Posts API. accessToken = member token (w_member_social),
 // externalAccountId = author URN ("urn:li:person:xxxx"; organizations need the
@@ -12,7 +13,7 @@ function headers(token: string): Record<string, string> {
     Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
     // LinkedIn retires API versions after a year; override without a code change if needed.
-    "LinkedIn-Version": process.env.LINKEDIN_API_VERSION || "202511",
+    "LinkedIn-Version": LINKEDIN_API_VERSION,
     "X-Restli-Protocol-Version": "2.0.0",
   };
 }
