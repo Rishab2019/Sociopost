@@ -318,3 +318,67 @@ adminRouter.get("/analytics", async (req, res) => {
     recentSignups,
   });
 });
+
+// ---- News and Blog (sociopostai.com/news and /blog) ----
+// The schedule writes and publishes posts by itself; here admins read them, edit
+// them, take them down, or ask for a new one now.
+adminRouter.get("/articles", async (_req, res) => {
+  const content = await import("../content/content.service");
+  const [rows, next] = await Promise.all([content.adminList(), content.upcoming().catch(() => null)]);
+  res.json({
+    articles: rows.map((r: any) => ({ ...r, path: content.sitePath(r) })),
+    next,
+    topics: content.topicsCatalog(),
+    autowrite: content.autowriteEnabled(),
+    aiReady: !!process.env.ANTHROPIC_API_KEY,
+  });
+});
+
+const articleEdit = z.object({
+  title: z.string().trim().min(5).max(160).optional(),
+  description: z.string().trim().min(20).max(300).optional(),
+  body: z.string().trim().min(50).max(40000).optional(),
+  slug: z.string().trim().min(3).max(90).optional(),
+  status: z.enum(["published", "draft", "unpublished"]).optional(),
+});
+adminRouter.patch("/articles/:id", validate(articleEdit), async (req, res) => {
+  const content = await import("../content/content.service");
+  try {
+    const row = await content.adminUpdate(req.params.id, req.body);
+    res.json({ ...row, path: content.sitePath(row) });
+  } catch (e: any) {
+    throw new AppError(404, e?.message || "Article not found.");
+  }
+});
+
+const articleCreate = z.object({
+  kind: z.enum(["news", "blog"]),
+  title: z.string().trim().min(5).max(160),
+  description: z.string().trim().min(20).max(300),
+  body: z.string().trim().min(50).max(40000),
+  slug: z.string().trim().min(3).max(90).optional(),
+  status: z.enum(["published", "draft"]).optional(),
+});
+adminRouter.post("/articles", validate(articleCreate), async (req, res) => {
+  const content = await import("../content/content.service");
+  const row = await content.adminCreate(req.body);
+  res.json({ ...row, path: content.sitePath(row) });
+});
+
+// Write one now with AI. Saved as a draft unless publish is true.
+const articleGenerate = z.object({
+  kind: z.enum(["news", "blog"]),
+  topicKey: z.string().trim().max(80).optional(),
+  notes: z.string().trim().max(1500).optional(),
+  publish: z.boolean().optional(),
+});
+adminRouter.post("/articles/generate", validate(articleGenerate), async (req, res) => {
+  const content = await import("../content/content.service");
+  try {
+    const row = await content.generateArticle({ kind: req.body.kind, topicKey: req.body.topicKey || undefined, adminNotes: req.body.notes || undefined, status: req.body.publish ? "published" : "draft", source: "admin" });
+    res.json({ ...row, path: content.sitePath(row) });
+  } catch (e: any) {
+    logger.warn({ err: String(e) }, "admin article generation failed");
+    throw new AppError(422, e?.message || "Couldn't write the article.");
+  }
+});

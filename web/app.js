@@ -1187,10 +1187,11 @@ function brandToCompose(i){ const d=state.brandDrafts[i]; if(!d)return; state.co
 
 // ---------- admin ----------
 async function Admin(){ return Topbar('Admin')+`<div class="content"><div class="wrap">${PageHead('Admin','Platform users, licenses and configuration.')}
-  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries'],['support','info','Support'],['payments','card','Payments'],['refunds','card','Refunds']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
+  <div class="anav">${[['overview','grid','Overview'],['traffic','chart','Analytics'],['users','users','Users'],['codes','key','Codes'],['enquiries','message','Enquiries'],['support','info','Support'],['payments','card','Payments'],['refunds','card','Refunds'],['articles','edit','News & Blog']].map(([t,i,l])=>`<button class="${state.adminTab===t?'on':''}" onclick="state.adminTab='${t}';render()">${ic(i)} ${l}</button>`).join('')}</div>
   <div id="adm_body">${comingSoon('shield','Loading admin…','')}</div></div></div>`; }
 async function loadAdmin(){ const box=document.getElementById('adm_body'); if(!box)return;
   if(state.adminTab==='traffic'){ return renderAdminTraffic(box); }
+  if(state.adminTab==='articles'){ return renderAdminArticles(box); }
   const [usage,users,codes,enquiries]=await Promise.all([API.adminUsage().catch(()=>[]),API.adminUsers().catch(()=>[]),API.adminCodes().catch(()=>[]),API.adminEnquiries().catch(()=>[])]);
   state.admin={usage,users,codes,enquiries};
   const tab=state.adminTab;
@@ -1258,6 +1259,63 @@ async function renderAdminPayments(box){ if(!box)return;
     <td class="tsm mono">${fmt(r.amount,r.currency)}</td>
     <td>${r.status==='refunded'?'<span class="badge b-warn"><span class="dot"></span>refunded</span>':badge(r.status)}</td></tr>`).join(''):`<tr><td colspan="6" class="muted">No payments yet.</td></tr>`}</tbody></table></div>`; }
 
+// News and Blog (sociopostai.com/news and /blog). Posts are written by AI from
+// SocioPost's own product facts on a weekly schedule; here admins read, edit,
+// take down or write posts, and can ask for one now.
+async function renderAdminArticles(box){ if(!box)return;
+  let d; try{ d=await API.adminArticles(); }catch(e){ box.innerHTML=comingSoon('edit','Couldn\'t load News & Blog',e.message||''); return; }
+  state.art=Object.assign(state.art||{},{data:d});
+  const A=state.art, rows=d.articles||[], ed=A.edit;
+  const stBadge=(s)=>s==='published'?'<span class="badge b-pos"><span class="dot"></span>live</span>':s==='draft'?'<span class="badge b-warn"><span class="dot"></span>draft</span>':'<span class="badge b-gray"><span class="dot"></span>taken down</span>';
+  const src=(r)=>r.source==='seed'?'first posts':r.source==='admin'?'by an admin':'automatic';
+  const when=(r)=>new Date(r.publishedAt||r.createdAt).toLocaleDateString();
+  const next=d.next;
+  const status=!d.aiReady?`<div class="note mb2">${ic('info')}<span><b>Automatic writing is waiting for an AI key.</b> Add ANTHROPIC_API_KEY in Render to let SocioPost write posts by itself. You can still write posts by hand here.</span></div>`
+    :!d.autowrite?`<div class="note mb2">${ic('info')}<span>Automatic writing is off on this server (it runs only on sociopostai.com, or when CONTENT_AUTOWRITE is true). You can still ask for a post below.</span></div>`
+    :`<div class="note mb2">${ic('check')}<span>SocioPost writes a <b>Blog</b> post every week and a <b>News</b> post when a new feature or network goes live (one a day at most). Each one is written only from SocioPost's own product facts, checked, published, and emailed to the admins so a person reads it.</span></div>`;
+  const nextLine=next?`<div class="txs muted3 mb3">Next Blog post: <b>${esc(next.blog.name)}</b> (${esc(next.blog.angle.replace(/-/g,' '))}). ${next.news.length?`News waiting: ${next.news.map(n=>esc(n.name)).join(', ')}.`:'No news waiting.'}</div>`:'';
+  const topicOpts=(kind)=>`<option value="">Next in line</option>`+((d.topics&&d.topics[kind])||[]).map(t=>`<option value="${esc(t.key)}">${esc(t.name)}</option>`).join('')+(kind==='news'&&next?next.news.filter(n=>/^network:/.test(n.key)).map(n=>`<option value="${esc(n.key)}">${esc(n.name)}</option>`).join(''):'');
+  const genKind=A.genKind||'blog';
+  const gen=`<div class="card mb3"><div class="section-row">${ic('wand','ico-sm')}<span class="card-title">Write a post now</span></div>
+    <div class="flex ac gap2 wrap-f" style="align-items:flex-end">
+      <div style="width:130px"><label class="fl" for="ag_kind">Section</label><select id="ag_kind" onchange="state.art.genKind=this.value;renderAdminArticles(document.getElementById('adm_body'))"><option value="blog" ${genKind==='blog'?'selected':''}>Blog</option><option value="news" ${genKind==='news'?'selected':''}>News</option></select></div>
+      <div style="flex:1;min-width:200px"><label class="fl" for="ag_topic">Topic</label><select id="ag_topic">${topicOpts(genKind)}</select></div>
+    </div>
+    <div class="fg mt2"><label class="fl" for="ag_notes">Notes for the writer (optional)</label><textarea id="ag_notes" rows="2" placeholder="For example: mention that the composer now checks posts before they go out."></textarea></div>
+    <div class="flex ac gap2 wrap-f"><label class="flex ac gap2 tsm muted" style="cursor:pointer"><input type="checkbox" id="ag_pub" style="width:auto;margin:0"> Publish straight away</label>
+      <button id="ag_btn" class="btn btn-primary btn-sm" onclick="admArticleGenerate()">${ic('spark','ico-sm')} Write it</button>
+      <button class="btn btn-ghost btn-sm" onclick="admArticleNew()">${ic('edit','ico-sm')} Write one by hand</button></div>
+    <div id="ag_msg" class="txs muted3 mt2" role="status">Writing takes a minute or two. Without "Publish straight away" it's saved as a draft for you to read first.</div></div>`;
+  const editor=ed?(()=>{ const r=ed==='new'?{kind:A.newKind||'blog',title:'',description:'',slug:'',body:'',status:'draft'}:rows.find(x=>x.id===ed)||{}; return `<div class="card mb3"><div class="section-row">${ic('edit','ico-sm')}<span class="card-title">${ed==='new'?'New post':'Edit post'}</span>${r.path&&r.status==='published'?`<a class="btn btn-ghost btn-sm" style="margin-left:auto" href="${esc(r.path)}" target="_blank" rel="noopener">View on the site</a>`:''}</div>
+    ${ed==='new'?`<div class="fg"><label class="fl" for="ae_kind">Section</label><select id="ae_kind"><option value="blog">Blog</option><option value="news">News</option></select></div>`:''}
+    <div class="fg"><label class="fl" for="ae_title">Title <span class="muted3">(up to about 65 characters shows fully in search results)</span></label><input id="ae_title" value="${esc(r.title||'')}" maxlength="160"></div>
+    <div class="fg"><label class="fl" for="ae_desc">Description <span class="muted3">(shown in search results and link previews, about 110 to 155 characters)</span></label><textarea id="ae_desc" rows="2" maxlength="300">${esc(r.description||'')}</textarea></div>
+    <div class="fg"><label class="fl" for="ae_slug">Address</label><input id="ae_slug" value="${esc(r.slug||'')}" placeholder="made from the title if empty"></div>
+    <div class="fg"><label class="fl" for="ae_body">Article <span class="muted3">(## for a section heading, ### for a smaller one, - or 1. for lists, **bold**, [text](/app) for a link to a SocioPost page)</span></label><textarea id="ae_body" rows="22" style="font-family:var(--mono,monospace);font-size:13px">${esc(r.body||'')}</textarea></div>
+    <div class="flex ac gap2 wrap-f"><select id="ae_status" style="width:auto">${[['published','Live on the site'],['draft','Draft (not public)'],['unpublished','Taken down']].filter(([v])=>ed!=='new'||v!=='unpublished').map(([v,l])=>`<option value="${v}" ${r.status===v?'selected':''}>${l}</option>`).join('')}</select>
+      <button id="ae_btn" class="btn btn-primary btn-sm" onclick="admArticleSave()">Save</button><button class="btn btn-ghost btn-sm" onclick="state.art.edit=null;renderAdminArticles(document.getElementById('adm_body'))">Cancel</button></div>
+    <div id="ae_msg" class="txs mt2" role="status"></div></div>`; })():'';
+  box.innerHTML=status+nextLine+editor+(ed?'':gen)+`<div class="tw"><table><thead><tr><th>Post</th><th>Section</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr>
+    <td><div class="tsm fsb">${r.status==='published'?`<a href="${esc(r.path)}" target="_blank" rel="noopener">${esc(r.title)}</a>`:esc(r.title)}</div><div class="txs muted3">${esc(r.path)} · ${src(r)}</div></td>
+    <td class="tsm">${r.kind==='news'?'News':'Blog'}</td><td>${stBadge(r.status)}</td><td class="txs muted mono">${when(r)}</td>
+    <td><div class="flex gap2"><button class="btn btn-ghost btn-sm" onclick="state.art.edit='${r.id}';renderAdminArticles(document.getElementById('adm_body'))">Edit</button>${r.status==='published'?`<button class="btn btn-ghost btn-sm" onclick="admArticleStatus('${r.id}','unpublished')">Take down</button>`:`<button class="btn btn-ghost btn-sm" onclick="admArticleStatus('${r.id}','published')">Publish</button>`}</div></td></tr>`).join(''):`<tr><td colspan="5" class="muted">No posts yet.</td></tr>`}</tbody></table></div>`;
+  if(ed) window.scrollTo({top:0,behavior:'smooth'});
+}
+function admArticleNew(){ state.art=state.art||{}; state.art.edit='new'; renderAdminArticles(document.getElementById('adm_body')); }
+async function admArticleStatus(id,status){ await guard(async()=>{ await API.adminArticleUpdate(id,{status}); toast(status==='published'?'Published':'Taken down',status==='published'?'The post is live on the site.':'The post is no longer on the site.','success'); }); renderAdminArticles(document.getElementById('adm_body')); }
+async function admArticleSave(){ const A=state.art||{}, v=id=>((document.getElementById(id)||{}).value||'').trim(), msg=document.getElementById('ae_msg');
+  const data={title:v('ae_title'),description:v('ae_desc'),body:v('ae_body'),status:v('ae_status')}; if(v('ae_slug')) data.slug=v('ae_slug');
+  if(data.title.length<5||data.description.length<20||data.body.length<50){ msg.style.color='var(--neg,#bd352a)'; msg.textContent='Add a title, a description of at least 20 characters and the article.'; return; }
+  btnBusy('ae_btn',true,'Saving…');
+  try{ if(A.edit==='new'){ data.kind=v('ae_kind')||'blog'; if(data.status==='unpublished') data.status='draft'; await API.adminArticleCreate(data); } else await API.adminArticleUpdate(A.edit,data);
+    A.edit=null; toast('Saved',data.status==='published'?'The post is live on the site.':'Saved, not public.','success'); renderAdminArticles(document.getElementById('adm_body')); }
+  catch(e){ btnBusy('ae_btn',false); msg.style.color='var(--neg,#bd352a)'; msg.textContent=(e.data&&e.data.error)||e.message||'Couldn\'t save.'; } }
+async function admArticleGenerate(){ const v=id=>((document.getElementById(id)||{}).value||'').trim(), msg=document.getElementById('ag_msg');
+  const data={kind:v('ag_kind')||'blog',publish:!!(document.getElementById('ag_pub')||{}).checked}; if(v('ag_topic')) data.topicKey=v('ag_topic'); if(v('ag_notes')) data.notes=v('ag_notes');
+  btnBusy('ag_btn',true,'Writing…'); msg.style.color=''; msg.textContent='Writing and checking the post. This takes a minute or two.';
+  try{ const r=await API.adminArticleGenerate(data); toast(r.status==='published'?'Published':'Draft ready',r.title,'success'); state.art.edit=r.status==='published'?null:r.id; renderAdminArticles(document.getElementById('adm_body')); }
+  catch(e){ btnBusy('ag_btn',false); msg.style.color='var(--neg,#bd352a)'; msg.textContent=(e.data&&e.data.error)||e.message||'Couldn\'t write the post.'; } }
+window.renderAdminArticles=renderAdminArticles; window.admArticleNew=admArticleNew; window.admArticleStatus=admArticleStatus; window.admArticleSave=admArticleSave; window.admArticleGenerate=admArticleGenerate;
 // Questions the support assistant handed to a person. Reply by email; mark handled here.
 async function renderAdminSupport(box){ if(!box)return;
   let items; try{ items=await API.adminSupport(); }catch(e){ box.innerHTML=comingSoon('message','Couldn\'t load support requests',e.message||''); return; }

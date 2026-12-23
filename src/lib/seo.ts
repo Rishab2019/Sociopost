@@ -2,8 +2,10 @@
 // Google Search Console ownership tag. Pure helpers so they can be unit-tested.
 
 /** Public pages that search engines should index. Paths are relative to the site root. */
-export const PUBLIC_PAGES: { path: string; changefreq: string; priority: string }[] = [
+export const PUBLIC_PAGES: { path: string; changefreq: string; priority: string; lastmod?: Date }[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
+  { path: "/news", changefreq: "weekly", priority: "0.7" },
+  { path: "/blog", changefreq: "weekly", priority: "0.7" },
   { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   { path: "/terms", changefreq: "yearly", priority: "0.3" },
   { path: "/data-deletion", changefreq: "yearly", priority: "0.3" },
@@ -41,7 +43,7 @@ export function sitemapXml(origin: string, pages = PUBLIC_PAGES): string {
   const urls = pages
     .map(
       (p) =>
-        `  <url>\n    <loc>${xmlEscape(origin + p.path)}</loc>\n    <changefreq>${p.changefreq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>`,
+        `  <url>\n    <loc>${xmlEscape(origin + p.path)}</loc>\n${p.lastmod ? `    <lastmod>${p.lastmod.toISOString()}</lastmod>\n` : ""}    <changefreq>${p.changefreq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>`,
     )
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
