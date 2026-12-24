@@ -7,6 +7,7 @@ import { env } from "../../config/env";
 import { sendEmail } from "../../lib/email";
 import { legalDetails } from "../../lib/legal";
 import { siteOrigin } from "../../lib/seo";
+import { notifyIndexNow } from "../../lib/indexnow";
 import { buildFacts } from "../support/knowledge";
 import { alertRecipients, loadKnowledgeParts } from "../support/support.service";
 import { articlePath, type Kind, type PublicArticle } from "./pages";
@@ -170,6 +171,7 @@ export async function generateArticle(input: GenerateInput): Promise<Row> {
   });
   clearContentCache();
   logger.info({ kind, slug: row.slug, topic: topic.key, model: result.model, in: result.inTokens, out: result.outTokens }, "article written");
+  if (row.status === "published") announce([row]);
   return row;
 }
 
@@ -322,6 +324,9 @@ export async function adminUpdate(id: string, edit: ArticleEdit): Promise<Row> {
   }
   const updated: Row = await prisma.article.update({ where: { id }, data });
   clearContentCache();
+  // A live post that changed, or one that just went up or came down (its old
+  // address too, when the address changed).
+  if (row.status === "published" || updated.status === "published") announce(row.slug !== updated.slug ? [row, updated] : [updated]);
   return updated;
 }
 
@@ -340,11 +345,22 @@ export async function adminCreate(input: { kind: Kind; title: string; descriptio
     },
   });
   clearContentCache();
+  if (row.status === "published") announce([row]);
   return row;
 }
 
 export function sitePath(row: { kind: string; slug: string }): string {
   return articlePath(row.kind as Kind, row.slug);
+}
+
+/** Tell Bing and the other IndexNow engines that a post and its section list changed. */
+function announce(rows: { kind: string; slug: string }[]): void {
+  const paths = new Set<string>();
+  for (const r of rows) {
+    paths.add(sitePath(r));
+    paths.add(`/${r.kind}`);
+  }
+  notifyIndexNow([...paths]);
 }
 
 export const siteInfo = () => {

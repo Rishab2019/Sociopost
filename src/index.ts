@@ -7,6 +7,8 @@ import { readFile } from "node:fs/promises";
 import { env, checkProductionSecrets } from "./config/env";
 import { duplicateEmailKeys } from "./modules/admin/duplicates";
 import { logger } from "./lib/logger";
+import { indexNowKey } from "./lib/indexnow";
+import { sendAllPagesOnStartup } from "./modules/content/indexnowSync";
 import { siteOrigin, robotsTxt, sitemapXml, normalizeVerificationCode, injectVerificationTag, PUBLIC_PAGES } from "./lib/seo";
 import { getPublished, isKind, listPublished, runContentSchedule, seedArticles, siteInfo, sitemapArticles } from "./modules/content/content.service";
 import { renderArticlePage, renderFeed, renderIndexPage, renderNotFound } from "./modules/content/pages";
@@ -116,6 +118,10 @@ if (process.env.GOOGLE_SITE_VERIFICATION && !googleVerification) {
   logger.warn("GOOGLE_SITE_VERIFICATION is set but not a valid code; the verification tag is not added");
 }
 app.get("/robots.txt", (_req, res) => { res.type("text/plain").send(robotsTxt(origin)); });
+// IndexNow (Bing and others): the key file proves the site owns INDEXNOW_KEY.
+const indexNow = indexNowKey(process.env.INDEXNOW_KEY);
+if (process.env.INDEXNOW_KEY && !indexNow) logger.warn("INDEXNOW_KEY is set but not a valid key (8-128 letters, digits or dashes); IndexNow is off");
+if (indexNow) app.get(`/${indexNow}.txt`, (_req, res) => { res.type("text/plain").send(indexNow); });
 app.get("/sitemap.xml", async (_req, res) => {
   // The fixed pages plus every published News and Blog post, newest first.
   let articles: { path: string; lastmod: Date }[] = [];
@@ -194,6 +200,8 @@ app.use(errorHandler);
 
 app.listen(env.port, () => {
   logger.info(`SocioPost API listening on :${env.port}`);
+  // Tell Bing and the other IndexNow engines about every page, when the site changed since the last send.
+  sendAllPagesOnStartup();
   // News and Blog: add the first posts once, then write new ones on a weekly
   // schedule (checked hourly; only on the live site unless CONTENT_AUTOWRITE says otherwise).
   seedArticles()
