@@ -64,3 +64,36 @@ describe("user analytics helpers", () => {
     expect(daily[3]).toEqual({ date: "2026-12-20", users: 1 });
   });
 });
+
+import { trafficBuckets, trafficPeriod } from "./userAnalyticsMath";
+describe("traffic period", () => {
+  const now = new Date("2026-12-24T18:30:00Z");
+  it("covers one day in the admin's time zone, hour by hour", () => {
+    // Dec 24 in India (UTC+5:30)
+    const p = trafficPeriod({ from: "2026-12-23T18:30:00.000Z", to: "2026-12-24T18:30:00.000Z" }, now);
+    expect(p.hourly).toBe(true);
+    const b = trafficBuckets(p);
+    expect(b).toHaveLength(24);
+    expect(b[0].date).toBe("2026-12-23T18:30:00.000Z");
+    expect(b[23].date).toBe("2026-12-24T17:30:00.000Z");
+  });
+  it("covers the last 24 hours", () => {
+    const p = trafficPeriod({ hours: "24" }, now);
+    expect(p.to).toEqual(now);
+    expect(p.from.toISOString()).toBe("2026-12-23T18:30:00.000Z");
+    expect(p.hourly).toBe(true);
+    expect(trafficBuckets(p)).toHaveLength(24);
+  });
+  it("keeps days by day and limits the span", () => {
+    const p = trafficPeriod({ days: "14" }, now);
+    expect(p.hourly).toBe(false);
+    expect(p.days).toBe(14);
+    expect(trafficBuckets(p)).toHaveLength(14);
+    expect(trafficPeriod({ days: "500" }, now).days).toBe(90);
+    expect(trafficPeriod({}, now).days).toBe(14);
+    expect(trafficPeriod({ from: "2020-01-01T00:00:00Z", to: "2026-12-24T00:00:00Z" }, now).days).toBe(92);
+    expect(trafficPeriod({ from: "nonsense" }, now).days).toBe(14);
+    // no `to`: one day from `from`
+    expect(trafficBuckets(trafficPeriod({ from: "2026-12-20T00:00:00Z" }, now))).toHaveLength(24);
+  });
+});

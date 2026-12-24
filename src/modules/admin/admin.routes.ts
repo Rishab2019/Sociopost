@@ -14,6 +14,7 @@ import { findUserByEmail } from "../auth/emailLookup";
 import { logger } from "../../lib/logger";
 import * as rzp from "../../lib/razorpay";
 import * as userAnalytics from "./userAnalytics";
+import { trafficBuckets, trafficPeriod } from "./userAnalyticsMath";
 
 export const adminRouter = Router();
 adminRouter.use(authGuard, adminGuard);
@@ -251,13 +252,16 @@ adminRouter.get("/usage", async (_req, res) => {
 
 // ---- Product analytics: visitors, clicks, signups (for the admin dashboard) ----
 adminRouter.get("/analytics", async (req, res) => {
-  const days = Math.min(90, Math.max(1, Number(req.query.days) || 14));
-  const since = new Date(Date.now() - days * 86_400_000);
+  // ?days=14, ?hours=24 (last 24 hours) or ?from=&to= (one day in the admin's time zone).
+  const period = trafficPeriod(req.query);
+  const { from: since, to: until, days } = period;
+  const bucketSec = period.bucketMs / 1000;
   // Site admins are never tracked: leave out any rows from before that rule.
   const ex = await userAnalytics.adminExclusions();
   const notAdmin = userAnalytics.notAdminEvent(ex);
   const adminIds = ex.adminIds;
   const adminSessions = ex.adminSessions;
+  const inPeriod = { gte: since, lt: until };
 
   const [
     pageviews,
@@ -269,47 +273,44 @@ adminRouter.get("/analytics", async (req, res) => {
     topPages,
     topClicks,
     referrers,
-    dailyTraffic,
-    dailySignups,
+    bucketTraffic,
+    bucketSignups,
   ] = await Promise.all([
-    prisma.analyticsEvent.count({ where: { type: "pageview", createdAt: { gte: since }, ...notAdmin } }),
-    prisma.analyticsEvent.count({ where: { type: "click", createdAt: { gte: since }, ...notAdmin } }),
-    prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(DISTINCT "sessionId")::int AS n FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND "sessionId" IS NOT NULL AND NOT ("sessionId" = ANY(${adminSessions}::text[])) AND ("userId" IS NULL OR NOT ("userId" = ANY(${adminIds}::text[])))`,
-    prisma.user.count({ where: { createdAt: { gte: since }, role: { not: "ADMIN" } } }),
+    prisma.analyticsEvent.count({ where: { type: "pageview", createdAt: inPeriod, ...notAdmin } }),
+    prisma.analyticsEvent.count({ where: { type: "click", createdAt: inPeriod, ...notAdmin } }),
+    prisma.$queryRaw<{ n: number }[]>`SELECT COUNT(DISTINCT "sessionId")::int AS n FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND "createdAt" < ${until} AND "sessionId" IS NOT NULL AND NOT ("sessionId" = ANY(${adminSessions}::text[])) AND ("userId" IS NULL OR NOT ("userId" = ANY(${adminIds}::text[])))`,
+    prisma.user.count({ where: { createdAt: inPeriod, role: { not: "ADMIN" } } }),
     prisma.user.findMany({
-      where: { createdAt: { gte: since }, role: { not: "ADMIN" } },
+      where: { createdAt: inPeriod, role: { not: "ADMIN" } },
       select: { id: true, email: true, name: true, role: true, createdAt: true },
       orderBy: { createdAt: "desc" },
       take: 50,
     }),
     prisma.user.count({ where: { role: { not: "ADMIN" } } }),
-    prisma.analyticsEvent.groupBy({ by: ["path"], where: { type: "pageview", createdAt: { gte: since }, path: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { path: "desc" } }, take: 10 }),
-    prisma.analyticsEvent.groupBy({ by: ["label"], where: { type: "click", createdAt: { gte: since }, label: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { label: "desc" } }, take: 10 }),
-    prisma.analyticsEvent.groupBy({ by: ["ref"], where: { type: "pageview", createdAt: { gte: since }, ref: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { ref: "desc" } }, take: 8 }),
-    prisma.$queryRaw<{ d: Date; pv: number; vis: number }[]>`SELECT date_trunc('day', "createdAt") AS d, COUNT(*) FILTER (WHERE type = 'pageview')::int AS pv, COUNT(DISTINCT "sessionId")::int AS vis FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND ("sessionId" IS NULL OR NOT ("sessionId" = ANY(${adminSessions}::text[]))) AND ("userId" IS NULL OR NOT ("userId" = ANY(${adminIds}::text[]))) GROUP BY d ORDER BY d`,
-    prisma.$queryRaw<{ d: Date; n: number }[]>`SELECT date_trunc('day', "createdAt") AS d, COUNT(*)::int AS n FROM "User" WHERE "createdAt" >= ${since} AND role <> 'ADMIN' GROUP BY d ORDER BY d`,
+    prisma.analyticsEvent.groupBy({ by: ["path"], where: { type: "pageview", createdAt: inPeriod, path: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { path: "desc" } }, take: 10 }),
+    prisma.analyticsEvent.groupBy({ by: ["label"], where: { type: "click", createdAt: inPeriod, label: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { label: "desc" } }, take: 10 }),
+    prisma.analyticsEvent.groupBy({ by: ["ref"], where: { type: "pageview", createdAt: inPeriod, ref: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { ref: "desc" } }, take: 8 }),
+    // Chart buckets (hours or days) counted from the start of the period, so a day
+    // in the admin's own time zone lines up with its hours.
+    prisma.$queryRaw<{ b: number; pv: number; vis: number }[]>`SELECT FLOOR(EXTRACT(EPOCH FROM ("createdAt" - ${since}::timestamp)) / ${bucketSec})::int AS b, COUNT(*) FILTER (WHERE type = 'pageview')::int AS pv, COUNT(DISTINCT "sessionId")::int AS vis FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND "createdAt" < ${until} AND ("sessionId" IS NULL OR NOT ("sessionId" = ANY(${adminSessions}::text[]))) AND ("userId" IS NULL OR NOT ("userId" = ANY(${adminIds}::text[]))) GROUP BY b ORDER BY b`,
+    prisma.$queryRaw<{ b: number; n: number }[]>`SELECT FLOOR(EXTRACT(EPOCH FROM ("createdAt" - ${since}::timestamp)) / ${bucketSec})::int AS b, COUNT(*)::int AS n FROM "User" WHERE "createdAt" >= ${since} AND "createdAt" < ${until} AND role <> 'ADMIN' GROUP BY b ORDER BY b`,
   ]);
 
-  // Merge the two daily series into one array of {date, pageviews, visitors, signups}.
-  const byDay = new Map<string, { date: string; pageviews: number; visitors: number; signups: number }>();
-  for (let i = 0; i < days; i++) {
-    const d = new Date(since.getTime() + i * 86_400_000);
-    const key = d.toISOString().slice(0, 10);
-    byDay.set(key, { date: key, pageviews: 0, visitors: 0, signups: 0 });
-  }
-  for (const r of dailyTraffic) {
-    const key = new Date(r.d).toISOString().slice(0, 10);
-    const row = byDay.get(key);
+  const series = trafficBuckets(period);
+  for (const r of bucketTraffic) {
+    const row = series[Number(r.b)];
     if (row) { row.pageviews = Number(r.pv); row.visitors = Number(r.vis); }
   }
-  for (const r of dailySignups) {
-    const key = new Date(r.d).toISOString().slice(0, 10);
-    const row = byDay.get(key);
+  for (const r of bucketSignups) {
+    const row = series[Number(r.b)];
     if (row) row.signups = Number(r.n);
   }
 
   res.json({
     days,
+    from: since,
+    to: until,
+    hourly: period.hourly,
     totals: {
       visitors: visitorsRow[0]?.n ?? 0,
       pageviews,
@@ -317,7 +318,7 @@ adminRouter.get("/analytics", async (req, res) => {
       signups: signupsCount,
       totalUsers,
     },
-    series: Array.from(byDay.values()),
+    series,
     topPages: topPages.map((p) => ({ path: p.path, count: p._count._all })),
     topClicks: topClicks.map((c) => ({ label: c.label, count: c._count._all })),
     referrers: referrers.map((r) => ({ ref: r.ref, count: r._count._all })),

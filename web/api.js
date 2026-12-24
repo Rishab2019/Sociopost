@@ -119,7 +119,12 @@ const API = (() => {
     adminGenCodes: (b) => req("POST", "/admin/codes/generate", b, false),
     adminRevokeCode: (id) => req("POST", `/admin/codes/${id}/revoke`, {}, false),
     adminEnquiries: () => req("GET", "/admin/enquiries", null, false),
-    adminAnalytics: (days) => req("GET", `/admin/analytics?days=${days||14}`, null, false),
+    // range: a number of days, or { days }, { hours } or { from, to } (ISO times)
+    adminAnalytics: (range) => {
+      const r = typeof range === "object" && range ? range : { days: range || 14 };
+      const q = Object.keys(r).filter((k) => r[k] != null).map((k) => `${k}=${encodeURIComponent(r[k])}`).join("&");
+      return req("GET", `/admin/analytics?${q}`, null, false);
+    },
     adminFunnel: (days) => req("GET", `/admin/analytics/funnel?days=${days||30}`, null, false),
     adminEngagement: () => req("GET", "/admin/analytics/engagement", null, false),
     adminPeople: (q) => req("GET", `/admin/analytics/people${q ? "?q=" + encodeURIComponent(q) : ""}`, null, false),
