@@ -15,6 +15,7 @@ import { logger } from "../../lib/logger";
 import * as rzp from "../../lib/razorpay";
 import * as userAnalytics from "./userAnalytics";
 import { trafficBuckets, trafficPeriod } from "./userAnalyticsMath";
+import { indexNowKey, lastIndexNow } from "../../lib/indexnow";
 
 export const adminRouter = Router();
 adminRouter.use(authGuard, adminGuard);
@@ -338,7 +339,17 @@ adminRouter.get("/articles", async (_req, res) => {
     topics: content.topicsCatalog(),
     autowrite: content.autowriteEnabled(),
     aiReady: !!process.env.ANTHROPIC_API_KEY,
+    indexNow: { ready: !!indexNowKey(process.env.INDEXNOW_KEY), last: lastIndexNow() },
   });
+});
+
+// Send every public page to Bing and the other IndexNow engines now.
+adminRouter.post("/indexnow/send-all", async (_req, res) => {
+  if (!indexNowKey(process.env.INDEXNOW_KEY)) return res.status(400).json({ error: "Add INDEXNOW_KEY in Render first." });
+  const { sendAllPages } = await import("../content/indexnowSync");
+  const r = await sendAllPages({ onlyIfChanged: false });
+  if (!r.ok) return res.status(502).json({ error: r.error || "IndexNow didn't accept the pages.", ...r });
+  res.json(r);
 });
 
 const articleEdit = z.object({

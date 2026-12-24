@@ -137,5 +137,6 @@ const API = (() => {
     adminArticleUpdate: (id, data) => req("PATCH", `/admin/articles/${id}`, data, false),
     adminArticleCreate: (data) => req("POST", "/admin/articles", data, false),
     adminArticleGenerate: (data) => req("POST", "/admin/articles/generate", data, false),
+    adminIndexNowSendAll: () => req("POST", "/admin/indexnow/send-all", {}, false),
   };
 })();
