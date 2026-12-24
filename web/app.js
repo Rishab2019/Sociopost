@@ -1365,7 +1365,13 @@ async function renderAdminDupes(){ const box=document.getElementById('adm_dupes'
 async function admSupportHandled(id,handled){ await guard(async()=>{ await API.adminSupportHandled(id,handled); }); renderAdminSupport(document.getElementById('adm_body')); }
 window.admSupportHandled=admSupportHandled;
 state.admTrafficDays = state.admTrafficDays || 14;
-async function admSetDays(d){ state.admTrafficDays=Number(d)||14; renderAdminTraffic(document.getElementById('adm_body')); }
+async function admSetDays(d){ state.admTrafficDays=d==='24h'?'24h':(Number(d)||14); state.admTrafficDay=null; renderAdminTraffic(document.getElementById('adm_body')); }
+// One calendar day in the admin's own time zone (YYYY-MM-DD), shown hour by hour.
+function admDayRange(day){ const [y,m,d]=String(day).split('-').map(Number); const from=new Date(y,m-1,d); const to=new Date(y,m-1,d+1); return {from:from.toISOString(),to:to.toISOString()}; }
+function admLocalDay(dt){ const x=dt||new Date(); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; }
+function admSetDay(v){ if(!v)return; if(v>admLocalDay())v=admLocalDay(); state.admTrafficDay=v; renderAdminTraffic(document.getElementById('adm_body')); }
+function admShiftDay(n){ const [y,m,d]=String(state.admTrafficDay||admLocalDay()).split('-').map(Number); admSetDay(admLocalDay(new Date(y,m-1,d+n))); }
+window.admSetDay=admSetDay; window.admShiftDay=admShiftDay; window.admSetDays=admSetDays;
 state.admAn = state.admAn || 'overview';
 function admAnNav(){ return `<div class="flex ac gap2 mb3 wrap-f">${[['overview','chart','Traffic'],['people','users','People'],['funnel','target','Funnel'],['returning','refresh','Active & returning']].map(([k,i,l])=>`<button class="btn btn-sm ${state.admAn===k?'btn-primary':'btn-secondary'}" onclick="admAnGo('${k}')">${ic(i,'ico-sm')} ${l}</button>`).join('')}<span class="txs muted3" style="margin-left:auto">Admins are never tracked or counted.</span></div>`; }
 function admAnGo(k){ state.admAn=k; state.admPerson=null; renderAdminTraffic(document.getElementById('adm_body')); }
@@ -1375,18 +1381,25 @@ async function renderAdminTraffic(box){ if(!box)return;
   if(state.admAn==='funnel') return renderAdminFunnel(box);
   if(state.admAn==='returning') return renderAdminReturning(box);
   box.innerHTML=admAnNav()+comingSoon('chart','Loading analytics…','');
-  const a=await API.adminAnalytics(state.admTrafficDays).catch(()=>null);
+  const range=state.admTrafficDay?admDayRange(state.admTrafficDay):state.admTrafficDays==='24h'?{hours:24}:{days:state.admTrafficDays};
+  const a=await API.adminAnalytics(range).catch(()=>null);
   if(!a){ box.innerHTML=admAnNav()+comingSoon('chart','No analytics yet','Visitor and click data will appear here once there is traffic.'); return; }
   const t=a.totals||{}; const series=a.series||[];
   const maxPv=Math.max(1,...series.map(s=>s.pageviews));
-  const bars=series.map(s=>{const h=Math.round((s.pageviews/maxPv)*100);const day=new Date(s.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});return `<div class="abar" title="${day}: ${s.pageviews} views · ${s.visitors} visitors · ${s.signups} signups"><div class="abar-fill" style="height:${h}%"></div></div>`;}).join('');
+  const hourly=!!a.hourly;
+  const when=d=>hourly?new Date(d).toLocaleString(undefined,state.admTrafficDay?{hour:'numeric',minute:'2-digit'}:{weekday:'short',hour:'numeric',minute:'2-digit'}):new Date(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const bars=series.map(s=>{const h=Math.round((s.pageviews/maxPv)*100);return `<div class="abar" title="${when(s.date)}: ${s.pageviews} views · ${s.visitors} visitors · ${s.signups} signups"><div class="abar-fill" style="height:${h}%"></div></div>`;}).join('');
+  const axis=hourly?`<div style="display:flex;gap:3px;margin-top:4px">${series.map((s,i)=>`<div class="txs muted3" style="flex:1;text-align:center;white-space:nowrap;overflow:visible">${i%3===0?new Date(s.date).toLocaleTimeString(undefined,{hour:'numeric'}):''}</div>`).join('')}</div>`:'';
+  const dayName=state.admTrafficDay?new Date(admDayRange(state.admTrafficDay).from).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}):'';
+  const chartTitle=state.admTrafficDay?`Pageviews by hour · ${dayName}`:hourly?'Pageviews by hour · last 24 hours':`Pageviews · last ${a.days} days`;
   const tiles=[['eye','Visitors',t.visitors],['chart','Pageviews',t.pageviews],['cursor','Clicks',t.clicks],['users','Signups',t.signups],['layers','Total users',t.totalUsers]];
   const list=(title,icon,rows,keyName)=>`<div class="card"><div class="section-row">${ic(icon,'ico-sm')}<span class="card-title">${title}</span></div>${rows&&rows.length?`<div class="tw"><table><tbody>${rows.map(r=>`<tr><td class="tsm" style="max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(r[keyName]||'—'))}</td><td class="txs muted mono" style="text-align:right">${r.count}</td></tr>`).join('')}</tbody></table></div>`:`<div class="txs muted3" style="padding:6px 0">No data yet.</div>`}</div>`;
   const signups=a.recentSignups||[];
   box.innerHTML=admAnNav()+`
-    <div class="flex ac gap2 mb3" style="justify-content:flex-end">${[7,14,30,90].map(d=>`<button class="btn btn-sm ${state.admTrafficDays===d?'btn-primary':'btn-secondary'}" onclick="admSetDays(${d})">${d}d</button>`).join('')}</div>
+    <div class="flex ac gap2 mb3 wrap-f" style="justify-content:flex-end">${[['24h','24 hours'],[7,'7d'],[14,'14d'],[30,'30d'],[90,'90d']].map(([d,l])=>`<button class="btn btn-sm ${!state.admTrafficDay&&state.admTrafficDays===d?'btn-primary':'btn-secondary'}" onclick="admSetDays('${d}')">${l}</button>`).join('')}
+      <span class="flex ac gap2" style="margin-left:6px">${state.admTrafficDay?`<button class="btn btn-sm btn-secondary" aria-label="Day before" onclick="admShiftDay(-1)">‹</button>`:''}<label class="txs muted" for="adm_day">One day</label><input id="adm_day" type="date" style="width:auto" max="${admLocalDay()}" value="${state.admTrafficDay||''}" onchange="admSetDay(this.value)">${state.admTrafficDay&&state.admTrafficDay<admLocalDay()?`<button class="btn btn-sm btn-secondary" aria-label="Day after" onclick="admShiftDay(1)">›</button>`:''}</span></div>
     <div class="stat-row">${tiles.map(([i,l,n])=>`<div class="stat"><div class="stat-top">${ic(i,'ico-sm')}<span class="stat-label">${l}</span></div><div class="stat-val">${fmt(n||0)}</div></div>`).join('')}</div>
-    <div class="card mb3"><div class="section-row">${ic('chart','ico-sm')}<span class="card-title">Pageviews · last ${a.days} days</span></div><div class="achart">${bars}</div></div>
+    <div class="card mb3"><div class="section-row">${ic('chart','ico-sm')}<span class="card-title">${chartTitle}</span></div><div class="achart">${bars}</div>${axis}</div>
     <div class="g-auto mb3" style="align-items:start">${list('Top pages','eye',a.topPages,'path')}${list('Most clicked','cursor',a.topClicks,'label')}${list('Referrers','target',a.referrers,'ref')}</div>
     <div class="card"><div class="section-row">${ic('users','ico-sm')}<span class="card-title">Recent signups</span><span class="badge b-gray" style="margin-left:auto">${signups.length}</span></div>
       <div class="tw"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Joined</th></tr></thead><tbody>${signups.length?signups.map(u=>`<tr style="cursor:pointer" onclick="admOpenPerson('${esc(u.id)}')" title="See what this person did"><td><div class="flex ac gap3"><span class="avatar avatar-sm">${esc((u.email||'?')[0]).toUpperCase()}</span><span class="tsm fsb">${esc(u.email)}</span></div></td><td class="tsm">${esc(u.name||'—')}</td><td>${String(u.role||'').toLowerCase()==='admin'?'<span class="badge b-accent"><span class="dot"></span>admin</span>':'<span class="badge b-gray"><span class="dot"></span>user</span>'}</td><td class="txs muted mono">${new Date(u.createdAt).toLocaleDateString()}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">No signups in this period.</td></tr>`}</tbody></table></div>

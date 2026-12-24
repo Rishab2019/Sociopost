@@ -138,3 +138,52 @@ export function dailyActive(activity: { userId: string; at: Date }[], now: Date,
   }
   return [...out.entries()].map(([date, set]) => ({ date, users: set.size }));
 }
+
+export interface TrafficPeriod {
+  from: Date;
+  to: Date;
+  /** Bucket size for the chart: an hour for a day or less of data, else a day. */
+  bucketMs: number;
+  hourly: boolean;
+  /** Whole days covered (at least 1), for the old `days` field. */
+  days: number;
+}
+
+/**
+ * The period the admin's traffic view covers: `from`/`to` (ISO times, e.g. one
+ * day in the admin's own time zone), `hours` (e.g. the last 24 hours) or `days`.
+ * Spans are kept between 1 hour and 92 days.
+ */
+export function trafficPeriod(q: { from?: unknown; to?: unknown; hours?: unknown; days?: unknown }, now = new Date()): TrafficPeriod {
+  const HOUR = 3_600_000;
+  const MAX = 92 * DAY;
+  let from: Date;
+  let to: Date;
+  const f = typeof q.from === "string" ? new Date(q.from) : null;
+  if (f && !isNaN(f.getTime())) {
+    const t = typeof q.to === "string" ? new Date(q.to) : null;
+    from = f;
+    to = t && !isNaN(t.getTime()) && t.getTime() > f.getTime() ? t : new Date(f.getTime() + DAY);
+  } else if (Number(q.hours) > 0) {
+    const h = Math.min(24 * 92, Math.max(1, Math.round(Number(q.hours))));
+    to = now;
+    from = new Date(now.getTime() - h * HOUR);
+  } else {
+    const d = Math.min(90, Math.max(1, Number(q.days) || 14));
+    to = now;
+    from = new Date(now.getTime() - d * DAY);
+  }
+  if (to.getTime() - from.getTime() > MAX) from = new Date(to.getTime() - MAX);
+  if (to.getTime() - from.getTime() < HOUR) to = new Date(from.getTime() + HOUR);
+  const span = to.getTime() - from.getTime();
+  const hourly = span <= 2 * DAY;
+  return { from, to, hourly, bucketMs: hourly ? HOUR : DAY, days: Math.max(1, Math.round(span / DAY)) };
+}
+
+/** Empty chart buckets from `from` to `to`, each labelled by its start time (ISO). */
+export function trafficBuckets(p: TrafficPeriod): { date: string; pageviews: number; visitors: number; signups: number }[] {
+  const out: { date: string; pageviews: number; visitors: number; signups: number }[] = [];
+  const n = Math.ceil((p.to.getTime() - p.from.getTime()) / p.bucketMs);
+  for (let i = 0; i < n; i++) out.push({ date: new Date(p.from.getTime() + i * p.bucketMs).toISOString(), pageviews: 0, visitors: 0, signups: 0 });
+  return out;
+}
