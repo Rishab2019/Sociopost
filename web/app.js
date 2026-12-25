@@ -762,15 +762,40 @@ async function executePostInner(action, iso){
       await API.updatePost(editId, {sharedText:state.composeText||'', destinations:dests});
       toast('Draft updated','Your changes are saved.','success');
     } else {
+      const nAcc=state.composeAccounts.length;
       await API.createPost({sharedText:state.composeText||'', action, destinations:dests});
       // Editing a draft then scheduling/publishing: remove the original draft.
       if(editId) try{ await API.deletePost(editId); }catch(e){}
-      toast(action==='publish'?'Publishing':action==='schedule'?'Scheduled':'Draft saved', action==='publish'?'Sent to your networks.':action==='draft'&&draftDays()?`Kept for ${draftDays()} days on your plan.`:'', 'success');
+      if(action==='publish'||action==='schedule'){
+        // Success popup shown after navigate (below). Status still polls to published/failed.
+        state.successKind=action; state.successCount=nAcc;
+        state.successWhen=(action==='schedule'&&iso)?new Date(iso).toLocaleString():'';
+      } else {
+        toast('Draft saved', draftDays()?`Kept for ${draftDays()} days on your plan.`:'', 'success');
+      }
     }
     state.editingId=null; state.composeText=''; state.variants={}; state.composeMedia=[]; state.composeTarget='all';
     state.posts=(await API.posts()).map(mapPost); state.credits=await API.aiCredits();
     if(editId&&action==='draft')state.scheduledTab='drafts';
-    navigate('scheduled'); pollPosts(); }); }
+    navigate('scheduled'); pollPosts();
+    if(action==='publish'||action==='schedule'){ state.modal='success'; renderModal(); } }); }
+function SuccessModal(){
+  const sched=state.successKind==='schedule';
+  const n=state.successCount||0;
+  const icon = sched
+    ? '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>'
+    : '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  const title = sched ? 'Scheduled successfully' : 'Post sent';
+  const sub = sched
+    ? `Your post will go out on <b>${esc(state.successWhen||'the time you picked')}</b>.`
+    : `Publishing to your ${n} account${n===1?'':'s'} now — we’ll show each one’s status in your queue.`;
+  return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" style="max-width:420px;text-align:center">
+    <div style="width:74px;height:74px;border-radius:50%;background:var(--pos-wash);color:var(--pos);display:flex;align-items:center;justify-content:center;margin:8px auto 16px">${icon}</div>
+    <div class="card-title" style="font-size:22px">${title} ${sched?'✅':'🎉'}</div>
+    <div class="txs muted3" style="margin:9px 0 22px;line-height:1.55">${sub}</div>
+    <div class="flex gap2" style="justify-content:center"><button class="btn btn-secondary" onclick="closeModal();navigate('compose')">New post</button><button class="btn btn-primary" onclick="closeModal();navigate('scheduled')">View queue</button></div>
+  </div></div>`;
+}
 function ReviewModal(){ const action=state.reviewAction; const accs=state.composeAccounts.map(id=>accById(id)).filter(Boolean);
   const custom=state.composeAccounts.filter(id=>state.variants[id]!=null).length;
   const whenLabel = action==='schedule' && state.reviewSched ? new Date(state.reviewSched).toLocaleString() : 'Immediately';
@@ -1484,7 +1509,7 @@ async function doRevokeCode(id){ if(!confirm('Revoke this code? Anyone who redee
 // ---------- modals ----------
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&state.modal) closeModal(); });
 function closeModal(){ state.modal=null; const m=document.getElementById('modal-root'); if(m)m.remove(); }
-function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='pick'?PickModal():state.modal==='upgrade'?UpgradeModal():state.modal==='review'?ReviewModal():state.modal==='redeem'?RedeemModal():state.modal==='auto'?AutoModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
+function renderModal(){ const ex=document.getElementById('modal-root'); if(ex)ex.remove(); if(!state.modal)return; const d=document.createElement('div'); d.id='modal-root'; d.innerHTML=state.modal==='connect'?ConnectModal():state.modal==='pick'?PickModal():state.modal==='upgrade'?UpgradeModal():state.modal==='review'?ReviewModal():state.modal==='redeem'?RedeemModal():state.modal==='auto'?AutoModal():state.modal==='success'?SuccessModal():''; document.body.appendChild(d); if(state.modal==='connect')renderConnectFields(); }
 function ConnectModal(){ const ready=state.platforms.filter(p=>connectKind(p.key)==='manual'&&CONNECT_SPECS[p.key]); return `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
   <div class="mh"><span class="mt">Connect a network</span><button class="iconbtn" aria-label="Close" onclick="closeModal()">${ic('x')}</button></div>
   <div class="mb">
