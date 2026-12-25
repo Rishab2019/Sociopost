@@ -179,6 +179,8 @@ for (const page of LEGAL_PAGES) {
 // A plain address for the pricing section (payment providers ask for a pricing page).
 app.get("/pricing", (_req, res) => res.redirect(302, "/#pricing"));
 app.get("/app", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "index.html")); });
+// Shareable 60-second product demo (used in outreach replies). Video served from web/demo.mp4.
+app.get("/demo", (_req, res) => { res.setHeader("Cache-Control", HTML_NO_CACHE); res.sendFile(path.join(webDir, "demo.html")); });
 // Password-reset emails sent before the reset screen moved into the app linked to
 // /reset?token=...; send those to the app's reset screen.
 app.get("/reset", (req, res) => {
