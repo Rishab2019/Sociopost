@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { env } from "../../config/env";
 import { verifyToken } from "../../lib/auth";
+import geoip from "fast-geoip";
 
 // Public, unauthenticated analytics collection. Mounted BEFORE the global API
 // limiter with its own lenient limiter (pageviews/clicks are higher-volume than
@@ -117,6 +118,9 @@ trackRouter.post("/", async (req, res) => {
 
   const ipRaw = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim() || req.ip || "";
   const ipHash = ipRaw ? hashIp(ipRaw) : undefined;
+  // Country is derived from the IP here and only the 2-letter code is kept; the
+  // raw IP is never stored (it's immediately discarded after hashing + lookup).
+  const country = ipRaw ? ((await geoip.lookup(ipRaw))?.country || undefined) : undefined;
   const ua = (req.headers["user-agent"] as string | undefined)?.slice(0, 300);
 
   const rows = events.map((e) => ({
@@ -130,6 +134,7 @@ trackRouter.post("/", async (req, res) => {
     email: e.type === "signup" ? e.email : undefined,
     ua,
     ipHash,
+    country,
   }));
 
   try {
