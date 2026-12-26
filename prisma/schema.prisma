@@ -726,12 +726,14 @@ model AnalyticsEvent {
   email     String? // only for signup events
   ua        String? // user agent (truncated)
   ipHash    String? // salted hash of IP — never the raw address
+  country   String? // ISO 3166-1 alpha-2 country code, derived from IP at ingestion (raw IP never stored)
   createdAt DateTime @default(now())
 
   @@index([type, createdAt])
   @@index([createdAt])
   @@index([sessionId])
   @@index([path])
+  @@index([type, country])
 }
 
 // After an OAuth sign-in that gives access to several destinations (Facebook Pages,

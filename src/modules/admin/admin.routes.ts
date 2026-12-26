@@ -274,6 +274,7 @@ adminRouter.get("/analytics", async (req, res) => {
     topPages,
     topClicks,
     referrers,
+    countries,
     bucketTraffic,
     bucketSignups,
   ] = await Promise.all([
@@ -291,6 +292,7 @@ adminRouter.get("/analytics", async (req, res) => {
     prisma.analyticsEvent.groupBy({ by: ["path"], where: { type: "pageview", createdAt: inPeriod, path: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { path: "desc" } }, take: 10 }),
     prisma.analyticsEvent.groupBy({ by: ["label"], where: { type: "click", createdAt: inPeriod, label: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { label: "desc" } }, take: 10 }),
     prisma.analyticsEvent.groupBy({ by: ["ref"], where: { type: "pageview", createdAt: inPeriod, ref: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { ref: "desc" } }, take: 8 }),
+    prisma.analyticsEvent.groupBy({ by: ["country"], where: { type: "pageview", createdAt: inPeriod, country: { not: null }, ...notAdmin }, _count: { _all: true }, orderBy: { _count: { country: "desc" } }, take: 10 }),
     // Chart buckets (hours or days) counted from the start of the period, so a day
     // in the admin's own time zone lines up with its hours.
     prisma.$queryRaw<{ b: number; pv: number; vis: number }[]>`SELECT FLOOR(EXTRACT(EPOCH FROM ("createdAt" - ${since}::timestamp)) / ${bucketSec})::int AS b, COUNT(*) FILTER (WHERE type = 'pageview')::int AS pv, COUNT(DISTINCT "sessionId")::int AS vis FROM "AnalyticsEvent" WHERE "createdAt" >= ${since} AND "createdAt" < ${until} AND ("sessionId" IS NULL OR NOT ("sessionId" = ANY(${adminSessions}::text[]))) AND ("userId" IS NULL OR NOT ("userId" = ANY(${adminIds}::text[]))) GROUP BY b ORDER BY b`,
@@ -323,6 +325,7 @@ adminRouter.get("/analytics", async (req, res) => {
     topPages: topPages.map((p) => ({ path: p.path, count: p._count._all })),
     topClicks: topClicks.map((c) => ({ label: c.label, count: c._count._all })),
     referrers: referrers.map((r) => ({ ref: r.ref, count: r._count._all })),
+    countries: countries.map((c) => ({ country: c.country, count: c._count._all })),
     recentSignups,
   });
 });
