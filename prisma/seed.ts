@@ -137,18 +137,32 @@ async function main() {
   // Google billing shows (about 19 rupees an image, advanced taken as twice that).
   // Business gets 200 cheap images and no advanced ones, the split that keeps it at 50%.
   const plans = [
-    plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 2, units: 2, perPost: 1, order: 0 }),
-    plan({ key: "solo", name: "Solo", price: 500, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 6, adv: 0, gb: 4, chars: 2400, media: 50, posts: 30, units: 30 * MAX_ACC, perPost: 1, order: 1 }),
-    plan({ key: "starter", name: "Starter", price: 900, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 12, adv: 0, gb: 10, chars: 2700, media: 200, posts: 100, units: 100 * MAX_ACC, perPost: 5, order: 2 }),
-    plan({ key: "creator", name: "Creator", price: 1900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 25, adv: 0, gb: 20, chars: 3000, media: 500, posts: 400, units: 400 * MAX_ACC, perPost: 10, order: 3 }),
-    plan({ key: "growth", name: "Growth", price: 3900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 40, adv: 6, gb: 40, chars: 5000, media: 2000, posts: 1200, units: 1200 * MAX_ACC, perPost: 15, order: 4 }),
-    plan({ key: "agency", name: "Agency", price: 7900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 80, adv: 13, gb: 80, chars: 10000, media: 5000, posts: 3000, units: 3000 * MAX_ACC, perPost: 20, order: 5 }),
+    plan({ key: "free", name: "Free", price: 0, acc: 1, ws: 1, users: 1, ai: 0, prem: 0, eco: 0, adv: 0, gb: 0, chars: 1800, media: 0, posts: 2, units: 2, perPost: 2, order: 0 }),
+    plan({ key: "solo", name: "Solo", price: 700, acc: 20, ws: 1, users: 1, ai: 150, prem: 0, eco: 6, adv: 0, gb: 4, chars: 2400, media: 50, posts: 30, units: 30 * MAX_ACC, perPost: 5, order: 1 }),
+    plan({ key: "starter", name: "Starter", price: 1200, acc: 20, ws: 2, users: 1, ai: 250, prem: 0, eco: 12, adv: 0, gb: 10, chars: 2700, media: 200, posts: 100, units: 100 * MAX_ACC, perPost: 10, order: 2 }),
+    plan({ key: "creator", name: "Creator", price: 2900, acc: 20, ws: 5, users: 2, ai: 750, prem: 0, eco: 25, adv: 0, gb: 20, chars: 3000, media: 500, posts: 400, units: 400 * MAX_ACC, perPost: 15, order: 3 }),
+    plan({ key: "growth", name: "Growth", price: 5900, acc: 20, ws: 10, users: 5, ai: 1500, prem: 0, tin: 3 * M, tout: 1 * M, eco: 40, adv: 6, gb: 40, chars: 5000, media: 2000, posts: 1200, units: 1200 * MAX_ACC, perPost: 20, order: 4 }),
+    plan({ key: "agency", name: "Agency", price: 11900, acc: 20, ws: 20, users: 10, ai: 3000, prem: 0, tin: 6 * M, tout: 2 * M, eco: 80, adv: 13, gb: 80, chars: 10000, media: 5000, posts: 3000, units: 3000 * MAX_ACC, perPost: 20, order: 5 }),
     // Business/Enterprise: custom-priced (contact sales), quoted from $199/mo. features.custom drives
     // the "Custom" label in the UI; these are the default limits a $199 deal starts from.
     { ...plan({ key: "enterprise", name: "Business", price: 0, acc: 20, ws: 1000, users: 1000, ai: 6000, prem: 1000, eco: 200, adv: 0, gb: 200, chars: 20000, media: 20000, posts: UNL_POSTS, units: UNL_UNITS, perPost: 20, order: 6, features: { custom: true, unlimitedPosting: true, fromPrice: 19900 } as any }), annualPrice: 0 },
   ];
   for (const p of plans) {
-    await db.plan.upsert({ where: { key: p.key }, update: p, create: p });
+    // Price is set only when a plan is first created. On later deploys we sync
+    // everything EXCEPT price/annualPrice, so a price changed in the admin panel is
+    // preserved and never silently reverts on the next deploy.
+    const { monthlyPrice, annualPrice, ...syncable } = p;
+    await db.plan.upsert({ where: { key: p.key }, update: syncable, create: p });
+  }
+  // One-time roll-out of the Dec 2026 price update: only move plans still sitting at
+  // the previous default price, so any price customised in the admin panel is left
+  // alone. Idempotent — a no-op once prices are at the new values.
+  const priceMoves: Array<[string, number, number]> = [
+    ["solo", 500, 700], ["starter", 900, 1200], ["creator", 1900, 2900],
+    ["growth", 3900, 5900], ["agency", 7900, 11900],
+  ];
+  for (const [key, oldP, newP] of priceMoves) {
+    await db.plan.updateMany({ where: { key, monthlyPrice: oldP }, data: { monthlyPrice: newP, annualPrice: newP * 10 } });
   }
   // Hidden $1-a-month plan for testing PayPal auto-renew with real money. Not
   // listed anywhere (active: false); bought only from /app?buy=test_dollar.
