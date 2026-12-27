@@ -127,19 +127,22 @@
   .scrollcue .bar{width:1px;height:32px;background:linear-gradient(var(--ink-3),transparent)}
   @keyframes scbob{50%{transform:translate(-50%,6px)}}
 
-  .film{position:relative;height:440vh;background:transparent;view-timeline-name:--film;view-timeline-axis:block;timeline-scope:--film}
-  /* Sticky pin keeps the stage IN FLOW, so the scroll-driven scrub resolves on
-     real mobile (a position:fixed stage stalls the timeline there). 100vh (stable,
-     large) avoids the dynamic-toolbar sizing gap. */
-  .stage{position:sticky;top:0;height:100vh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%);z-index:2}
-  .stage::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 50% 42%,rgba(60,90,255,.22),transparent 70%);pointer-events:none}
-  .fcap{position:absolute;top:10vh;left:0;right:0;padding:0 24px;z-index:6;min-height:30vh}
-  .fcap-line{position:absolute;left:0;right:0;top:0;padding:0 24px;text-align:center;opacity:0}
-  .fcap-line.show{opacity:1}
-  .fcap .step{font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;color:#8ea0ff;margin-bottom:12px}
-  .fcap h2{font-size:clamp(28px,4.4vw,56px);font-weight:600;color:#fff;letter-spacing:-.035em;line-height:1.03;max-width:18ch;margin:0 auto}
-  .field{position:absolute;inset:0;z-index:4}
-  .post{position:absolute;left:50%;top:50%;width:min(340px,82vw);background:rgba(255,255,255,.98);color:var(--ink);border-radius:16px;padding:16px 17px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06);will-change:transform,opacity;transform:translate(-50%,-50%) scale(.35);opacity:0;backface-visibility:hidden}
+  .film{position:relative;background:radial-gradient(130% 80% at 50% 0%,#152a7a 0%,#0a1030 42%,#07080c 100%);color:#fff}
+  .film .stage{max-width:1040px;margin:0 auto;padding:96px 24px 110px;position:relative}
+  .film-head{text-align:center;max-width:22ch;margin:0 auto}
+  .film-head .step{font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;color:#8ea0ff;margin-bottom:14px}
+  .film-head h2{font-size:clamp(30px,5vw,56px);font-weight:600;letter-spacing:-.035em;line-height:1.04;color:#fff}
+  .film-sub{font-size:clamp(15px,2vw,18px);color:#c3cbff;line-height:1.55;max-width:46ch;margin:18px auto 0}
+  .seed{width:min(460px,92%);margin:40px auto 0;background:rgba(255,255,255,.98);color:var(--ink);border-radius:18px;padding:22px;box-shadow:0 40px 80px -30px rgba(0,0,0,.6)}
+  .seed .lab{font-family:var(--mono);font-size:12px;color:var(--accent-ink);margin-bottom:9px;display:flex;align-items:center;gap:8px}
+  .seed .lab .sp{width:26px;height:26px;border-radius:7px;background:var(--ink);display:flex;align-items:center;justify-content:center}
+  .seed .lab .sp svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.1}
+  .seed .idea{font-size:18px;line-height:1.45;font-weight:450;color:#1b1d24}
+  .seed .cur{display:inline-block;width:2px;height:1.05em;background:var(--accent);vertical-align:-3px;margin-left:1px;animation:fblink 1.05s steps(1) infinite}
+  @keyframes fblink{50%{opacity:0}}
+  .arrow{text-align:center;color:#6b7ae0;font-size:26px;margin:22px 0 6px;line-height:1}
+  .field{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px auto 0;max-width:1000px}
+  .post{background:rgba(255,255,255,.98);color:var(--ink);border-radius:16px;padding:16px 17px;box-shadow:0 24px 50px -24px rgba(0,0,0,.5)}
   .post .top{display:flex;align-items:center;gap:11px;margin-bottom:10px}
   .post .fpl{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .post .fpl svg{width:58%;height:58%}
@@ -147,94 +150,40 @@
   .post .pmeta{font-size:11px;font-family:var(--mono);color:var(--ink-3)}
   .post .pbody{font-size:13.5px;line-height:1.5;color:#22242c;min-height:2.9em}
   .post .pfoot{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
-  .bwrap{display:inline-grid}
-  .bwrap>.fbadge{grid-area:1/1}
-  .fbadge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px}
-  .fbadge .dot{width:6px;height:6px;border-radius:50%}
-  .fb-draft{background:var(--accent-wash);color:var(--accent-ink)} .fb-draft .dot{background:var(--accent)}
-  .fb-sched{background:var(--pos-wash);color:var(--pos);opacity:0} .fb-sched .dot{background:var(--pos)}
-  .pmetric{font-size:11.5px;font-family:var(--mono);color:var(--ink-3);opacity:0;transition:opacity .4s}
+  .fbadge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--accent-wash);color:var(--accent-ink)}
+  .fbadge .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  .pmetric{font-size:11.5px;font-family:var(--mono);color:var(--ink-3)}
   .pmetric b{color:var(--ink);font-weight:600}
-  .post.show-metric .pmetric{opacity:1}
-  .seed{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,86vw);background:rgba(255,255,255,.98);color:var(--ink);border-radius:18px;padding:22px 22px 20px;box-shadow:0 40px 80px -24px rgba(0,0,0,.65);z-index:5;will-change:transform,opacity}
-  .seed .lab{font-family:var(--mono);font-size:12px;color:var(--accent-ink);margin-bottom:9px;display:flex;align-items:center;gap:8px}
-  .seed .lab .sp{width:26px;height:26px;border-radius:7px;background:var(--ink);display:flex;align-items:center;justify-content:center}
-  .seed .lab .sp svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.1}
-  .seed .idea{font-size:19px;line-height:1.45;font-weight:450;color:#1b1d24}
-  .seed .cur{display:inline-block;width:2px;height:1.05em;background:var(--accent);vertical-align:-3px;margin-left:1px;animation:fblink 1.05s steps(1) infinite}
-  @keyframes fblink{50%{opacity:0}}
-  .frail{position:absolute;left:0;right:0;bottom:16vh;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);opacity:0;transition:opacity .5s;z-index:3}
-  .frail .tk{position:absolute;top:-4px;width:1px;height:9px;background:rgba(255,255,255,.35)}
-  .frail .lb{position:absolute;top:10px;font-size:10.5px;font-family:var(--mono);color:#9fb0ff;transform:translateX(-50%)}
-  .film.sched .frail{opacity:1}
-  .fprog{position:fixed;left:0;top:0;height:3px;background:var(--accent);width:0;z-index:60;box-shadow:0 0 12px rgba(31,69,255,.7)}
-  .fclose{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px;z-index:7;opacity:0;pointer-events:none;transition:opacity .5s}
-  .fclose.on{opacity:1;pointer-events:auto}
-  .fclose h2{font-size:clamp(34px,5.4vw,66px);color:#fff;font-weight:600;letter-spacing:-.04em;line-height:1.02}
-  .fclose p{color:#c3cbff;font-size:clamp(15px,2vw,19px);margin:18px 0 28px;max-width:34ch;line-height:1.5}
-  .cbox{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:min(440px,90vw)}
+  .fclose{text-align:center;margin:62px auto 0;max-width:42ch}
+  .sched-note{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12.5px;color:#8ea0ff;margin-bottom:22px}
+  .sched-note .dot{width:7px;height:7px;border-radius:50%;background:var(--pos);box-shadow:0 0 0 4px rgba(25,183,132,.16)}
+  .fclose h2{font-size:clamp(32px,5vw,58px);color:#fff;font-weight:600;letter-spacing:-.04em;line-height:1.03}
+  .fclose p{color:#c3cbff;font-size:clamp(15px,2vw,18px);margin:16px auto 26px;line-height:1.55}
+  .cbox{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:min(440px,100%);margin:0 auto}
   .cbox input{flex:1;min-width:200px;padding:14px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-family:inherit;font-size:15px;outline:none}
   .cbox input::placeholder{color:#8ea0ff}
-  .cbox input:focus{border-color:rgba(255,255,255,.5);box-shadow:none}
+  .cbox input:focus{border-color:rgba(255,255,255,.5)}
   .cbox button{padding:14px 22px;border-radius:12px;background:#fff;color:var(--ink);font-weight:650;font-size:15px;border:none;cursor:pointer;font-family:inherit}
   .cfine{color:#8ea0ff;font-size:12.5px;margin-top:14px;font-family:var(--mono)}
-  /* nav turns to light-on-dark while the film is behind it */
   .pubnav.nav-dark{background:color-mix(in srgb,#0a1030 74%,transparent);border-bottom-color:rgba(255,255,255,.08)}
   .pubnav.nav-dark .pubnav-links a:not(.btn){color:#c3cbff}
   .pubnav.nav-dark .pubnav-links a:not(.btn):hover{color:#fff}
   .pubnav.nav-dark .logo-word,.pubnav.nav-dark .logo-mark{color:#fff}
-  /* === native scroll-driven scrub (compositor; smooth on mobile) === */
+  /* scroll-driven reveal: each block rises in as it enters — compositor-run, smooth on mobile, no pin */
+  .reveal,.field>.post{opacity:1}
   @supports (animation-timeline: view()){
-    #fprog,.seed,.fcap-line,.post,.bwrap .fb-draft,.bwrap .fb-sched,.pmetric,.frail,.field,.fclose{
-      animation-timeline:--film;animation-range:contain 0% contain 100%;animation-fill-mode:both;animation-timing-function:linear}
-    #fprog{animation-name:fprogK}
-    .seed{animation-name:seedK}
-    .fcap-line.c1{animation-name:capK1}.fcap-line.c2{animation-name:capK2}
-    .fcap-line.c3{animation-name:capK3}.fcap-line.c4{animation-name:capK4}
-    .bwrap .fb-draft{animation-name:badgeDraftK}
-    .bwrap .fb-sched{animation-name:badgeSchedK}
-    .pmetric{animation-name:metricK}
-    .frail{animation-name:railK}
-    .field{animation-name:fieldK}
-    .fclose{animation-name:closeK;pointer-events:auto}
-    /* .post animation-name (per-card target) is injected by JS */
+    .reveal,.field>.post{opacity:0;transform:translateY(26px);animation:revIn linear both;animation-timeline:view();animation-range:entry 0% cover 34%}
   }
-  @keyframes fprogK{from{width:0}to{width:100%}}
-  @keyframes seedK{0%,12%{opacity:1;transform:translate(-50%,-50%) scale(1)}22%,100%{opacity:0;transform:translate(-50%,-50%) scale(.9)}}
-  @keyframes capK1{0%,13%{opacity:1;transform:translateY(0)}17%,100%{opacity:0;transform:translateY(-6px)}}
-  @keyframes capK2{0%,15%{opacity:0;transform:translateY(6px)}20%,44%{opacity:1;transform:translateY(0)}49%,100%{opacity:0;transform:translateY(-6px)}}
-  @keyframes capK3{0%,48%{opacity:0;transform:translateY(6px)}53%,64%{opacity:1;transform:translateY(0)}69%,100%{opacity:0;transform:translateY(-6px)}}
-  @keyframes capK4{0%,68%{opacity:0;transform:translateY(6px)}73%,82%{opacity:1;transform:translateY(0)}86%,100%{opacity:0;transform:translateY(-6px)}}
-  @keyframes badgeDraftK{0%,50%{opacity:1}55%,100%{opacity:0}}
-  @keyframes badgeSchedK{0%,50%{opacity:0}56%,100%{opacity:1}}
-  @keyframes metricK{0%,70%{opacity:0}77%,100%{opacity:1}}
-  @keyframes railK{0%,48%{opacity:0}54%,82%{opacity:1}90%,100%{opacity:0}}
-  @keyframes fieldK{0%,84%{opacity:1;filter:blur(0)}95%,100%{opacity:0;filter:blur(6px)}}
-  @keyframes closeK{0%,84%{opacity:0;visibility:hidden}86%{opacity:0;visibility:visible}96%,100%{opacity:1;visibility:visible}}
-
-  /* smaller sizing on phones — the film still animates */
+  @keyframes revIn{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
   @media (max-width:760px){
-    .fcap{top:7vh}
-    .fcap h2{font-size:clamp(23px,6.4vw,32px)}
-    .fcap .step{font-size:11px;margin-bottom:8px}
+    .film .stage{padding:60px 18px 76px}
+    .field{grid-template-columns:repeat(2,1fr);gap:12px}
     .post{padding:12px 13px;border-radius:13px}
-    .post .pbody{font-size:12px;line-height:1.45;min-height:3.3em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .post .pbody{font-size:12px;line-height:1.45;min-height:3.2em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
     .post .nm{font-size:12px}.post .pmeta{font-size:10px}.post .fpl{width:30px;height:30px}
-    .post .pfoot{margin-top:9px}
-    .seed{width:min(360px,88vw);padding:18px}.seed .idea{font-size:16px}
-    .frail{bottom:11vh}.frail .lb{font-size:9px}
+    .seed .idea{font-size:16px}
   }
-  /* reduced motion / no-JS: static stacked layout */
-  .film.nomo{height:auto;background:#07080c}
-  .film.nomo .stage{position:static;height:auto;min-height:0;padding:64px 0;opacity:1;visibility:visible;pointer-events:auto}
-  .film.nomo .fcap{position:static;margin-bottom:24px}
-  .film.nomo .fcap .step,.film.nomo .fcap h2{opacity:1;transform:none}
-  .film.nomo .field{position:static;height:auto;max-width:460px;margin:0 auto}
-  .film.nomo .post{position:static;transform:none!important;opacity:1!important;filter:none!important;width:auto!important;margin:0 auto 14px}
-  .film.nomo .seed{position:static;transform:none;margin:0 auto 24px}
-  .film.nomo .frail,.film.nomo .fprog{display:none}
-  .film.nomo .fclose{position:static;opacity:1;pointer-events:auto;padding:48px 24px}
-  @media (prefers-reduced-motion:reduce){.scrollcue,.seed .cur{animation:none}}
+  @media (prefers-reduced-motion:reduce){.scrollcue,.seed .cur{animation:none}.reveal,.field>.post{opacity:1;transform:none;animation:none}}
 
   /* Platforms strip */
   .logos-strip{max-width:1180px;margin:0 auto;padding:20px 32px 56px}
@@ -347,7 +296,6 @@
   </div>
 </nav>
 
-<div class="fprog" id="fprog"></div>
 
 <section class="intro">
   <span class="kick" id="introKick"><span class="d"></span>Built for every network</span>
@@ -358,17 +306,19 @@
 
 <section class="film" id="film">
   <div class="stage">
-    <div class="fcap" id="fcap">
-      <div class="step" id="fcapStep">01 — Compose</div>
-      <h2 id="fcapTitle">It starts with one post.</h2>
+    <div class="film-head reveal">
+      <div class="step">How it works</div>
+      <h2>One idea, rewritten for every network.</h2>
+      <p class="film-sub">Write your post once. SocioPost adapts it to each network's length, tone and format — then schedules it and tracks how it does.</p>
     </div>
-    <div class="seed" id="seed">
+    <div class="seed reveal">
       <div class="lab"><span class="sp"><svg viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></span>Your idea</div>
       <div class="idea" id="fIdea"></div>
     </div>
+    <div class="arrow reveal" aria-hidden="true">↓</div>
     <div class="field" id="ffield"></div>
-    <div class="frail" id="frail"></div>
-    <div class="fclose" id="fclose">
+    <div class="fclose reveal" id="fclose">
+      <div class="sched-note"><span class="dot"></span>Scheduled to every account and tracked — automatically.</div>
       <h2>One post. Every platform.</h2>
       <p>That's the whole job — in the time it used to take to write a single caption.</p>
       <form class="cbox" id="fcloseForm">
@@ -960,106 +910,24 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   ];
   var idea="Our spring menu is here — three new bakes, every weekend.";
   var ffield=document.getElementById('ffield');
+  // Cards flow in a normal grid; each reveals on scroll via CSS (no pinning, so it
+  // works on every mobile browser). JS just builds them.
   ffield.innerHTML=NETS.map(function(n){
     return '<div class="post">'+
       '<div class="top"><span class="fpl" style="background:'+n.bg+'"><svg viewBox="0 0 24 24">'+n.svg+'</svg></span>'+
       '<div><div class="nm">'+n.nm+'</div><div class="pmeta">'+n.meta+'</div></div></div>'+
       '<div class="pbody">'+n.txt+'</div>'+
-      '<div class="pfoot"><span class="bwrap">'+
-        '<span class="fbadge fb-draft"><span class="dot"></span>Adapted</span>'+
-        '<span class="fbadge fb-sched"><span class="dot"></span>Scheduled</span></span>'+
+      '<div class="pfoot"><span class="fbadge"><span class="dot"></span>Adapted</span>'+
       '<span class="pmetric"><b>'+n.m+'</b></span></div></div>';
   }).join('');
-  var posts=[].slice.call(ffield.querySelectorAll('.post'));
   document.getElementById('fIdea').innerHTML=idea+'<span class="cur"></span>';
 
-  var seed=document.getElementById('seed'), fcap=document.getElementById('fcap'),
-      fclose=document.getElementById('fclose'), frail=document.getElementById('frail'),
-      fprog=document.getElementById('fprog'), nav=document.querySelector('.pubnav');
-  var days=['Mon','Tue','Wed','Thu','Fri','Sat'];
-  frail.innerHTML=days.map(function(d,i){var x=(i+0.5)/days.length*100;return '<span class="tk" style="left:'+x+'%"></span><span class="lb" style="left:'+x+'%">'+d+'</span>';}).join('');
-  var CAPS=[['01 — Compose','It starts with one post.'],['02 — Adapt','One idea, rewritten for every network.'],['03 — Schedule','Scheduled everywhere, in one click.'],['04 — Measure','Then you see how each one does.']];
-  fcap.innerHTML=CAPS.map(function(c,i){return '<div class="fcap-line c'+(i+1)+'"><div class="step">'+c[0]+'</div><h2>'+c[1]+'</h2></div>';}).join('');
-  var capLines=[].slice.call(fcap.querySelectorAll('.fcap-line'));
-
-  function clamp(v,a,b){return v<a?a:(v>b?b:v);}
-  function ease(t){return t<0?0:t>1?1:t*t*(3-2*t);}
-  function lerp(a,b,t){return a+(b-a)*t;}
-  function targets(){
-    var W=innerWidth,H=innerHeight,m=mob();
-    var cols=m?2:3;
-    var colW=m?Math.min(168,(W-46)/2):Math.min(300,W*0.3);
-    var gapX=m?12:Math.min(40,W*0.03);
-    var gapY=m?13:26;
-    var cardH=m?152:150;
-    var rows=Math.ceil(NETS.length/cols);
-    var totalW=cols*colW+(cols-1)*gapX,startX=-totalW/2+colW/2;
-    var totalH=rows*cardH+(rows-1)*gapY,startY=-totalH/2+cardH/2+(m?H*0.055:H*0.02);
-    return NETS.map(function(_,i){var c=i%cols,r=Math.floor(i/cols);return {x:startX+c*(colW+gapX),y:startY+r*(cardH+gapY),w:colW};});
-  }
-  var supa = !!(window.CSS && CSS.supports && (CSS.supports('animation-timeline: view()') || CSS.supports('animation-timeline','view()')));
-
-  // Nav flips light-on-dark while the film is centred in the viewport.
+  var nav=document.querySelector('.pubnav');
+  // Nav flips light-on-dark while the dark section fills the viewport.
   if(nav && 'IntersectionObserver' in window){
     new IntersectionObserver(function(es){ es.forEach(function(e){ nav.classList.toggle('nav-dark', e.isIntersecting); }); },{rootMargin:'-45% 0px -45% 0px'}).observe(film);
   }
 
-  if(reduce){
-    film.classList.add('nomo');
-    posts.forEach(function(el){ el.style.opacity='1'; el.style.transform='none'; el.classList.add('show-metric');
-      el.querySelector('.fb-draft').style.opacity='0'; el.querySelector('.fb-sched').style.opacity='1'; });
-    capLines.forEach(function(l,i){ l.classList.toggle('show',i===0); });
-    fclose.classList.add('on');
-    return;
-  }
-  // Pinning is handled natively by position:sticky on .stage — no JS needed, and
-  // the stage stays in flow so the scroll-driven scrub resolves on real mobile.
-  if(supa){
-    // Native scroll-driven scrub: JS only injects each card's target keyframes.
-    var kf=document.createElement('style'); document.head.appendChild(kf);
-    function injectKF(){
-      var T=targets(), css='';
-      T.forEach(function(tg,i){
-        var s=15+i*3, e=Math.min(47,s+18);
-        var tf='translate(calc(-50% + '+tg.x.toFixed(1)+'px),calc(-50% + '+tg.y.toFixed(1)+'px)) scale(1)';
-        css+='@keyframes cardK'+i+'{0%,'+s+'%{opacity:0;transform:translate(-50%,-50%) scale(.35)}'+e+'%{opacity:1;transform:'+tf+'}100%{opacity:1;transform:'+tf+'}}';
-      });
-      kf.textContent=css;
-      posts.forEach(function(el,i){ el.style.width=T[i].w+'px'; el.style.animationName='cardK'+i; });
-    }
-    injectKF();
-    addEventListener('resize',injectKF,{passive:true});
-  } else {
-    // Fallback (no scroll-driven support): JS scrub tied to scroll (desktop-safe).
-    var TG=targets();
-    function render(){
-      var r=film.getBoundingClientRect(),total=r.height-innerHeight;
-      var p=total>0?clamp(-r.top/total,0,1):0;
-      fprog.style.width=(p*100).toFixed(2)+'%';
-      var capIdx=p<0.16?0:p<0.48?1:p<0.68?2:3;
-      capLines.forEach(function(l,i){ l.classList.toggle('show', i===capIdx && p<0.84); });
-      var so=ease((p-0.10)/0.08);
-      seed.style.opacity=(1-so).toFixed(3); seed.style.transform='translate(-50%,-50%) scale('+(1-0.12*so).toFixed(3)+')';
-      var bStart=0.15,bEnd=0.45,span=bEnd-bStart;
-      posts.forEach(function(el,i){
-        var d=i/posts.length*0.5,t=ease((p-(bStart+d*span))/(span*0.7)),tg=TG[i];
-        var x=lerp(0,tg.x,t),y=lerp(0,tg.y,t),sc=lerp(0.35,1,t),op=ease((p-(bStart+d*span))/0.08);
-        el.style.width=tg.w+'px';el.style.opacity=op.toFixed(3);
-        el.style.transform='translate(calc(-50% + '+x.toFixed(1)+'px),calc(-50% + '+y.toFixed(1)+'px)) scale('+sc.toFixed(3)+')';
-        el.querySelector('.fb-draft').style.opacity=p>=0.5?'0':'1';
-        el.querySelector('.fb-sched').style.opacity=p>=0.5?'1':'0';
-        el.classList.toggle('show-metric',p>=0.70);
-      });
-      film.classList.toggle('sched',p>=0.50&&p<0.84);
-      var cl=ease((p-0.84)/0.1);
-      ffield.style.opacity=(1-cl).toFixed(3); ffield.style.filter=cl>0?'blur('+(cl*6).toFixed(1)+'px)':'none';
-      fclose.classList.toggle('on',cl>0);
-    }
-    var tk=false;
-    addEventListener('scroll',function(){ if(!tk){tk=true;requestAnimationFrame(function(){tk=false;render();});} },{passive:true});
-    addEventListener('resize',function(){TG=targets();render();},{passive:true});
-    render();
-  }
   // Close CTA: hand the email to the real waitlist (or signup when payments are live).
   var cf=document.getElementById('fcloseForm');
   if(cf) cf.addEventListener('submit',function(e){
