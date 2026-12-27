@@ -968,7 +968,6 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   }
   var TG=targets();
   function frame(){
-    ticking=false;
     var r=film.getBoundingClientRect(),total=r.height-innerHeight;
     var p=total>0?clamp(-r.top/total,0,1):0;
     fprog.style.width=(p*100).toFixed(2)+'%';
@@ -996,10 +995,17 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     if(cl>0){ fclose.classList.add('on'); fcap.classList.remove('on'); }
     else { fclose.classList.remove('on'); if(p>=0.82) setCap(3); }
   }
-  var ticking=false;
-  function onScroll(){ if(!ticking){ticking=true;requestAnimationFrame(frame);} }
-  addEventListener('scroll',onScroll,{passive:true});
-  addEventListener('resize',function(){TG=targets();onScroll();},{passive:true});
+  // Drive the film with a continuous rAF loop while it's on screen, so it tracks
+  // the finger frame-by-frame instead of waiting for throttled scroll events.
+  var running=false;
+  function loop(){ if(!running) return; frame(); requestAnimationFrame(loop); }
+  function start(){ if(!running){ running=true; requestAnimationFrame(loop); } }
+  function stop(){ running=false; frame(); }
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(es){ es.forEach(function(e){ e.isIntersecting?start():stop(); }); },{rootMargin:'120px 0px'}).observe(film);
+  } else { start(); }
+  addEventListener('scroll',start,{passive:true});
+  addEventListener('resize',function(){TG=targets();frame();},{passive:true});
   if(reduce){ film.classList.add('nomo'); posts.forEach(function(el){el.classList.add('show-metric');}); fcap.classList.add('on'); fclose.classList.add('on'); }
   else { fcap.classList.add('on'); frame(); }
   // Close CTA: hand the email to the real waitlist (or signup when payments are live).
