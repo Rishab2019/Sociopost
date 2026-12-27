@@ -177,19 +177,29 @@
   .pubnav.nav-dark .pubnav-links a:not(.btn){color:#c3cbff}
   .pubnav.nav-dark .pubnav-links a:not(.btn):hover{color:#fff}
   .pubnav.nav-dark .logo-word,.pubnav.nav-dark .logo-mark{color:#fff}
+  /* smaller sizing on phones — the film still animates */
   @media (max-width:760px){
-    .film{height:auto;background:#07080c}
-    .stage{position:static;height:auto;min-height:0;padding:64px 0}
-    .fcap{position:static;margin-bottom:24px}.fcap .step,.fcap h2{opacity:1;transform:none}
-    .field{position:static;height:auto}
-    .post{position:static;transform:none!important;opacity:1!important;filter:none!important;width:min(440px,88vw);margin:0 auto 14px}
-    .seed{position:static;transform:none;margin:0 auto 24px}
-    .frail,.fprog,.scrollcue{display:none}
-    .fclose{position:static;opacity:1;pointer-events:auto;padding:48px 24px}
-    .pubnav.nav-dark{background:color-mix(in srgb,var(--paper) 88%,transparent);border-bottom-color:var(--line)}
-    .pubnav.nav-dark .pubnav-links a:not(.btn){color:var(--ink-2)}
-    .pubnav.nav-dark .logo-word,.pubnav.nav-dark .logo-mark{color:var(--ink)}
+    .stage{height:100svh}
+    .fcap{top:7vh}
+    .fcap h2{font-size:clamp(23px,6.4vw,32px)}
+    .fcap .step{font-size:11px;margin-bottom:8px}
+    .post{padding:12px 13px;border-radius:13px}
+    .post .pbody{font-size:12px;line-height:1.45;min-height:3.3em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .post .nm{font-size:12px}.post .pmeta{font-size:10px}.post .fpl{width:30px;height:30px}
+    .post .pfoot{margin-top:9px}
+    .seed{width:min(360px,88vw);padding:18px}.seed .idea{font-size:16px}
+    .frail{bottom:11vh}.frail .lb{font-size:9px}
   }
+  /* reduced motion / no-JS: static stacked layout */
+  .film.nomo{height:auto;background:#07080c}
+  .film.nomo .stage{position:static;height:auto;min-height:0;padding:64px 0}
+  .film.nomo .fcap{position:static;margin-bottom:24px}
+  .film.nomo .fcap .step,.film.nomo .fcap h2{opacity:1;transform:none}
+  .film.nomo .field{position:static;height:auto;max-width:460px;margin:0 auto}
+  .film.nomo .post{position:static;transform:none!important;opacity:1!important;filter:none!important;width:auto!important;margin:0 auto 14px}
+  .film.nomo .seed{position:static;transform:none;margin:0 auto 24px}
+  .film.nomo .frail,.film.nomo .fprog{display:none}
+  .film.nomo .fclose{position:static;opacity:1;pointer-events:auto;padding:48px 24px}
   @media (prefers-reduced-motion:reduce){.scrollcue,.seed .cur{animation:none}}
 
   /* Platforms strip */
@@ -905,7 +915,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
 (function(){
   var film=document.getElementById('film'); if(!film) return;
   var reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  var small=function(){return matchMedia('(max-width:760px)').matches;};
+  var mob=function(){return matchMedia('(max-width:760px)').matches;};
   var NETS=[
     {nm:'X',meta:'236 / 280',bg:'#000',svg:'<path fill="#fff" d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"/>',txt:'Spring menu just dropped 🌸 Three new bakes, every weekend. Which are you trying first?',m:'2.1k views'},
     {nm:'Bluesky',meta:'short + tags',bg:'#1185FE',svg:'<path fill="#fff" d="M5.202 2.857C7.954 4.922 10.913 9.11 12 11.358c1.087-2.247 4.046-6.436 6.798-8.501C20.783 1.366 24 .213 24 3.883c0 .732-.42 6.156-.667 7.037-.856 3.061-3.978 3.842-6.755 3.37 4.854.826 6.089 3.562 3.422 6.299-5.065 5.196-7.28-1.304-7.847-2.97-.104-.305-.152-.448-.153-.327 0-.121-.05.022-.153.327-.568 1.666-2.782 8.166-7.847 2.97-2.667-2.737-1.432-5.473 3.422-6.3-2.777.473-5.899-.308-6.755-3.369C.42 10.04 0 4.615 0 3.883c0-3.67 3.217-2.517 5.202-1.026"/>',txt:'Three new bakes. Every weekend. Spring menu is live 🌸 #bakery #springmenu',m:'340 likes'},
@@ -927,7 +937,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   var posts=[].slice.call(ffield.querySelectorAll('.post'));
   var ideaEl=document.getElementById('fIdea');
   (function type(){
-    if(reduce||small()){ ideaEl.innerHTML=idea+'<span class="cur"></span>'; return; }
+    if(reduce){ ideaEl.innerHTML=idea+'<span class="cur"></span>'; return; }
     var i=0; ideaEl.innerHTML='<span class="cur"></span>';
     var t=setInterval(function(){ i++; if(i>idea.length){clearInterval(t);} ideaEl.innerHTML=idea.slice(0,i)+'<span class="cur"></span>'; },26);
   })();
@@ -945,14 +955,20 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   function clamp(v,a,b){return v<a?a:(v>b?b:v);}
   function ease(t){return t<0?0:t>1?1:t*t*(3-2*t);}
   function targets(){
-    var W=innerWidth,H=innerHeight,cols=3,colW=Math.min(300,W*0.3),gapX=Math.min(40,W*0.03),gapY=26,cardH=150;
-    var totalW=cols*colW+(cols-1)*gapX,startX=-totalW/2+colW/2,rows=2,totalH=rows*cardH+(rows-1)*gapY,startY=-totalH/2+cardH/2+H*0.02;
+    var W=innerWidth,H=innerHeight,m=mob();
+    var cols=m?2:3;
+    var colW=m?Math.min(168,(W-46)/2):Math.min(300,W*0.3);
+    var gapX=m?12:Math.min(40,W*0.03);
+    var gapY=m?13:26;
+    var cardH=m?152:150;
+    var rows=Math.ceil(NETS.length/cols);
+    var totalW=cols*colW+(cols-1)*gapX,startX=-totalW/2+colW/2;
+    var totalH=rows*cardH+(rows-1)*gapY,startY=-totalH/2+cardH/2+(m?H*0.055:H*0.02);
     return NETS.map(function(_,i){var c=i%cols,r=Math.floor(i/cols);return {x:startX+c*(colW+gapX),y:startY+r*(cardH+gapY),w:colW};});
   }
   var TG=targets();
   function frame(){
     ticking=false;
-    if(small()) return;
     var r=film.getBoundingClientRect(),total=r.height-innerHeight;
     var p=total>0?clamp(-r.top/total,0,1):0;
     fprog.style.width=(p*100).toFixed(2)+'%';
@@ -984,7 +1000,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   function onScroll(){ if(!ticking){ticking=true;requestAnimationFrame(frame);} }
   addEventListener('scroll',onScroll,{passive:true});
   addEventListener('resize',function(){TG=targets();onScroll();},{passive:true});
-  if(small()){ posts.forEach(function(el){el.style.transform='none';el.style.opacity='1';}); }
+  if(reduce){ film.classList.add('nomo'); posts.forEach(function(el){el.classList.add('show-metric');}); fcap.classList.add('on'); fclose.classList.add('on'); }
   else { fcap.classList.add('on'); frame(); }
   // Close CTA: hand the email to the real waitlist (or signup when payments are live).
   var cf=document.getElementById('fcloseForm');
