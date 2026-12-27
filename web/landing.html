@@ -127,15 +127,16 @@
   .scrollcue .bar{width:1px;height:32px;background:linear-gradient(var(--ink-3),transparent)}
   @keyframes scbob{50%{transform:translate(-50%,6px)}}
 
-  .film{position:relative;min-height:100dvh;background:#07080c}
-  .stage{position:relative;width:100%;min-height:100dvh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%)}
+  .film{position:relative;height:460vh;background:#07080c;view-timeline-name:--film;view-timeline-axis:block;timeline-scope:--film}
+  .stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%)}
   .stage::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 50% 42%,rgba(60,90,255,.22),transparent 70%);pointer-events:none}
-  .fcap{position:absolute;top:10vh;left:0;right:0;text-align:center;padding:0 24px;z-index:6}
-  .fcap .step{font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;color:#8ea0ff;margin-bottom:12px;opacity:0;transform:translateY(8px);transition:.45s}
-  .fcap h2{font-size:clamp(28px,4.4vw,56px);font-weight:600;color:#fff;letter-spacing:-.035em;line-height:1.03;opacity:0;transform:translateY(12px);transition:.5s;max-width:18ch;margin:0 auto}
-  .fcap.on .step,.fcap.on h2{opacity:1;transform:none}
+  .fcap{position:absolute;top:10vh;left:0;right:0;padding:0 24px;z-index:6;min-height:30vh}
+  .fcap-line{position:absolute;left:0;right:0;top:0;padding:0 24px;text-align:center;opacity:0}
+  .fcap-line.show{opacity:1}
+  .fcap .step{font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;color:#8ea0ff;margin-bottom:12px}
+  .fcap h2{font-size:clamp(28px,4.4vw,56px);font-weight:600;color:#fff;letter-spacing:-.035em;line-height:1.03;max-width:18ch;margin:0 auto}
   .field{position:absolute;inset:0;z-index:4}
-  .post{position:absolute;left:50%;top:50%;width:min(340px,82vw);background:rgba(255,255,255,.98);color:var(--ink);border-radius:16px;padding:16px 17px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06);will-change:transform,opacity;transform:translate(-50%,-50%);backface-visibility:hidden}
+  .post{position:absolute;left:50%;top:50%;width:min(340px,82vw);background:rgba(255,255,255,.98);color:var(--ink);border-radius:16px;padding:16px 17px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06);will-change:transform,opacity;transform:translate(-50%,-50%) scale(.35);opacity:0;backface-visibility:hidden}
   .post .top{display:flex;align-items:center;gap:11px;margin-bottom:10px}
   .post .fpl{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .post .fpl svg{width:58%;height:58%}
@@ -143,10 +144,12 @@
   .post .pmeta{font-size:11px;font-family:var(--mono);color:var(--ink-3)}
   .post .pbody{font-size:13.5px;line-height:1.5;color:#22242c;min-height:2.9em}
   .post .pfoot{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+  .bwrap{display:inline-grid}
+  .bwrap>.fbadge{grid-area:1/1}
   .fbadge{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px}
   .fbadge .dot{width:6px;height:6px;border-radius:50%}
   .fb-draft{background:var(--accent-wash);color:var(--accent-ink)} .fb-draft .dot{background:var(--accent)}
-  .fb-sched{background:var(--pos-wash);color:var(--pos)} .fb-sched .dot{background:var(--pos)}
+  .fb-sched{background:var(--pos-wash);color:var(--pos);opacity:0} .fb-sched .dot{background:var(--pos)}
   .pmetric{font-size:11.5px;font-family:var(--mono);color:var(--ink-3);opacity:0;transition:opacity .4s}
   .pmetric b{color:var(--ink);font-weight:600}
   .post.show-metric .pmetric{opacity:1}
@@ -177,6 +180,35 @@
   .pubnav.nav-dark .pubnav-links a:not(.btn){color:#c3cbff}
   .pubnav.nav-dark .pubnav-links a:not(.btn):hover{color:#fff}
   .pubnav.nav-dark .logo-word,.pubnav.nav-dark .logo-mark{color:#fff}
+  /* === native scroll-driven scrub (compositor; smooth on mobile) === */
+  @supports (animation-timeline: view()){
+    #fprog,.seed,.fcap-line,.post,.bwrap .fb-draft,.bwrap .fb-sched,.pmetric,.frail,.field,.fclose{
+      animation-timeline:--film;animation-range:contain 0% contain 100%;animation-fill-mode:both;animation-timing-function:linear}
+    #fprog{animation-name:fprogK}
+    .seed{animation-name:seedK}
+    .fcap-line.c1{animation-name:capK1}.fcap-line.c2{animation-name:capK2}
+    .fcap-line.c3{animation-name:capK3}.fcap-line.c4{animation-name:capK4}
+    .bwrap .fb-draft{animation-name:badgeDraftK}
+    .bwrap .fb-sched{animation-name:badgeSchedK}
+    .pmetric{animation-name:metricK}
+    .frail{animation-name:railK}
+    .field{animation-name:fieldK}
+    .fclose{animation-name:closeK;pointer-events:auto}
+    /* .post animation-name (per-card target) is injected by JS */
+  }
+  @keyframes fprogK{from{width:0}to{width:100%}}
+  @keyframes seedK{0%,12%{opacity:1;transform:translate(-50%,-50%) scale(1)}22%,100%{opacity:0;transform:translate(-50%,-50%) scale(.9)}}
+  @keyframes capK1{0%,13%{opacity:1;transform:translateY(0)}17%,100%{opacity:0;transform:translateY(-6px)}}
+  @keyframes capK2{0%,15%{opacity:0;transform:translateY(6px)}20%,44%{opacity:1;transform:translateY(0)}49%,100%{opacity:0;transform:translateY(-6px)}}
+  @keyframes capK3{0%,48%{opacity:0;transform:translateY(6px)}53%,64%{opacity:1;transform:translateY(0)}69%,100%{opacity:0;transform:translateY(-6px)}}
+  @keyframes capK4{0%,68%{opacity:0;transform:translateY(6px)}73%,82%{opacity:1;transform:translateY(0)}86%,100%{opacity:0;transform:translateY(-6px)}}
+  @keyframes badgeDraftK{0%,50%{opacity:1}55%,100%{opacity:0}}
+  @keyframes badgeSchedK{0%,50%{opacity:0}56%,100%{opacity:1}}
+  @keyframes metricK{0%,70%{opacity:0}77%,100%{opacity:1}}
+  @keyframes railK{0%,48%{opacity:0}54%,82%{opacity:1}90%,100%{opacity:0}}
+  @keyframes fieldK{0%,84%{opacity:1;filter:blur(0)}95%,100%{opacity:0;filter:blur(6px)}}
+  @keyframes closeK{0%,84%{opacity:0;visibility:hidden}86%{opacity:0;visibility:visible}96%,100%{opacity:1;visibility:visible}}
+
   /* smaller sizing on phones — the film still animates */
   @media (max-width:760px){
     .stage{min-height:100dvh}
@@ -931,31 +963,26 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       '<div class="top"><span class="fpl" style="background:'+n.bg+'"><svg viewBox="0 0 24 24">'+n.svg+'</svg></span>'+
       '<div><div class="nm">'+n.nm+'</div><div class="pmeta">'+n.meta+'</div></div></div>'+
       '<div class="pbody">'+n.txt+'</div>'+
-      '<div class="pfoot"><span class="fbadge fb-draft"><span class="dot"></span>Adapted</span>'+
+      '<div class="pfoot"><span class="bwrap">'+
+        '<span class="fbadge fb-draft"><span class="dot"></span>Adapted</span>'+
+        '<span class="fbadge fb-sched"><span class="dot"></span>Scheduled</span></span>'+
       '<span class="pmetric"><b>'+n.m+'</b></span></div></div>';
   }).join('');
   var posts=[].slice.call(ffield.querySelectorAll('.post'));
-  var ideaEl=document.getElementById('fIdea');
-  var typeTimer=null, typed=false;
-  function startType(){
-    if(typed) return; typed=true;
-    if(reduce){ ideaEl.innerHTML=idea+'<span class="cur"></span>'; return; }
-    clearInterval(typeTimer); var i=0; ideaEl.innerHTML='<span class="cur"></span>';
-    typeTimer=setInterval(function(){ i++; if(i>idea.length){clearInterval(typeTimer);} ideaEl.innerHTML=idea.slice(0,i)+'<span class="cur"></span>'; },26);
-  }
+  document.getElementById('fIdea').innerHTML=idea+'<span class="cur"></span>';
+
   var seed=document.getElementById('seed'), fcap=document.getElementById('fcap'),
-      fcapStep=document.getElementById('fcapStep'), fcapTitle=document.getElementById('fcapTitle'),
       fclose=document.getElementById('fclose'), frail=document.getElementById('frail'),
       fprog=document.getElementById('fprog'), nav=document.querySelector('.pubnav');
   var days=['Mon','Tue','Wed','Thu','Fri','Sat'];
   frail.innerHTML=days.map(function(d,i){var x=(i+0.5)/days.length*100;return '<span class="tk" style="left:'+x+'%"></span><span class="lb" style="left:'+x+'%">'+d+'</span>';}).join('');
   var CAPS=[['01 — Compose','It starts with one post.'],['02 — Adapt','One idea, rewritten for every network.'],['03 — Schedule','Scheduled everywhere, in one click.'],['04 — Measure','Then you see how each one does.']];
-  var curCap=-1;
-  function setCap(i){ if(i===curCap)return; curCap=i; fcap.classList.remove('on');
-    requestAnimationFrame(function(){ fcapStep.textContent=CAPS[i][0]; fcapTitle.textContent=CAPS[i][1]; fcap.classList.add('on'); }); }
-  function lerp(a,b,t){return a+(b-a)*t;}
+  fcap.innerHTML=CAPS.map(function(c,i){return '<div class="fcap-line c'+(i+1)+'"><div class="step">'+c[0]+'</div><h2>'+c[1]+'</h2></div>';}).join('');
+  var capLines=[].slice.call(fcap.querySelectorAll('.fcap-line'));
+
   function clamp(v,a,b){return v<a?a:(v>b?b:v);}
   function ease(t){return t<0?0:t>1?1:t*t*(3-2*t);}
+  function lerp(a,b,t){return a+(b-a)*t;}
   function targets(){
     var W=innerWidth,H=innerHeight,m=mob();
     var cols=m?2:3;
@@ -968,57 +995,64 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     var totalH=rows*cardH+(rows-1)*gapY,startY=-totalH/2+cardH/2+(m?H*0.055:H*0.02);
     return NETS.map(function(_,i){var c=i%cols,r=Math.floor(i/cols);return {x:startX+c*(colW+gapX),y:startY+r*(cardH+gapY),w:colW};});
   }
-  var TG=targets();
-  function render(p){
-    fprog.style.width=(p*100).toFixed(2)+'%';
-    var capIdx=p<0.16?0:p<0.48?1:p<0.68?2:3;
-    if(p<0.82) setCap(capIdx);
-    var so=ease((p-0.10)/0.08);
-    seed.style.opacity=(1-so).toFixed(3);
-    seed.style.transform='translate(-50%,-50%) scale('+(1-0.12*so).toFixed(3)+')';
-    var bStart=0.15,bEnd=0.45,span=bEnd-bStart;
-    posts.forEach(function(el,i){
-      var d=i/posts.length*0.5,t=ease((p-(bStart+d*span))/(span*0.7)),tg=TG[i];
-      var x=lerp(0,tg.x,t),y=lerp(0,tg.y,t),sc=lerp(0.35,1,t),op=ease((p-(bStart+d*span))/0.08);
-      el.style.width=tg.w+'px';el.style.opacity=op.toFixed(3);
-      el.style.transform='translate(calc(-50% + '+x.toFixed(1)+'px),calc(-50% + '+y.toFixed(1)+'px)) scale('+sc.toFixed(3)+')';
-      var b=el.querySelector('.fbadge');
-      if(p>=0.52){ b.className='fbadge fb-sched'; b.innerHTML='<span class="dot"></span>Scheduled'; }
-      else { b.className='fbadge fb-draft'; b.innerHTML='<span class="dot"></span>Adapted'; }
-      el.classList.toggle('show-metric',p>=0.70);
-    });
-    film.classList.toggle('sched',p>=0.50&&p<0.84);
-    var cl=ease((p-0.84)/0.1);
-    ffield.style.opacity=(1-cl).toFixed(3);
-    ffield.style.filter='blur('+(cl*6).toFixed(1)+'px)';
-    if(cl>0){ fclose.classList.add('on'); fcap.classList.remove('on'); }
-    else { fclose.classList.remove('on'); if(p>=0.82) setCap(3); }
+  var supa = !!(window.CSS && CSS.supports && (CSS.supports('animation-timeline: view()') || CSS.supports('animation-timeline','view()')));
+
+  // Nav flips light-on-dark while the film is centred in the viewport.
+  if(nav && 'IntersectionObserver' in window){
+    new IntersectionObserver(function(es){ es.forEach(function(e){ nav.classList.toggle('nav-dark', e.isIntersecting); }); },{rootMargin:'-45% 0px -45% 0px'}).observe(film);
   }
-  // Play the film on its own timeline when it scrolls into view — reliable on
-  // mobile, where scroll-linked animation stalls during fling-scroll.
-  var DUR=6400, playing=false, startT=0, raf=0, finished=false;
-  function tick(now){
-    if(!playing) return;
-    if(!startT) startT=now;
-    var p=clamp((now-startT)/DUR,0,1);
-    render(p);
-    if(p<1){ raf=requestAnimationFrame(tick); } else { playing=false; finished=true; }
-  }
-  function play(){
-    if(playing||finished) return;
-    TG=targets(); startType(); startT=0; playing=true;
-    cancelAnimationFrame(raf); raf=requestAnimationFrame(tick);
-  }
-  addEventListener('resize',function(){ TG=targets(); if(finished) render(1); },{passive:true});
-  if(reduce){ film.classList.add('nomo'); posts.forEach(function(el){el.classList.add('show-metric');}); fcap.classList.add('on'); fclose.classList.add('on'); startType(); }
-  else {
-    render(0); fcap.classList.add('on');
-    if('IntersectionObserver' in window){
-      new IntersectionObserver(function(es){ es.forEach(function(e){
-        if(nav) nav.classList.toggle('nav-dark', e.isIntersecting && e.intersectionRatio>=0.5);
-        if(e.isIntersecting && e.intersectionRatio>=0.5) play();
-      }); },{threshold:[0,0.25,0.5,0.85]}).observe(film);
-    } else { play(); }
+
+  if(reduce){
+    film.classList.add('nomo');
+    posts.forEach(function(el){ el.style.opacity='1'; el.style.transform='none'; el.classList.add('show-metric');
+      el.querySelector('.fb-draft').style.opacity='0'; el.querySelector('.fb-sched').style.opacity='1'; });
+    capLines.forEach(function(l,i){ l.classList.toggle('show',i===0); });
+    fclose.classList.add('on');
+  } else if(supa){
+    // Native scroll-driven scrub: JS only injects each card's target keyframes.
+    var kf=document.createElement('style'); document.head.appendChild(kf);
+    function injectKF(){
+      var T=targets(), css='';
+      T.forEach(function(tg,i){
+        var s=15+i*3, e=Math.min(47,s+18);
+        var tf='translate(calc(-50% + '+tg.x.toFixed(1)+'px),calc(-50% + '+tg.y.toFixed(1)+'px)) scale(1)';
+        css+='@keyframes cardK'+i+'{0%,'+s+'%{opacity:0;transform:translate(-50%,-50%) scale(.35)}'+e+'%{opacity:1;transform:'+tf+'}100%{opacity:1;transform:'+tf+'}}';
+      });
+      kf.textContent=css;
+      posts.forEach(function(el,i){ el.style.width=T[i].w+'px'; el.style.animationName='cardK'+i; });
+    }
+    injectKF();
+    addEventListener('resize',injectKF,{passive:true});
+  } else {
+    // Fallback (no scroll-driven support): JS scrub tied to scroll (desktop-safe).
+    var TG=targets();
+    function render(){
+      var r=film.getBoundingClientRect(),total=r.height-innerHeight;
+      var p=total>0?clamp(-r.top/total,0,1):0;
+      fprog.style.width=(p*100).toFixed(2)+'%';
+      var capIdx=p<0.16?0:p<0.48?1:p<0.68?2:3;
+      capLines.forEach(function(l,i){ l.classList.toggle('show', i===capIdx && p<0.84); });
+      var so=ease((p-0.10)/0.08);
+      seed.style.opacity=(1-so).toFixed(3); seed.style.transform='translate(-50%,-50%) scale('+(1-0.12*so).toFixed(3)+')';
+      var bStart=0.15,bEnd=0.45,span=bEnd-bStart;
+      posts.forEach(function(el,i){
+        var d=i/posts.length*0.5,t=ease((p-(bStart+d*span))/(span*0.7)),tg=TG[i];
+        var x=lerp(0,tg.x,t),y=lerp(0,tg.y,t),sc=lerp(0.35,1,t),op=ease((p-(bStart+d*span))/0.08);
+        el.style.width=tg.w+'px';el.style.opacity=op.toFixed(3);
+        el.style.transform='translate(calc(-50% + '+x.toFixed(1)+'px),calc(-50% + '+y.toFixed(1)+'px)) scale('+sc.toFixed(3)+')';
+        el.querySelector('.fb-draft').style.opacity=p>=0.5?'0':'1';
+        el.querySelector('.fb-sched').style.opacity=p>=0.5?'1':'0';
+        el.classList.toggle('show-metric',p>=0.70);
+      });
+      film.classList.toggle('sched',p>=0.50&&p<0.84);
+      var cl=ease((p-0.84)/0.1);
+      ffield.style.opacity=(1-cl).toFixed(3); ffield.style.filter=cl>0?'blur('+(cl*6).toFixed(1)+'px)':'none';
+      fclose.classList.toggle('on',cl>0);
+    }
+    var tk=false;
+    addEventListener('scroll',function(){ if(!tk){tk=true;requestAnimationFrame(function(){tk=false;render();});} },{passive:true});
+    addEventListener('resize',function(){TG=targets();render();},{passive:true});
+    render();
   }
   // Close CTA: hand the email to the real waitlist (or signup when payments are live).
   var cf=document.getElementById('fcloseForm');
