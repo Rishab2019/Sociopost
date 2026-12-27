@@ -128,7 +128,8 @@
   @keyframes scbob{50%{transform:translate(-50%,6px)}}
 
   .film{position:relative;height:460vh;background:#07080c;view-timeline-name:--film;view-timeline-axis:block;timeline-scope:--film}
-  .stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%)}
+  .stage{position:fixed;top:0;left:0;width:100%;height:100vh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%);opacity:0;visibility:hidden;z-index:2}
+  .film.pinned .stage{opacity:1;visibility:visible}
   .stage::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 50% 42%,rgba(60,90,255,.22),transparent 70%);pointer-events:none}
   .fcap{position:absolute;top:10vh;left:0;right:0;padding:0 24px;z-index:6;min-height:30vh}
   .fcap-line{position:absolute;left:0;right:0;top:0;padding:0 24px;text-align:center;opacity:0}
@@ -211,7 +212,6 @@
 
   /* smaller sizing on phones — the film still animates */
   @media (max-width:760px){
-    .stage{min-height:100dvh}
     .fcap{top:7vh}
     .fcap h2{font-size:clamp(23px,6.4vw,32px)}
     .fcap .step{font-size:11px;margin-bottom:8px}
@@ -1008,7 +1008,25 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
       el.querySelector('.fb-draft').style.opacity='0'; el.querySelector('.fb-sched').style.opacity='1'; });
     capLines.forEach(function(l,i){ l.classList.toggle('show',i===0); });
     fclose.classList.add('on');
-  } else if(supa){
+    return;
+  }
+  // Keep the fixed stage locked to the viewport while the film owns it. A fixed
+  // stage can't slip the way position:sticky does on mobile. The toggle is a
+  // cheap binary check; the scrub itself is CSS (compositor) and never stalls.
+  var near=false, ploop=false;
+  function pinTick(){
+    if(!near){ ploop=false; return; }
+    var r=film.getBoundingClientRect();
+    film.classList.toggle('pinned', r.top<=0 && r.bottom>=innerHeight);
+    requestAnimationFrame(pinTick);
+  }
+  function startPin(){ if(!ploop){ ploop=true; requestAnimationFrame(pinTick); } }
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(es){ es.forEach(function(e){ near=e.isIntersecting; if(near) startPin(); }); },{rootMargin:'250px 0px'}).observe(film);
+  } else { near=true; }
+  addEventListener('scroll',startPin,{passive:true});
+  startPin();
+  if(supa){
     // Native scroll-driven scrub: JS only injects each card's target keyframes.
     var kf=document.createElement('style'); document.head.appendChild(kf);
     function injectKF(){
