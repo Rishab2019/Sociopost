@@ -127,9 +127,8 @@
   .scrollcue .bar{width:1px;height:32px;background:linear-gradient(var(--ink-3),transparent)}
   @keyframes scbob{50%{transform:translate(-50%,6px)}}
 
-  .film{position:relative;height:520vh;background:#07080c}
-  .stage{position:fixed;top:0;left:0;width:100%;height:100vh;height:100dvh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%);opacity:0;visibility:hidden;pointer-events:none;z-index:2}
-  .film.pinned .stage{opacity:1;visibility:visible;pointer-events:auto}
+  .film{position:relative;min-height:100dvh;background:#07080c}
+  .stage{position:relative;width:100%;min-height:100dvh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%)}
   .stage::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 50% 42%,rgba(60,90,255,.22),transparent 70%);pointer-events:none}
   .fcap{position:absolute;top:10vh;left:0;right:0;text-align:center;padding:0 24px;z-index:6}
   .fcap .step{font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;color:#8ea0ff;margin-bottom:12px;opacity:0;transform:translateY(8px);transition:.45s}
@@ -180,7 +179,7 @@
   .pubnav.nav-dark .logo-word,.pubnav.nav-dark .logo-mark{color:#fff}
   /* smaller sizing on phones — the film still animates */
   @media (max-width:760px){
-    .stage{height:100dvh}
+    .stage{min-height:100dvh}
     .fcap{top:7vh}
     .fcap h2{font-size:clamp(23px,6.4vw,32px)}
     .fcap .step{font-size:11px;margin-bottom:8px}
@@ -937,11 +936,13 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   }).join('');
   var posts=[].slice.call(ffield.querySelectorAll('.post'));
   var ideaEl=document.getElementById('fIdea');
-  (function type(){
+  var typeTimer=null, typed=false;
+  function startType(){
+    if(typed) return; typed=true;
     if(reduce){ ideaEl.innerHTML=idea+'<span class="cur"></span>'; return; }
-    var i=0; ideaEl.innerHTML='<span class="cur"></span>';
-    var t=setInterval(function(){ i++; if(i>idea.length){clearInterval(t);} ideaEl.innerHTML=idea.slice(0,i)+'<span class="cur"></span>'; },26);
-  })();
+    clearInterval(typeTimer); var i=0; ideaEl.innerHTML='<span class="cur"></span>';
+    typeTimer=setInterval(function(){ i++; if(i>idea.length){clearInterval(typeTimer);} ideaEl.innerHTML=idea.slice(0,i)+'<span class="cur"></span>'; },26);
+  }
   var seed=document.getElementById('seed'), fcap=document.getElementById('fcap'),
       fcapStep=document.getElementById('fcapStep'), fcapTitle=document.getElementById('fcapTitle'),
       fclose=document.getElementById('fclose'), frail=document.getElementById('frail'),
@@ -968,13 +969,8 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     return NETS.map(function(_,i){var c=i%cols,r=Math.floor(i/cols);return {x:startX+c*(colW+gapX),y:startY+r*(cardH+gapY),w:colW};});
   }
   var TG=targets();
-  function frame(){
-    var r=film.getBoundingClientRect(),total=r.height-innerHeight;
-    var inPin = r.top<=0 && r.bottom>=innerHeight;   // film owns the whole viewport
-    film.classList.toggle('pinned', inPin);
-    var p=total>0?clamp(-r.top/total,0,1):0;
+  function render(p){
     fprog.style.width=(p*100).toFixed(2)+'%';
-    if(nav){ nav.classList.toggle('nav-dark', inPin); }
     var capIdx=p<0.16?0:p<0.48?1:p<0.68?2:3;
     if(p<0.82) setCap(capIdx);
     var so=ease((p-0.10)/0.08);
@@ -998,19 +994,32 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     if(cl>0){ fclose.classList.add('on'); fcap.classList.remove('on'); }
     else { fclose.classList.remove('on'); if(p>=0.82) setCap(3); }
   }
-  // Drive the film with a continuous rAF loop while it's on screen, so it tracks
-  // the finger frame-by-frame instead of waiting for throttled scroll events.
-  var running=false;
-  function loop(){ if(!running) return; frame(); requestAnimationFrame(loop); }
-  function start(){ if(!running){ running=true; requestAnimationFrame(loop); } }
-  function stop(){ running=false; frame(); }
-  if('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ es.forEach(function(e){ e.isIntersecting?start():stop(); }); },{rootMargin:'120px 0px'}).observe(film);
-  } else { start(); }
-  addEventListener('scroll',start,{passive:true});
-  addEventListener('resize',function(){TG=targets();frame();},{passive:true});
-  if(reduce){ film.classList.add('nomo'); posts.forEach(function(el){el.classList.add('show-metric');}); fcap.classList.add('on'); fclose.classList.add('on'); }
-  else { fcap.classList.add('on'); frame(); }
+  // Play the film on its own timeline when it scrolls into view — reliable on
+  // mobile, where scroll-linked animation stalls during fling-scroll.
+  var DUR=6400, playing=false, startT=0, raf=0, finished=false;
+  function tick(now){
+    if(!playing) return;
+    if(!startT) startT=now;
+    var p=clamp((now-startT)/DUR,0,1);
+    render(p);
+    if(p<1){ raf=requestAnimationFrame(tick); } else { playing=false; finished=true; }
+  }
+  function play(){
+    if(playing||finished) return;
+    TG=targets(); startType(); startT=0; playing=true;
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(tick);
+  }
+  addEventListener('resize',function(){ TG=targets(); if(finished) render(1); },{passive:true});
+  if(reduce){ film.classList.add('nomo'); posts.forEach(function(el){el.classList.add('show-metric');}); fcap.classList.add('on'); fclose.classList.add('on'); startType(); }
+  else {
+    render(0); fcap.classList.add('on');
+    if('IntersectionObserver' in window){
+      new IntersectionObserver(function(es){ es.forEach(function(e){
+        if(nav) nav.classList.toggle('nav-dark', e.isIntersecting && e.intersectionRatio>=0.5);
+        if(e.isIntersecting && e.intersectionRatio>=0.5) play();
+      }); },{threshold:[0,0.25,0.5,0.85]}).observe(film);
+    } else { play(); }
+  }
   // Close CTA: hand the email to the real waitlist (or signup when payments are live).
   var cf=document.getElementById('fcloseForm');
   if(cf) cf.addEventListener('submit',function(e){
