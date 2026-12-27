@@ -127,9 +127,11 @@
   .scrollcue .bar{width:1px;height:32px;background:linear-gradient(var(--ink-3),transparent)}
   @keyframes scbob{50%{transform:translate(-50%,6px)}}
 
-  .film{position:relative;height:460vh;background:#07080c;view-timeline-name:--film;view-timeline-axis:block;timeline-scope:--film}
-  .stage{position:fixed;top:0;left:0;width:100%;height:100vh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%);opacity:0;visibility:hidden;z-index:2}
-  .film.pinned .stage{opacity:1;visibility:visible}
+  .film{position:relative;height:440vh;background:transparent;view-timeline-name:--film;view-timeline-axis:block;timeline-scope:--film}
+  /* 3-state pin: the dark stage scrolls IN with its content, locks while you scrub, then scrolls OUT */
+  .stage{position:absolute;top:0;left:0;width:100%;height:100vh;overflow:hidden;color:#fff;background:radial-gradient(130% 90% at 50% -10%,#152a7a 0%,#0a1030 38%,#07080c 72%);z-index:2}
+  .film.pinned .stage{position:fixed;top:0}
+  .film.past .stage{position:absolute;top:auto;bottom:0}
   .film .sentinel{position:absolute;left:0;width:1px;height:1px;opacity:0;pointer-events:none}
   .film .sentTop{top:0}
   .film .sentBot{bottom:100vh}
@@ -1021,7 +1023,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
   sTop.className='sentinel sentTop'; sBot.className='sentinel sentBot';
   film.appendChild(sTop); film.appendChild(sBot);
   var topPast=false, botPast=false;
-  function updPin(){ film.classList.toggle('pinned', topPast && !botPast); }
+  function updPin(){ film.classList.toggle('pinned', topPast && !botPast); film.classList.toggle('past', botPast); }
   if('IntersectionObserver' in window){
     var io=new IntersectionObserver(function(es){
       es.forEach(function(e){ var past=e.boundingClientRect.top<=0; if(e.target===sTop) topPast=past; else botPast=past; });
@@ -1030,7 +1032,7 @@ function plat(id, cls='pl'){ const b=BRAND[id]; if(!b)return ''; return `<span c
     io.observe(sTop); io.observe(sBot);
     requestAnimationFrame(function(){ topPast=sTop.getBoundingClientRect().top<=0; botPast=sBot.getBoundingClientRect().top<=0; updPin(); });
   } else {
-    addEventListener('scroll',function(){ var r=film.getBoundingClientRect(); film.classList.toggle('pinned', r.top<=0 && r.bottom>=innerHeight); },{passive:true});
+    addEventListener('scroll',function(){ var r=film.getBoundingClientRect(); film.classList.toggle('pinned', r.top<=0 && r.bottom>=innerHeight); film.classList.toggle('past', r.bottom<innerHeight); },{passive:true});
   }
   if(supa){
     // Native scroll-driven scrub: JS only injects each card's target keyframes.
