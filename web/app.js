@@ -605,7 +605,10 @@ function Accounts(){
 }
 function showConnect(p){ state.connectPlat=p||(state.platforms.find(x=>connectKind(x.key)==='manual')||{key:'bs'}).key; state.modal='connect'; renderModal(); }
 function renderConnectFields(){ const spec=CONNECT_SPECS[state.connectPlat]; const box=document.getElementById('c_fields'); if(!spec||!box)return;
-  box.innerHTML=spec.fields.map(f=>`<div class="fg"><label class="fl">${f.label}</label><input id="${f.id}" type="${f.type||'text'}" placeholder="${esc(f.ph||'')}"></div>`).join('')+`<div class="note">${ic('info')}<span>${esc(spec.help)}</span></div>`+(spec.setup?`<button class="btn btn-secondary btn-full mt2" onclick="openSetup()">${ic('external','ico-sm')} Open ${esc(platName(state.connectPlat))} setup page</button>`:''); }
+  box.innerHTML=spec.fields.map(f=>`<div class="fg"><label class="fl">${f.label}</label><div class="inp-row"><input id="${f.id}" type="${f.type||'text'}" placeholder="${esc(f.ph||'')}">${f.type==='password'?`<button type="button" class="paste-btn" onclick="pasteInto('${f.id}')">Paste</button>`:''}</div></div>`).join('')+`<div class="note">${ic('info')}<span>${esc(spec.help)}</span></div>`+(spec.setup?`<button class="btn btn-secondary btn-full mt2" onclick="openSetup()">${ic('external','ico-sm')} Open ${esc(platName(state.connectPlat))} setup page</button>`:''); }
+async function pasteInto(id){ const el=document.getElementById(id); if(!el)return;
+  try{ const t=await navigator.clipboard.readText(); if(t&&t.trim()){ el.value=t.trim(); el.focus(); } else { el.focus(); toast('Clipboard empty','Copy your key first, then tap Paste.','info'); } }
+  catch(e){ el.focus(); toast("Couldn't read the clipboard",'Tap the field and use Ctrl/Cmd+V (or long-press → Paste).','info'); } }
 function openSetup(){ const s=CONNECT_SPECS[state.connectPlat]; if(!s||!s.setup)return; const u=typeof s.setup==='function'?s.setup():s.setup; if(!u){ toast('Add your site first','Enter your site address above, then tap this again.','info'); return; } try{ window.open(u,'_blank','noopener'); }catch(e){ window.location.href=u; } }
 function setConnectPlat(k){ state.connectPlat=k; renderModal(); }
 async function doConnect(){ const spec=CONNECT_SPECS[state.connectPlat]; if(!spec)return; const miss=spec.fields.find(f=>!f.optional&&!v(f.id)); if(miss)return toast('Missing field','Enter '+miss.label,'warning');
@@ -1761,7 +1764,7 @@ async function boot(){ try{ await loadData(); render(); pollPosts(); if(!handleO
 async function retryBoot(){ busy(true,'Loading…'); await boot(); }
 window.renderAuth=renderAuth; window.doLogin=doLogin; window.doSignup=doSignup; window.doRedeem=doRedeem; window.doVerify=doVerify; window.resendCode=resendCode; window.onCodeInput=onCodeInput; window.doForgot=doForgot; window.doReset=doReset; window.goForgot=goForgot; window.togglePw=togglePw; window.retryBoot=retryBoot;
 window.navigate=navigate; window.toggleDark=toggleDark; window.toggleSidebar=toggleSidebar; window.logout=logout;
-window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal; window.adaptAll=adaptAll; window.togglePick=togglePick; window.doPick=doPick;
+window.showConnect=showConnect; window.setConnectPlat=setConnectPlat; window.doConnect=doConnect; window.openSetup=openSetup; window.pasteInto=pasteInto; window.removeAccount=removeAccount; window.oauthConnect=oauthConnect; window.closeModal=closeModal; window.adaptAll=adaptAll; window.togglePick=togglePick; window.doPick=doPick;
 window.byokSave=byokSave; window.byokRemove=byokRemove;
 window.setComposeTarget=setComposeTarget; window.editContent=editContent; window.resetVariant=resetVariant; window.toggleComposeAccount=toggleComposeAccount; window.toggleAllAccounts=toggleAllAccounts; window.doValidate=doValidate; window.doPost=doPost; window.confirmPost=confirmPost;
 window.newPost=newPost; window.editDraft=editDraft; window.deleteDraft=deleteDraft; window.cancelEdit=cancelEdit;
