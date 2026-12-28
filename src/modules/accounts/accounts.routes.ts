@@ -83,7 +83,7 @@ accountsRouter.post("/bluesky/connect", validate(blueskySchema), async (req, res
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ identifier: b.identifier.replace(/^@/, ""), password: b.appPassword }),
     });
-    if (!r.ok) throw new AppError(401, "Bluesky rejected those details — use an App Password (Settings → App Passwords), not your main password.");
+    if (!r.ok) throw new AppError(400, "Bluesky rejected those details — use an App Password (Settings → App Passwords), not your main password.");
     session = await r.json();
   } catch (e) {
     if (e instanceof AppError) throw e;

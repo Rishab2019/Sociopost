@@ -610,7 +610,16 @@ function openSetup(){ const s=CONNECT_SPECS[state.connectPlat]; if(!s||!s.setup)
 function setConnectPlat(k){ state.connectPlat=k; renderModal(); }
 async function doConnect(){ const spec=CONNECT_SPECS[state.connectPlat]; if(!spec)return; const miss=spec.fields.find(f=>!f.optional&&!v(f.id)); if(miss)return toast('Missing field','Enter '+miss.label,'warning');
   const btn=document.querySelector('#modal-root .btn-primary'); if(btn){ if(btn.disabled)return; btn.disabled=true; btn.dataset.label=btn.innerHTML; btn.innerHTML='<span class="spin"></span>Connecting…'; }
-  await guard(async()=>{ await spec.submit(); state.accounts=(await API.accounts()).map(mapAccount); closeModal(); toast('Connected','You can now publish to it.','success'); render(); });
+  // Handle connect errors locally — a 401 here means the PLATFORM rejected the
+  // key/token, NOT that the SocioPost session expired, so never log the user out.
+  try{
+    await spec.submit();
+    state.accounts=(await API.accounts()).map(mapAccount);
+    closeModal(); toast('Connected','You can now publish to it.','success'); render();
+  }catch(e){
+    if(e.status===402) showUpgrade(e.message);
+    else toast("Couldn't connect", e.message || 'Check your details and try again.', 'error');
+  }
   if(btn&&document.body.contains(btn)){ btn.disabled=false; btn.innerHTML=btn.dataset.label; } }
 async function removeAccount(id){ const a=accById(id); if(!confirm(`Disconnect ${a?a.name+' ('+platName(a.p)+')':'this account'}? Its scheduled posts and their history are removed too.`))return; await guard(async()=>{ await API.accountDelete(id); state.accounts=(await API.accounts()).map(mapAccount); toast('Disconnected','The account is no longer connected.','success'); render(); }); }
 async function oauthConnect(key){ try{ const r=await API.oauthStart(key); if(r&&r.authorizeUrl&&!r.authorizeUrl.startsWith('#')){ toast('Opening '+platName(key),'Redirecting to sign in…','info'); window.location.href=r.authorizeUrl; } else { toast(platName(key)+' is coming soon',platInfo(key).soonReason==='meta_review'?'It switches on once Meta approves SocioPost.':'It isn\'t switched on yet.','info'); } }catch(e){ if(e.status===402)showUpgrade(e.message); else toast(platName(key)+' is coming soon', e.message||'It isn\'t switched on yet.','info'); } }
